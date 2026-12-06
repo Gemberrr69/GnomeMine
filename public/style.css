@@ -762,3 +762,4 @@ h1, h2, h3, .sheet h2, .dialog h2, .rules summary, .bl-head h2, .intro h2, .st-h
 .toast.out { transform: none; }
 .lamp-spin { filter: none; }
 .rx { border-radius: 3px; }
+.back-link { display: inline-block; margin-bottom: 8px; color: var(--muted); font-size: 14px; text-decoration: none; }

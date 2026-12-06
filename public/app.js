@@ -241,6 +241,7 @@ function renderHome() {
   $app.innerHTML = `
   <div class="home">
     <header class="sign plank nails">
+      <a href="/" class="back-link">← все игры</a>
       <h1>Гномья шахта</h1>
       <p>Копаем к золоту. Среди нас вредитель.</p>
       <a href="/stats.html" class="stats-link">статистика</a>
@@ -350,7 +351,7 @@ async function joinFlow(code, opts = {}) {
   opts.key = opts.key || ls.get('gm_key_' + code);
   let info;
   try { info = await (await fetch('/api/rooms/' + code)).json(); } catch { return toast('Сервер не отвечает', true); }
-  if (!info.exists) { toast('Такой комнаты нет', true); forgetRoom(code); if (S.view !== 'home') { history.replaceState(null, '', '/'); renderHome(); } return; }
+  if (!info.exists) { toast('Такой комнаты нет', true); forgetRoom(code); if (S.view !== 'home') { history.replaceState(null, '', '/mine'); renderHome(); } return; }
   if (!S.name) return renderNameGate(code, opts, info);
   const known = ls.get('gm_joined_' + code) === '1';
   if (info.locked && !opts.key && !opts.password && !known) {
@@ -387,7 +388,7 @@ function renderNameGate(code, opts, info) {
     S.name = v; ls.set('gm_name', v);
     joinFlow(code, opts);
   };
-  document.getElementById('gback').onclick = () => { history.replaceState(null, '', '/'); renderHome(); };
+  document.getElementById('gback').onclick = () => { history.replaceState(null, '', '/mine'); renderHome(); };
 }
 function askPassword(code, then) {
   modal(`<div class="dlg-icon">${I('lock', 30)}</div><h2>Нужен пароль</h2>
@@ -397,7 +398,7 @@ function askPassword(code, then) {
     const i = root.querySelector('#mp'); i.focus();
     const ok = () => { close(); then(i.value); };
     root.querySelector('#mok').onclick = ok; i.onkeydown = (e) => e.key === 'Enter' && ok();
-    root.querySelector('#mc').onclick = () => { close(); if (S.view !== 'home') { history.replaceState(null, '', '/'); renderHome(); } };
+    root.querySelector('#mc').onclick = () => { close(); if (S.view !== 'home') { history.replaceState(null, '', '/mine'); renderHome(); } };
   }, 'narrow sticky');
 }
 
@@ -457,7 +458,7 @@ function goHome(msg) {
   S.view = 'home'; S.g = null;
   clearInterval(S.pingTimer);
   try { S.ws && S.ws.close(); } catch {}
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', '/mine');
   closeModal();
   renderHome();
 }
@@ -569,7 +570,7 @@ function renderRoom() {
 
 function inviteLink() {
   const g = S.g;
-  return `${location.origin}/?room=${g.room.code}${g.room.invite ? '&key=' + g.room.invite : ''}`;
+  return `${location.origin}/mine?room=${g.room.code}${g.room.invite ? '&key=' + g.room.invite : ''}`;
 }
 
 function chatHTML(items) {

@@ -1,7 +1,8 @@
 import { Room } from './room.js';
 import { Lobby } from './lobby.js';
 import { Stats } from './stats.js';
-export { Room, Lobby, Stats };
+import { MonoRoom } from './mono/room.js';
+export { Room, Lobby, Stats, MonoRoom };
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const genCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
@@ -11,18 +12,25 @@ export default {
     const url = new URL(req.url);
     const p = url.pathname;
 
+    // Monochrome: те же адреса под /api/mono/
+    const mono = p.startsWith('/api/mono/');
+    const ns = mono ? env.MONO : env.ROOM;
+    const rp = mono ? '/api' + p.slice('/api/mono'.length) : p; // путь без /mono
+    if (mono && rp === '/api/rooms' && req.method === 'GET') {
+      return env.LOBBY.get(env.LOBBY.idFromName('mono')).fetch('https://lobby/list');
+    }
     if (p === '/api/rooms' && req.method === 'GET') {
       return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
     }
     if (p === '/api/stats') {
       return env.STATS.get(env.STATS.idFromName('main')).fetch('https://stats/summary' + url.search);
     }
-    if (p === '/api/rooms' && req.method === 'POST') {
+    if (rp === '/api/rooms' && req.method === 'POST') {
       let b;
       try { b = await req.json(); } catch { return new Response('bad json', { status: 400 }); }
       for (let i = 0; i < 8; i++) {
         const code = genCode();
-        const stub = env.ROOM.get(env.ROOM.idFromName(code));
+        const stub = ns.get(ns.idFromName(code));
         const res = await stub.fetch('https://room/init', {
           method: 'POST',
           body: JSON.stringify({ code, name: b.name, isPublic: !!b.isPublic, password: String(b.password || '').slice(0, 64), maxPlayers: b.maxPlayers }),
@@ -32,10 +40,10 @@ export default {
       }
       return new Response('try again', { status: 503 });
     }
-    const m = p.match(/^\/api\/rooms\/([A-Za-z0-9]{5})(\/ws)?$/);
+    const m = rp.match(/^\/api\/rooms\/([A-Za-z0-9]{5})(\/ws)?$/);
     if (m) {
       const code = m[1].toUpperCase();
-      const stub = env.ROOM.get(env.ROOM.idFromName(code));
+      const stub = ns.get(ns.idFromName(code));
       if (m[2]) {
         if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
         return stub.fetch(req);

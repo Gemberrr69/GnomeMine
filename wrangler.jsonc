@@ -8,9 +8,10 @@
     "bindings": [
       { "name": "ROOM", "class_name": "Room" },
       { "name": "LOBBY", "class_name": "Lobby" },
-      { "name": "STATS", "class_name": "Stats" }
+      { "name": "STATS", "class_name": "Stats" },
+      { "name": "MONO", "class_name": "MonoRoom" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }, { "tag": "v2", "new_sqlite_classes": ["Stats"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }, { "tag": "v2", "new_sqlite_classes": ["Stats"] }, { "tag": "v3", "new_sqlite_classes": ["MonoRoom"] }],
   "observability": { "enabled": true }
 }

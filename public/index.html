@@ -2,19 +2,45 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1b1815">
-<title>Гномья шахта</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b1815'/%3E%3Cpath d='M7 12c5-6 13-6 18 0-5-3-13-3-18 0z' fill='%23c9c3b8'/%3E%3Crect x='14.5' y='9' width='3' height='18' rx='1' fill='%23b07a3c' transform='rotate(-20 16 18)'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121110">
+<title>Игры</title>
+<script>
+  // старые ссылки-приглашения шахты: /?room=CODE
+  if (new URLSearchParams(location.search).get('room')) location.replace('/mine' + location.search);
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&family=PT+Sans+Narrow:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121110; color: #ece6da; font: 16px/1.4 'PT Sans', system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 28px 16px 40px; }
+  h1 { font: 700 30px/1 'PT Sans Narrow', sans-serif; margin: 0 0 4px; }
+  .sub { color: #8d867b; margin: 0 0 22px; }
+  .game { display: block; text-decoration: none; color: inherit; margin-bottom: 12px; border: 1px solid #2c2925; border-radius: 2px; overflow: hidden; }
+  .game:active { filter: brightness(.9); }
+  .pic { height: 120px; display: flex; align-items: flex-end; padding: 12px 14px; }
+  .pic b { font: 700 32px/1 'PT Sans Narrow', sans-serif; }
+  .mine .pic { background: #2a2219; color: #e2b25e; }
+  .mono .pic { background: #e8e6e1; color: #111; }
+  .info { padding: 10px 14px 12px; background: #1b1917; display: flex; justify-content: space-between; gap: 10px; }
+  .info span { color: #a39b8f; }
+  .info i { font-style: normal; color: #6f685e; white-space: nowrap; }
+</style>
 </head>
 <body>
-<div id="app"></div>
-<div id="toasts"></div>
-<div id="modal-root"></div>
-<script type="module" src="/app.js"></script>
+<main>
+  <h1>Во что играем?</h1>
+  <p class="sub">Выбери игру, потом создай комнату и кинь друзьям ссылку.</p>
+  <a class="game mine" href="/mine">
+    <div class="pic"><b>Гномья шахта</b></div>
+    <div class="info"><span>Копаем к золоту, среди нас вредитель</span><i>3-10</i></div>
+  </a>
+  <a class="game mono" href="/mono">
+    <div class="pic"><b>Monochrome</b></div>
+    <div class="info"><span>Тайные личности на поле подозреваемых</span><i>2-10</i></div>
+  </a>
+</main>
 </body>
 </html>

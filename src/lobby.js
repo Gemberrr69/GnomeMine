@@ -20,7 +20,8 @@ export class Lobby extends DurableObject {
     for (const [k, r] of Object.entries(rooms)) {
       if (now - r.updatedAt < 60000) continue;
       try {
-        const info = await (await this.env.ROOM.get(this.env.ROOM.idFromName(k)).fetch('https://room/info')).json();
+        const ns = r.game === 'mono' ? this.env.MONO : this.env.ROOM;
+        const info = await (await ns.get(ns.idFromName(k)).fetch('https://room/info')).json();
         if (!info.exists || !info.humans) { delete rooms[k]; changed = true; }
         else { r.updatedAt = now; r.online = info.humans; changed = true; }
       } catch {}
