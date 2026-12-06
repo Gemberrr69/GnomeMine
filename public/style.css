@@ -623,9 +623,6 @@ svg.ic, .ic { flex: none; vertical-align: middle; }
 .as-switch button.on { background: var(--pc); color: #1a1008; }
 
 /* v3.2: тайные слоты 7-8, капкан, укрепление */
-.hcard.sabslot { border-radius: 6px; box-shadow: 0 0 0 2px #b07ad6, 0 0 10px rgba(176,122,214,.45); }
-.hcard.sabslot.sel { box-shadow: 0 0 0 2.5px #e2c2ff, 0 0 18px rgba(200,140,255,.8), 0 10px 16px rgba(0,0,0,.5); }
-.hcard.sabslot.empty { display: grid; place-items: center; color: #b07ad6; opacity: .55; background: rgba(40,16,60,.35); box-shadow: none; outline: 2px dashed #8a5ab0; outline-offset: -2px; }
 .cell.trapt { background: rgba(176,122,214,.10); outline-color: #c08ae6; box-shadow: 0 0 10px rgba(176,122,214,.35); }
 .cell.trapmark { display: grid; place-items: center; color: #d8b4ff; opacity: .75; border-radius: 6px; background: rgba(30,10,45,.45); outline: 1.5px dashed #b07ad6; outline-offset: -2px; cursor: pointer; z-index: 2; }
 .cell.trapmark .trap-left { position: absolute; right: 2px; bottom: 1px; font: 700 11px/1 var(--font-ui, sans-serif); color: #fff; background: #6a2d96; border-radius: 99px; padding: 2px 5px; }
@@ -653,16 +650,16 @@ svg.ic, .ic { flex: none; vertical-align: middle; }
 
 .stats-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--lamp-hi); font-size: 14px; text-decoration: none; border-bottom: 1px dashed var(--lamp); }
 
-/* тайные карты вредителя справа в ряду игроков */
+/* ряд игроков */
 .prow { display: flex; align-items: stretch; background: #191511; border-bottom: 1px solid #000; z-index: 2; }
 .prow .players { flex: 1; min-width: 0; border-bottom: 0; }
-.sabbox { flex: none; display: flex; gap: 5px; align-items: center; padding: 5px 8px 5px 6px; background: linear-gradient(90deg, rgba(25,21,17,0), #24152f 18%); }
-.sabbox .hcard.sabslot { width: 46px; height: 46px; margin: 0; transform: none !important; flex: none; padding: 0; border: 0; background: none; }
-.game:not(.square) .sabbox .hcard.sabslot { height: 60px; width: 40px; }
-.sabbox .hcard.sabslot.sel { transform: translateY(-2px) !important; }
-.sabbox .hcard.sabslot svg { width: 100%; height: 100%; display: block; }
 
-/* тайные карты - справа внизу, над рукой */
-.trayhead { display: flex; align-items: center; gap: 8px; }
-.trayhead .th-left { flex: 1; min-width: 0; }
-.trayhead .sabbox { background: linear-gradient(90deg, rgba(36,21,47,0), #24152f 25%); border-radius: 10px; padding: 4px 6px 4px 14px; }
+/* тайные карты вредителя: 7-я и 8-я в руке, за фиолетовым разделителем */
+.sab-sep { flex: none; align-self: stretch; width: 2px; margin: 4px 2px 0; border-radius: 2px;
+  background: linear-gradient(transparent, #b07ad6 25%, #b07ad6 75%, transparent); box-shadow: 0 0 8px rgba(176,122,214,.6); }
+.hcard.sabcard { box-shadow: 0 0 0 2px #b07ad6, 0 0 12px rgba(176,122,214,.55), 0 4px 8px rgba(0,0,0,.45); }
+.hcard.sabcard.sel { transform: translateY(-14px) rotate(0) scale(1.06); z-index: 2; box-shadow: 0 0 0 2.5px #e2c2ff, 0 0 20px rgba(200,140,255,.85), 0 10px 16px rgba(0,0,0,.5); }
+.sab-tag { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: #4a2266; color: #f0dcff; box-shadow: 0 0 0 1.5px #b07ad6, 0 2px 4px rgba(0,0,0,.5); pointer-events: none; }
+.side .tabs .tab-title, .drawer .tabs .tab-title { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px; font-weight: 600;
+  border-radius: 6px; background: var(--paper); color: var(--ink); }

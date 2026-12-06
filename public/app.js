@@ -882,8 +882,8 @@ function renderGame() {
   const cur = g.players.find((p) => p.id === g.turn);
   const t0 = Date.now();
   const lm = lastMove(g);
-  if (wide && S.sideTab === 'chat') markChatSeen();
-  if (!wide && S.drawer === 'chat') markChatSeen();
+  if (wide && tabOf(S.sideTab, g) === 'chat') markChatSeen();
+  if (!wide && S.drawer && tabOf(S.drawer, g) === 'chat') markChatSeen();
   const unread = unreadCount();
 
   const cw = Math.round(CW * S.zoom), ch = Math.round(chOf(g) * S.zoom);
@@ -937,19 +937,18 @@ function renderGame() {
 
   // слоты 7-8: тайные карты вредителя («Глубины»)
   const sabSlots = g.phase === 'playing' && modeOf(g) === 'deep' && m?.role === 'sab';
-  const n = g.hand.length, mid = (n - 1) / 2;
+  // тайные карты вредителя - 7-я и 8-я карты в руке, после разделителя
+  const sabCards = sabSlots ? (g.sabHand || []).slice(0, 2) : [];
+  const n = g.hand.length + sabCards.length, mid = (n - 1) / 2;
+  const fan = (i) => { const off = i - mid; return `--r:${(off * 1.6).toFixed(1)}deg;--y:${(off * off * 1.2).toFixed(1)}px`; };
   const hand = g.hand.map((c, i) => {
-    const off = i - mid;
     const isSel = c.id === S.sel;
     const cls = ['hcard', isSel ? 'sel' : '', isSel && t0 - S.selAt < 400 ? 'pop' : '', CARDS[c.t].kind === 'path' && blocked ? 'blocked' : ''].join(' ');
-    return `<button class="${cls}" data-cid="${c.id}" style="--r:${(off * 1.6).toFixed(1)}deg;--y:${(off * off * 1.2).toFixed(1)}px" aria-label="${esc(cardTitle(c.t))}">${cardImg(c.t, isSel ? S.rot : 0)}</button>`;
+    return `<button class="${cls}" data-cid="${c.id}" style="${fan(i)}" aria-label="${esc(cardTitle(c.t))}">${cardImg(c.t, isSel ? S.rot : 0)}</button>`;
+  }).join('') + (sabCards.length ? `<span class="sab-sep" aria-hidden="true"></span>` : '') + sabCards.map((c, j) => {
+    const isSel = S.selSab === c.id;
+    return `<button class="hcard sabcard ${isSel ? 'sel' : ''}" data-sabid="${c.id}" style="${fan(g.hand.length + j)}" title="Тайная карта: видишь только ты" aria-label="Тайная карта: ${esc(cardTitle(c.t))}">${cardImg(c.t, 0, 2)}<span class="sab-tag">${I('sab', 11)}</span></button>`;
   }).join('');
-  // тайные карты вредителя - справа в ряду игроков, чтобы не уменьшать руку
-  const sabBox = sabSlots ? `<div class="sabbox" title="Тайные карты (только у тебя)">${[0, 1].map((j) => {
-    const c = (g.sabHand || [])[j];
-    if (!c) return `<div class="hcard sabslot empty" title="Слот тайной карты">${I('lock', 14)}</div>`;
-    return `<button class="hcard sabslot ${S.selSab === c.id ? 'sel' : ''}" data-sabid="${c.id}" aria-label="${esc(cardTitle(c.t))}">${cardImg(c.t, 0, 2)}</button>`;
-  }).join('')}</div>` : '';
 
   const mine = isMyTurn();
   const host = amHost();
@@ -993,7 +992,7 @@ function renderGame() {
         </div>
         <div class="tray plank ${g.phase === 'playing' ? '' : 'hidden'}">
           ${noLog(g) ? '' : `<div class="lastmove">${lm ? moveText(lm, g.players) : 'Раунд начался'}</div>`}
-          <div class="trayhead"><div class="th-left"><div class="hint">${esc(hintText(T, blocked))}</div>${puppetSwitch()}</div>${sabBox}</div>
+          <div class="hint">${esc(hintText(T, blocked))}</div>${puppetSwitch()}
           ${copyPanel(sel, mine)}
           <div class="hand ${n > 5 ? 'many' : ''}">${hand || `<div class="empty light">Карт больше нет</div>`}</div>
           <div class="actions">
@@ -1504,18 +1503,16 @@ function movesHTML() {
     return `<div class="mv ${click ? 'click' : ''} ${mv.a}" ${click ? `data-mv="${mv.n}"` : ''}><span class="mv-n">${mv.n}</span><span>${moveText(mv, g.players, roles)}</span>${mv.x != null ? `<span class="mv-loc">${I('eye', 12)}</span>` : ''}</div>`;
   }).join('');
 }
-function eventsHTML() {
-  const L = (S.g.log || []).filter((l) => l.round === S.g.round);
-  if (!L.length) return `<div class="empty">В «Глубинах» журнала ходов нет. Тут только важные события раунда.</div>`;
-  return `<div class="msg sys">Раунд ${S.g.round}: только события</div>` + L.map((l) => `<div class="mv ${l.trap ? 'trap' : ''}"><span>${esc(l.text)}</span></div>`).join('');
-}
+// «Глубины» во время раунда: журнала нет совсем, только чат (важные события приходят всплывашками)
+function tabOf(tab, g = S.g) { return noLog(g) ? 'chat' : tab; }
 function sideHTML(tab) {
   const g = S.g;
+  tab = tabOf(tab, g);
   return `<div class="tabs">
-      <button class="${tab === 'log' ? 'on' : ''}" data-tab="log">${I('log', 16)} ${noLog(g) ? 'События' : 'Ходы'}</button>
-      <button class="${tab === 'chat' ? 'on' : ''}" data-tab="chat">${I('chat', 16)} Чат${tab !== 'chat' && unreadCount() ? `<span class="unread inline">${unreadCount()}</span>` : ''}</button>
+      ${noLog(g) ? `<div class="tab-title">${I('chat', 16)} Чат</div>` : `<button class="${tab === 'log' ? 'on' : ''}" data-tab="log">${I('log', 16)} Ходы</button>
+      <button class="${tab === 'chat' ? 'on' : ''}" data-tab="chat">${I('chat', 16)} Чат${tab !== 'chat' && unreadCount() ? `<span class="unread inline">${unreadCount()}</span>` : ''}</button>`}
     </div>
-    <div class="dbody paper" id="dbody">${tab === 'chat' ? chatHTML(g.chat) : noLog(g) ? eventsHTML() : movesHTML()}</div>
+    <div class="dbody paper" id="dbody">${tab === 'chat' ? chatHTML(g.chat) : movesHTML()}</div>
     ${tab === 'chat' ? `<div class="chat-input"><input id="ci" maxlength="200" placeholder="Написать…"><button class="btn lamp sm" id="cs" aria-label="Отправить">${I('chat', 18)}</button></div>` : ''}`;
 }
 function drawerHTML() {
