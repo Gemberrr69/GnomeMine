@@ -61,7 +61,8 @@ function learn(st, p, m, targets) {
     m.seen = h.n;
     if (h.dark && st.dark && h.dark === st.dark.id) continue; // ходы во тьме не видно
     if (h.pid === p.id) continue;
-    if (h.a === 'dead' && !h.forged) add(h.pid, 3);
+    // подлог со стороны не отличить: тупик есть тупик (о подлоге знает только тот, у кого подменили карту)
+    if (h.a === 'dead') add(h.pid, 3);
     if (h.a === 'rock') add(h.pid, h.removed && CARDS[h.removed.t]?.conn ? 2 : -1);
     if (h.a === 'break') {
       if (h.target === p.id) add(h.pid, p.role === 'dig' ? 3 : 1);
@@ -256,7 +257,7 @@ export function botSab(st, pIdx) {
     else if (eff === 'forge' || eff === 'draft' || eff === 'stall') out.push({ type: 'sab', cardId: c.id });
     else if (eff === 'false' && !st.falseTrail) out.push({ type: 'sab', cardId: c.id });
     else if (eff === 'rust' && others.some((q) => TOOLS.some((t) => q.broken[t])) && !st.rust) out.push({ type: 'sab', cardId: c.id });
-    else if (eff === 'steal' && st.deck.length) { const t = trust.find((q) => q.hand.length) ; if (t) out.push({ type: 'sab', cardId: c.id, target: t.id }); }
+    else if (eff === 'steal' && st.deck.length) { const t = st.mode === 'deep' ? trust[0] : trust.find((q) => q.hand.length); /* в «Глубинах» чужие карты не видны */ if (t) out.push({ type: 'sab', cardId: c.id, target: t.id }); }
     else if (eff === 'rot' && cur <= 6) {
       let best = null;
       for (const [k, cell] of Object.entries(st.board)) {
