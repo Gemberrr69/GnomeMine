@@ -277,7 +277,7 @@ function renderGame() {
       if (e?.type === 'ask' && e.target === cell.id) cls.push('ask-t');
       if (pend?.kind === 'cell' && pend.id === cell.id) cls.push('sel');
       if (pend?.kind === 'shift' && ((pend.axis === 'row' && pend.index === r) || (pend.axis === 'col' && pend.index === c))) cls.push('shiftrow');
-      cells.push(`<button class="${cls.join(' ')}" data-id="${cell.id}">${portraitSvg(cell.id)}<span class="nm">${esc(sname(cell.id))}</span></button>`);
+      cells.push(`<button class="${cls.join(' ')}" data-id="${cell.id}">${portraitSvg(cell.id, '', true)}<span class="nm">${esc(sname(cell.id))}</span></button>`);
     }
     cells.push(arrow('row', r, 1, '▶'));
   }
