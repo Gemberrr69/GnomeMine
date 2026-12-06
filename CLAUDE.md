@@ -1,7 +1,9 @@
 # Гномья шахта - заметки для новой сессии
 
 Браузерная онлайн-игра по механике настольной игры про гномов-золотоискателей и вредителей (свои названия и свои рисунки, оригинальные картинки не используем).
-Сайт: https://gnome-mine.hurch.workers.dev (Cloudflare Workers + Durable Objects). Статистика матчей: /stats.html.
+Сайт: https://ginger-games.hurch.workers.dev (Cloudflare Workers + Durable Objects). Статистика матчей: /stats.html (шахта), /mono/stats.
+
+Адреса: основной воркер называется `gnome-mine` (в нём все данные и Durable Objects, имя не менять, иначе потеряются комнаты и статистика). `ginger-games` (`ginger/`) - маленький воркер, который пересылает всё в `gnome-mine` через service binding. Старый адрес gnome-mine.hurch.workers.dev перекидывает страницы на новый (302), API и WebSocket на нём работают. `run_worker_first: true`, чтобы перекидывались и статические страницы.
 Играют автор (ник Gember) и его друзья, в основном с телефонов. Общение с автором - по-русски, на «ты» в текстах игры.
 
 ## Как устроено
@@ -44,7 +46,7 @@
 - Автор просит проверять только работоспособность, если не просит баланс; балансом - `botsim`.
 
 ## Выкладка
-`CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=84fb39f5fdcfa7aebf57bb6b011ad122 npx wrangler deploy`
+`CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=84fb39f5fdcfa7aebf57bb6b011ad122 npx wrangler deploy` (основной). Воркер-адрес `ginger-games` менять почти не нужно: `npx wrangler deploy -c ginger/wrangler.jsonc`.
 Токен НЕ хранить в репозитории - попросить у автора (шаблон «Edit Cloudflare Workers»). В облачной сессии Claude нужен ещё `NODE_EXTRA_CA_CERTS=~/.ccr/ca-bundle.crt`.
 
 ## Пожелания автора

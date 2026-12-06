@@ -4,6 +4,8 @@ import { Stats } from './stats.js';
 import { MonoRoom } from './mono/room.js';
 export { Room, Lobby, Stats, MonoRoom };
 
+const OLD_HOST = 'gnome-mine.hurch.workers.dev';
+const NEW_HOST = 'ginger-games.hurch.workers.dev';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const genCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
 
@@ -11,6 +13,12 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const p = url.pathname;
+
+    // старый адрес: страницы перекидываем на новый, API и WebSocket работают как раньше (идущие партии не рвутся)
+    if (url.hostname === OLD_HOST && !p.startsWith('/api/') && req.method === 'GET') {
+      url.hostname = NEW_HOST;
+      return Response.redirect(url.toString(), 302);
+    }
 
     // Monochrome: те же адреса под /api/mono/
     const mono = p.startsWith('/api/mono/');

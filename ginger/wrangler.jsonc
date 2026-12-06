@@ -1,0 +1,10 @@
+{
+  // Адрес ginger-games.hurch.workers.dev. Сам ничего не хранит: всё пересылает основному воркеру gnome-mine
+  // (там комнаты, статистика и Durable Objects, поэтому старые данные не теряются).
+  // Выкладка: npx wrangler deploy -c ginger/wrangler.jsonc
+  "name": "ginger-games",
+  "main": "worker.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "services": [{ "binding": "MAIN", "service": "gnome-mine" }]
+}
