@@ -1,7 +1,7 @@
 import WebSocket from 'ws';
-const B='http://127.0.0.1:8790'; const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const PORT=process.env.PORT||8790; const B=`http://127.0.0.1:${PORT}`; const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const r=await (await fetch(B+'/api/rooms',{method:'POST',body:JSON.stringify({name:'T',isPublic:false})})).json();
-const ws=new WebSocket(`ws://127.0.0.1:8790/api/rooms/${r.code}/ws`); let st=null; const errs=[];
+const ws=new WebSocket(`ws://127.0.0.1:${PORT}/api/rooms/${r.code}/ws`); let st=null; const errs=[];
 ws.on('message',d=>{const s=String(d); if(s==='pong')return; const m=JSON.parse(s); if(m.type==='state')st=m; if(m.type==='error')errs.push(m.text);});
 await new Promise(r=>ws.on('open',r)); const send=o=>ws.send(JSON.stringify(o));
 send({type:'join',token:'host1',name:'Артём'}); await sleep(300);

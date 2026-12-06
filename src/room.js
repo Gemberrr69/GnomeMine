@@ -150,8 +150,8 @@ export class Room extends DurableObject {
     this.markOffline(conn);
     const host = s.players.find((p) => p.id === s.hostId);
     if (host && !this.gone(host, force)) return false;
-    const next = s.players.find((p) => conn.has(p.token));
-    if (!next || next.id === s.hostId) { if (!host) s.hostId = s.players[0]?.id || null; return false; }
+    const next = s.players.find((p) => conn.has(p.token) && !p.virtual); // корону - только живому человеку
+    if (!next || next.id === s.hostId) { if (!host) s.hostId = (s.players.find((q) => !q.virtual) || s.players[0])?.id || null; return false; }
     s.hostId = next.id;
     s.chat.push({ ts: Date.now(), sys: true, text: `${next.name} теперь создатель комнаты.` });
     return true;
@@ -164,7 +164,7 @@ export class Room extends DurableObject {
     this.markOffline(conn);
     const gone = s.players.filter((p) => this.gone(p, force));
     if (!gone.length) return;
-    s.players = s.players.filter((p) => conn.has(p.token));
+    s.players = s.players.filter((p) => !gone.includes(p)); // кто ещё в пределах GRACE (обновляет страницу) - остаётся
     for (const p of gone) s.chat.push({ ts: Date.now(), sys: true, text: `${p.name} уходит.` });
   }
 
@@ -377,7 +377,7 @@ export class Room extends DurableObject {
         else if (s.phase === 'lobby') err = 'Вы уже в лобби';
         else {
           s.phase = 'lobby'; s.board = {}; s.result = null; s.deck = []; s.round = 0; s.history = []; s.log = [];
-          s.turnDeadline = null; s.nextRoundAt = null; s.suspects = {};
+          s.turnDeadline = null; s.nextRoundAt = null; s.suspects = {}; s.steal = null; s.dark = null;
           this.dropOffline(this.connectedTokens(), true);
           for (const q of s.players) { q.hand = []; q.role = null; q.gold = 0; q.broken = null; }
           this.fixHost(this.connectedTokens());

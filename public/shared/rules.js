@@ -75,7 +75,7 @@ export const GOAL_POS = [[8, -2], [8, 0], [8, 2]];
 export const goalPos = (mode) => (mode === 'deep' ? [[10, -2], [10, 0], [10, 2]] : GOAL_POS);
 
 export function rolesFor(n) {
-  const t = { 3: [1, 3], 4: [1, 4], 5: [2, 4], 6: [2, 5], 7: [3, 5], 8: [3, 6], 9: [3, 7], 10: [4, 7] }[n];
+  const t = { 3: [1, 3], 4: [1, 4], 5: [2, 4], 6: [2, 5], 7: [3, 5], 8: [3, 6], 9: [3, 7], 10: [4, 7] }[Math.min(10, Math.max(3, n))]; // после исключений игроков может остаться меньше 3
   return { sab: t[0], dig: t[1] };
 }
 export function handSize(n) { return n <= 5 ? 6 : n <= 7 ? 5 : 4; }

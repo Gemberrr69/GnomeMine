@@ -1184,7 +1184,7 @@ const SAB_INFO = {
   S_FORGE: ['Подлог', 'Случайная туннельная карта случайного игрока тайно станет тупиком на 3 его хода.'],
   S_STEAL: ['Кража', 'Выбери игрока и забери одну из 3 его случайных карт. Не работает, если колода пуста.'],
   S_FALSE: ['Ложный след', 'Следующий, кто посмотрит цель картой сокровищ (в течение «игроки × 2 минус вредители» ходов), увидит обратное: золото вместо угля и наоборот.'],
-  S_ROT: ['Гниль', 'Выбери туннель на поле - через 1-3 хода (решаешь ты) он сам обвалится. Никто не узнает, кто это сделал.'],
+  S_ROT: ['Гниль', 'Выбери туннель на поле - через 1-N ходов (N - число игроков, решаешь ты) он сам обвалится. Никто не узнает, кто это сделал.'],
   S_RUST: ['Ржавчина', 'Следующий ремонт в ближайшие 2 круга рассыплется в руках и не сработает.'],
   S_DRAFT: ['Сквозняк', 'В конце круга случайный туннель на поле повернётся на случайный угол (бывает и на все 360°).'],
   S_STALL: ['Заминка', 'В конце круга случайный игрок пропустит свой следующий ход. Это можешь оказаться и ты.'],
@@ -1247,28 +1247,6 @@ function drillPanel(card, x, y) {
       sfx('rock'); S.sel = null;
     };
   }, 'narrow');
-}
-function sabSheet() {
-  const g = S.g;
-  const cards = g.sabHand || [];
-  if (!cards.length || g.phase !== 'playing') return;
-  modal(`<h2>Тайные карты</h2>
-    <p class="note center">Играются в любой момент, даже не в твой ход. Никто не узнает, что это ты.</p>
-    <div class="sab-list">${cards.map((c) => `<div class="sab-item">
-      <div class="sab-img">${cardImg(c.t, 0, 2)}</div>
-      <div class="sab-txt"><b>${SAB_INFO[c.t]?.[0] || c.t}</b><p>${SAB_INFO[c.t]?.[1] || ''}</p>
-      <button class="btn rust sm" data-sab="${c.id}" ${c.t === 'S_STEAL' && !g.deck ? 'disabled' : ''}>Сыграть</button></div></div>`).join('')}</div>
-    <button class="btn ghost-dark wide" id="mc">Закрыть</button>`, (root, close) => {
-    root.querySelector('#mc').onclick = close;
-    root.querySelectorAll('[data-sab]').forEach((b) => b.onclick = async () => {
-      const c = cards.find((x) => x.id === +b.dataset.sab);
-      close();
-      if (c.t === 'S_STEAL') return stealTarget(c);
-      if (!(await ask(`Сыграть «${SAB_INFO[c.t][0]}»?`, SAB_INFO[c.t][1], 'Сыграть', true))) return;
-      send({ type: 'sab', cardId: c.id });
-      sfx(c.t === 'S_DARK' ? 'dark' : 'steal');
-    });
-  }, 'narrow bottom');
 }
 function stealTarget(card) {
   const g = S.g;

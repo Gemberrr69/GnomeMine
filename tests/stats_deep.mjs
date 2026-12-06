@@ -146,7 +146,7 @@ function mkBot(i) {
         if (b === bots[0]) for (const l of m.log) { for (const f of ['rust', 'draft', 'stall', 'rotfall']) if (l[f] && !seenTrap.has(f + l.ts + l.text)) { seenTrap.add(f + l.ts + l.text); S.deep['ev_' + f] = (S.deep['ev_' + f] || 0) + 1; } if (l.trap && !seenTrap.has(l.ts + l.text)) { seenTrap.add(l.ts + l.text); S.deep.trapHits++; } if (/разогнал тьму/.test(l.text) && !seenTrap.has(l.ts + l.text)) { seenTrap.add(l.ts + l.text); S.deep.darkCleared++; } }
         if (b === bots[0] && m.history?.length) for (const h of m.history) if (h.forged && !seenTrap.has('f' + h.n + ':' + m.round + ':' + S.games)) { seenTrap.add('f' + h.n + ':' + m.round + ':' + S.games); S.deep.forgedPlaced++; }
       }
-      if (m.type === 'state') onState(b, m); else if (m.type === 'error') { b.err = m.text; S.errors = (S.errors || 0) + 1; b.waiting = 0; if (Date.now() - (b.sabAt || 0) < 400) { bump(S, 'sabErrors'); bump(S, 'E:' + m.text); b.pend = {}; return; } if (b.st?.turn === b.st?.meId && b.st.hand[0]) { roundLog.pop(); b.ws.send(JSON.stringify({ type: 'discard', cardId: b.st.hand[0].id })); } } });
+      if (m.type === 'state') onState(b, m); else if (m.type === 'error') { b.err = m.text; S.errors = (S.errors || 0) + 1; S.errTexts ||= {}; bump(S.errTexts, m.text); b.waiting = 0; if (Date.now() - (b.sabAt || 0) < 400) { bump(S, 'sabErrors'); bump(S, 'E:' + m.text); b.pend = {}; return; } if (b.st?.turn === b.st?.meId && b.st.hand[0]) { roundLog.pop(); b.ws.send(JSON.stringify({ type: 'discard', cardId: b.st.hand[0].id })); } } });
     bots.push(b);
   });
 }

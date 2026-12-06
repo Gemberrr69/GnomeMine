@@ -20,14 +20,15 @@ function log(st, text, extra = {}) {
   if (st.log.length > 120) st.log.splice(0, st.log.length - 120);
 }
 // ход в историю раунда (для журнала, подсветки и повтора)
-function move(st, m) {
+function move(st, m, played) {
   st.moveN = (st.moveN || 0) + 1;
   const rec = { n: st.moveN, ts: Date.now(), ...m };
   if (st.dark) { rec.dark = st.dark.id; if (m.pid) st.dark.snaps[m.pid] = snapshot(st.board); }
   st.history.push(rec);
   // последние 3 сыгранные обычные карты (для карты «Копия»)
-  if (m.t && m.a !== 'pass' && m.a !== 'drill' && CARDS[m.t] && CARDS[m.t].kind !== 'sab' && CARDS[m.t].kind !== 'drill' && !CARDS[m.t].exit) {
-    st.recent = [...(st.recent || []), m.t].slice(-3);
+  const pt = played || m.t; // карта сокровищ и обвал не пишут t в историю, но тоже копируются
+  if (pt && m.a !== 'pass' && m.a !== 'drill' && CARDS[pt] && CARDS[pt].kind !== 'sab' && CARDS[pt].kind !== 'drill' && !CARDS[pt].exit) {
+    st.recent = [...(st.recent || []), pt].slice(-3);
   }
   afterMove(st);
   return rec;
@@ -47,7 +48,7 @@ function afterMove(st) {
     st.rots = st.rots.filter((r) => st.moveN < r.at);
     for (const r of due) {
       const k = key(r.x, r.y), c = st.board[k];
-      if (!c || CARDS[c.t].kind !== 'path' || c.hidden) continue;
+      if (!c || CARDS[c.t].kind !== 'path' || c.hidden || (r.n != null && c.n !== r.n)) continue; // карту уже обвалили и положили другую
       delete st.board[k];
       if (c.link && st.board[c.link]) delete st.board[c.link].link;
       log(st, 'Крепь сгнила - туннель обвалился сам.', { sys: true, public: true, x: r.x, y: r.y, rotfall: true });
@@ -149,6 +150,7 @@ export function startRound(st) {
     p.role = roles[i];
     p.broken = { pick: false, lamp: false, cart: false };
     p.brokenAt = {};
+    delete p.skip;
     p.peeks = {};
     p.sab = [];
     p.hand = [];
@@ -169,7 +171,8 @@ export function startTurn(st) {
 }
 
 function drawCard(st, p) {
-  if (st.deck.length) p.hand.push({ id: st.nextId++, t: st.deck.pop() });
+  if (!st.deck.length) return; // колода кончилась - добора нет, тайных карт тоже
+  p.hand.push({ id: st.nextId++, t: st.deck.pop() });
   // вредителю иногда достаётся особая карта (только в «Глубинах»)
   if (p.role === 'sab' && st.sabDeck?.length && p.sab.length < 2 && Math.random() < 0.35) {
     p.sab.push({ id: st.nextId++, t: st.sabDeck.pop() });
@@ -187,7 +190,7 @@ function advance(st) {
     if (g.t === 'GOLD') { endRound(st, 'dig', st.turn); return; }
     log(st, `Открыта ${GOAL_NAME[g.y]} цель - там уголь.`, { sys: true, x: g.x, y: g.y });
   }
-  for (let i = 1; i <= n; i++) {
+  for (let i = 1; i <= 2 * n; i++) { // второй проход: карты остались только у того, кто пропускал ход
     const j = (st.turn + i) % n;
     if (st.players[j].skip && st.players[j].hand.length) {
       delete st.players[j].skip;
@@ -197,7 +200,7 @@ function advance(st) {
     if (st.players[j].hand.length) {
       // круг закончился, если прошли мимо (или пришли к) того, кто начинал раунд
       let wrapped = false;
-      for (let k = 1; k <= i; k++) if ((st.turn + k) % n === (st.circleStart || 0) % n) wrapped = true;
+      for (let k = 1; k <= Math.min(i, n); k++) if ((st.turn + k) % n === (st.circleStart || 0) % n) wrapped = true;
       st.turn = j;
       if (wrapped) onCircleEnd(st);
       startTurn(st);
@@ -480,7 +483,7 @@ export function play(st, pIdx, msg, extra = {}, auto = false) {
     extra.private = `Ты посмотрел ${GOAL_NAME[y]} цель: ${p.peeks[k] === 'gold' ? 'там ЗОЛОТО!' : 'там уголь.'}`;
     extra.peek = { x, y, what: p.peeks[k] };
     p.hand.splice(hi, 1);
-    move(st, { pid: p.id, a: 'map', x, y });
+    move(st, { pid: p.id, a: 'map', x, y }, card.t);
     log(st, `${p.name} смотрит ${GOAL_NAME[y]} цель.`, { pid: p.id, x, y });
     drawCard(st, p);
     advance(st);
@@ -496,7 +499,7 @@ export function play(st, pIdx, msg, extra = {}, auto = false) {
     delete st.board[k];
     if (c.link && st.board[c.link]) delete st.board[c.link].link; // портал без пары
     p.hand.splice(hi, 1);
-    move(st, { pid: p.id, a: 'rock', x, y, removed: { t: c.t, rot: c.rot, by: c.by } });
+    move(st, { pid: p.id, a: 'rock', x, y, removed: { t: c.t, rot: c.rot, by: c.by } }, card.t);
     const owner = st.players.find((q) => q.id === c.by);
     log(st, `${p.name} обваливает ${CARDS[c.t].conn ? 'туннель' : 'тупик'}${owner ? ` игрока ${owner === p ? 'себя' : owner.name}` : ''}.`, { pid: p.id, x, y });
     drawCard(st, p);
@@ -591,7 +594,7 @@ function playSabInner(st, p, i, c, eff, msg, extra) {
     if (CARDS[c.t].portal || CARDS[c.t].exit) return 'Портал не сгниёт';
     const delay = Math.min(st.players.length, Math.max(1, msg.delay | 0 || 2));
     p.sab.splice(i, 1);
-    st.rots = [...(st.rots || []), { x, y, owner: p.id, at: (st.moveN || 0) + delay }];
+    st.rots = [...(st.rots || []), { x, y, n: c.n, owner: p.id, at: (st.moveN || 0) + delay }];
     extra.private = `Крепь подгнила: туннель обвалится через ${delay} ${delay === 1 ? 'ход' : delay < 5 ? 'хода' : 'ходов'}.`;
     return null;
   }
@@ -653,6 +656,8 @@ export function stealPick(st, pIdx, msg, extra) {
   const [card] = t.hand.splice(idx, 1);
   p.hand.push(card);
   drawCard(st, t);
+  // колода опустела, пока вор выбирал: у жертвы, чей сейчас ход, может не остаться карт
+  if (st.phase === 'playing' && st.players[st.turn] === t && !t.hand.length) advance(st);
   extra.private = 'Карта украдена.';
   extra.victim = { pid: t.id, text: 'У тебя украли карту! Взамен ты взял новую из колоды.' };
   log(st, `Кто-то украл карту у игрока ${t.name}.`, { sys: true, public: true });
@@ -688,6 +693,7 @@ export function removePlayer(st, idx) {
 export function autoPass(st) {
   if (st.phase !== 'playing') return;
   const cur = st.players[st.turn];
+  if (!cur.hand.length) { advance(st); return; } // нечем пасовать - ход дальше
   const c = cur.hand[Math.floor(Math.random() * cur.hand.length)];
   play(st, st.turn, { type: 'discard', cardId: c.id }, {}, true);
 }
