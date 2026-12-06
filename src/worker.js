@@ -1,0 +1,47 @@
+import { Room } from './room.js';
+import { Lobby } from './lobby.js';
+import { Stats } from './stats.js';
+export { Room, Lobby, Stats };
+
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const genCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const p = url.pathname;
+
+    if (p === '/api/rooms' && req.method === 'GET') {
+      return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
+    }
+    if (p === '/api/stats') {
+      return env.STATS.get(env.STATS.idFromName('main')).fetch('https://stats/summary' + url.search);
+    }
+    if (p === '/api/rooms' && req.method === 'POST') {
+      let b;
+      try { b = await req.json(); } catch { return new Response('bad json', { status: 400 }); }
+      for (let i = 0; i < 8; i++) {
+        const code = genCode();
+        const stub = env.ROOM.get(env.ROOM.idFromName(code));
+        const res = await stub.fetch('https://room/init', {
+          method: 'POST',
+          body: JSON.stringify({ code, name: b.name, isPublic: !!b.isPublic, password: String(b.password || '').slice(0, 64), maxPlayers: b.maxPlayers }),
+        });
+        if (res.status === 409) continue;
+        return res;
+      }
+      return new Response('try again', { status: 503 });
+    }
+    const m = p.match(/^\/api\/rooms\/([A-Za-z0-9]{5})(\/ws)?$/);
+    if (m) {
+      const code = m[1].toUpperCase();
+      const stub = env.ROOM.get(env.ROOM.idFromName(code));
+      if (m[2]) {
+        if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+        return stub.fetch(req);
+      }
+      return stub.fetch('https://room/info');
+    }
+    return env.ASSETS.fetch(req);
+  },
+};
