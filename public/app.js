@@ -190,9 +190,12 @@ const short = (n) => { const w = String(n).split(/\s+/)[0]; return w.length > 10
 function nameTag(pid, players = S.g?.players || [], roles = null, you = false) {
   const p = players.find((x) => x.id === pid);
   const r = roles && roles[pid];
-  return `<b class="pn" style="--pc:${colorOf(pid, players)}">${r ? `<span class="pn-role ${r}">${I(r, 12)}</span>` : ''}${esc(p ? p.name : '?')}${p && you && p.id === S.g?.meId ? '<span class="pn-you"> (ты)</span>' : ''}</b>`;
+  return `<b class="pn" style="--pc:${colorOf(pid, players)}">${r ? `<span class="pn-role ${r}">${I(r, 12)}</span>` : ''}${esc(p ? p.name : S.g?.gone?.[pid] || '?')}${p && you && p.id === S.g?.meId ? '<span class="pn-you"> (ты)</span>' : ''}</b>`;
 }
 
+// звук хода: у части ходов нет своего звука
+const MOVE_SFX = { dark: 'pass', rusted: 'rust', search: 'map', shore: 'fix', unblock: 'fix', drill: 'rock' };
+const moveSfx = (a) => MOVE_SFX[a] || a;
 // текст хода для журнала, ленты и повтора
 function moveText(m, players, roles = null) {
   if (m.a === 'dark') return `<span class="mv-dark">Во тьме что-то произошло…</span>`;
@@ -213,6 +216,10 @@ function moveText(m, players, roles = null) {
     case 'map': t = `${A} смотрит ${GOAL_NAME[m.y] || ''} цель`; break;
     case 'rock': t = `${A} обваливает ${m.removed && CARDS[m.removed.t]?.conn === false ? 'тупик' : 'туннель'}${m.removed?.by ? (m.removed.by === m.pid ? ' (свой)' : ` (клал ${nameTag(m.removed.by, players, roles)})`) : ''}`; break;
     case 'pass': t = m.auto ? `${A} не успевает, пас` : `${A} пасует`; break;
+    case 'search': t = `${A} обыскивает ${B}`; break;
+    case 'rusted': t = `${A} чинит, но ремонт <span class="mv-coal">рассыпается ржавчиной</span>`; break;
+    case 'unblock': t = `${A} расчищает тупик`; break;
+    case 'drill': t = `${A} перебуривает туннель`; break;
     default: t = `${A} ходит`;
   }
   for (const r of m.revealed || []) t += r.t === 'GOLD' ? ` <span class="mv-gold">и находит ЗОЛОТО!</span>` : ` <span class="mv-coal">· на ${GOAL_NAME_P[r.y]} цели уголь</span>`;
@@ -230,6 +237,7 @@ function renderHome() {
   S.view = 'home';
   closeReplay();
   document.body.classList.remove('in-game');
+  document.title = 'Гномья шахта';
   $app.innerHTML = `
   <div class="home">
     <header class="sign plank nails">
@@ -397,6 +405,9 @@ function askPassword(code, then) {
 // ---------- СОЕДИНЕНИЕ ----------
 function enterRoom(code, { key: k = '', password = '' } = {}) {
   S.code = code; S.key = k || ls.get('gm_key_' + code) || ''; S.password = password; S.fatal = false; S.g = null;
+  // состояние прошлой комнаты не должно протечь в новую
+  S.raw = null; S.asPid = null; S.asManual = false; S.sel = null; S.selSab = null; S.rot = 0;
+  S.resFor = null; S.introFor = null; S.stealShownFor = null; S.resOpen = false; S.needFit = true; S.retry = 0;
   if (S.key) ls.set('gm_key_' + code, S.key);
   S.view = 'room';
   clearInterval(roomsTimer);
@@ -505,7 +516,7 @@ function onMsg(m) {
     const newMoves = (m.history || []).slice((prev.history || []).length);
     if (m.dark && !prev.dark) setTimeout(() => sfx('dark'), 50);
     for (const mv of newMoves.slice(-2)) {
-      sfx(mv.a === 'path' ? (CARDS[mv.t]?.portal ? 'portal' : 'place') : mv.a === 'dark' ? 'pass' : mv.a);
+      sfx(mv.a === 'path' ? (CARDS[mv.t]?.portal ? 'portal' : 'place') : moveSfx(mv.a));
       if ((mv.revealed || []).some((r) => r.t !== 'GOLD')) setTimeout(() => sfx('coal'), 300);
     }
   } else { S.anim.last = null; S.anim.flipped = new Set(); }
@@ -533,8 +544,11 @@ function onMsg(m) {
   if (S.pinching) { S.pendingRender = true; return; }
   renderRoom();
   // экран роли в начале раунда
-  if (m.phase === 'playing' && S.introFor !== m.gameNo + ':' + m.round && (m.history || []).length < m.players.length) {
-    S.introFor = m.gameNo + ':' + m.round;
+  // в «Глубинах» history во время раунда пустая, поэтому показанный экран помним и после перезагрузки
+  const introKey = m.gameNo + ':' + m.round;
+  if (m.phase === 'playing' && S.introFor !== introKey && ls.get('gm_intro_' + S.code) !== introKey && (noLog(m) || (m.history || []).length < m.players.length)) {
+    S.introFor = introKey;
+    ls.set('gm_intro_' + S.code, introKey);
     showIntro();
   }
   if (S.rp && m.phase !== 'roundEnd' && m.phase !== 'gameEnd') closeReplay();
@@ -544,12 +558,14 @@ function onMsg(m) {
 function renderRoom() {
   if (!S.g) return;
   // сохранить набираемое сообщение при перерисовке
-  const ci = document.getElementById('ci');
-  const keep = ci ? { v: ci.value, f: document.activeElement === ci, s: ci.selectionStart } : null;
+  // (и имя виртуального игрока в лобби)
+  const keeps = ['ci', 'bn'].map((id) => { const el = document.getElementById(id); return el ? { id, v: el.value, f: document.activeElement === el, s: el.selectionStart } : null; }).filter(Boolean);
   if (S.g.phase === 'lobby') renderLobby();
   else { renderGame(); if (S.resOpen) showResult(true); }
-  const ci2 = document.getElementById('ci');
-  if (keep && ci2) { ci2.value = keep.v; if (keep.f) { ci2.focus(); try { ci2.setSelectionRange(keep.s, keep.s); } catch {} } }
+  for (const keep of keeps) {
+    const el = document.getElementById(keep.id);
+    if (el) { el.value = keep.v; if (keep.f) { el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} } }
+  }
 }
 
 function inviteLink() {
@@ -997,7 +1013,7 @@ function renderGame() {
           <div class="hand ${n > 5 ? 'many' : ''}">${hand || `<div class="empty light">Карт больше нет</div>`}</div>
           <div class="actions">
             <button class="btn ghost-dark react-btn" id="reactb" aria-label="Реакция">${I('smile', 20)}</button>
-            ${mine ? `<button class="btn ghost-dark" id="rot" ${!sel || CARDS[sel.t].kind !== 'path' ? 'disabled' : ''}>${I('rotate', 18)} Повернуть</button>
+            ${mine ? `<button class="btn ghost-dark" id="rot" ${!sel || CARDS[sel.t].kind !== 'path' || CARDS[sel.t].portal ? 'disabled' : ''}>${I('rotate', 18)} Повернуть</button>
             <button class="btn ghost-dark pass" id="disc" ${!sel ? 'disabled' : ''}>${I('discard', 18)} Пас</button>` : `<div class="wait-note">Ждём ход ${cur ? esc(cur.name) : ''}</div>`}
           </div>
         </div>
@@ -1550,7 +1566,8 @@ function showResult(refresh = false) {
     : (anySab ? 'До золота так и не докопались.' : 'До золота не дошли.');
   const gold = goalPos(g.settings?.mode).find(([x, y]) => g.board[key(x, y)]?.t === 'GOLD');
   const goldWhere = gold ? `Золото было под ${GOAL_NAME_P[gold[1]]} целью.` : '';
-  const online = g.players.filter((p) => p.online);
+  // «Дальше» ждёт только живых игроков в сети (виртуальные не нажимают)
+  const online = g.players.filter((p) => p.online && !p.virtual);
   const readyN = (g.ready || []).filter((id) => online.some((p) => p.id === id)).length;
   const iReady = (g.ready || []).includes(g.meId);
   const guesses = Object.entries(r.guesses || {});
@@ -1640,11 +1657,18 @@ function buildFrames(g) {
       delete board[k];
       if (lk && board[lk]) board[lk] = { ...board[lk], link: undefined };
     }
-    else if (mv.a === 'break') broken[mv.target][mv.tool] = true;
-    else if (mv.a === 'fix') broken[mv.target][mv.tool] = false;
+    else if (mv.a === 'drill') {
+      const k = key(mv.x, mv.y);
+      if (board[k]) board[k] = { ...board[k], t: mv.t, rot: mv.rot, open: undefined };
+      for (const r of mv.revealed || []) board[key(r.x, r.y)] = { t: r.t, rot: g.board[key(r.x, r.y)]?.rot || 0 };
+    }
+    else if (mv.a === 'shore') { const k = key(mv.x, mv.y); if (board[k]) board[k] = { ...board[k], fixed: true }; }
+    // игрок мог выйти/быть исключён посреди раунда - его нет в g.players
+    else if (mv.a === 'break' && mv.target && mv.tool) (broken[mv.target] ||= {})[mv.tool] = true;
+    else if (mv.a === 'fix' && mv.target && mv.tool) (broken[mv.target] ||= {})[mv.tool] = false;
     // осыпающиеся туннели: 2 хода открыт, 1 завален
     const fb = {};
-    for (const [k, c] of Object.entries(board)) fb[k] = CARDS[c.t]?.crumble ? { ...c, collapsed: ((mv.n - (c.n || 0)) % 3) === 2 } : c;
+    for (const [k, c] of Object.entries(board)) fb[k] = CARDS[c.t]?.crumble ? { ...c, collapsed: !c.fixed && ((mv.n - (c.n || 0)) % 3) === 2 } : c;
     frames.push({ board: fb, broken: JSON.parse(JSON.stringify(broken)), caption: moveText(mv, g.players, roles), mv });
   }
   const fin = { ...board };
@@ -1684,7 +1708,7 @@ function schedReplay() {
     if (!S.rp) return;
     rp.i++;
     const mv = rp.frames[rp.i].mv;
-    if (mv) sfx(mv.a === 'path' ? 'place' : mv.a);
+    if (mv) sfx(mv.a === 'path' ? 'place' : moveSfx(mv.a));
     else if (rp.frames[rp.i].final) sfx(S.g?.result?.winner === 'dig' ? 'gold' : 'lose');
     renderReplay();
     schedReplay();
