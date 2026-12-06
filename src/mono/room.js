@@ -2,7 +2,7 @@
 // так же, как в шахте (src/room.js), но со своей логикой партии.
 import { DurableObject } from 'cloudflare:workers';
 import { hashPw } from '../room.js';
-import { newGame, act, autoPass, viewFor, removePlayer, resetToLobby, MIN_PLAYERS, MAX_PLAYERS, TURN_TIMES, KILLS_OPTIONS } from './game.js';
+import { newGame, act, autoPass, viewFor, removePlayer, resetToLobby, MIN_PLAYERS, MAX_PLAYERS, TURN_TIMES, KILLS_OPTIONS, ASK_MODES } from './game.js';
 import { botMove } from './bot.js';
 
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -49,7 +49,7 @@ export class MonoRoom extends DurableObject {
         pwHash: b.password ? await hashPw(b.code, b.password) : null,
         inviteKey: rid() + rid(), maxPlayers: Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, b.maxPlayers | 0 || MAX_PLAYERS)),
         hostId: null, phase: 'lobby', players: [], log: [], chat: [], createdAt: Date.now(), emptySince: Date.now(),
-        turnTime: 60, killsToWin: 3, banned: [],
+        turnTime: 60, killsToWin: 3, askMode: 'near', banned: [],
       };
       await this.save(); await this.schedule(); await this.reportLobby();
       return Response.json({ code: this.st.code, invite: this.st.inviteKey });
@@ -226,6 +226,7 @@ export class MonoRoom extends DurableObject {
         if (!isHost) { err = 'Настройки меняет главный'; break; }
         if (TURN_TIMES.includes(msg.turnTime)) s.turnTime = msg.turnTime;
         if (KILLS_OPTIONS.includes(msg.killsToWin)) { if (s.phase !== 'lobby') { err = 'Только в лобби'; break; } s.killsToWin = msg.killsToWin; }
+        if (ASK_MODES.includes(msg.askMode)) { if (s.phase !== 'lobby') { err = 'Только в лобби'; break; } s.askMode = msg.askMode; }
         if (typeof msg.testMode === 'boolean') {
           if (s.phase !== 'lobby') { err = 'Только в лобби'; break; }
           s.testMode = msg.testMode;

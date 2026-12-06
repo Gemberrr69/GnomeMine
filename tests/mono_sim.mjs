@@ -28,7 +28,7 @@ function check(st) {
 const stats = { games: 0, turns: 0, wins: {}, why: {} };
 for (let n = N || 2; n <= (N || 10); n++) {
   for (let gi = 0; gi < GAMES; gi++) {
-    const st = { players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, token: 't' + i, name: 'P' + i })), turnTime: 0, chat: [] };
+    const st = { players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, token: 't' + i, name: 'P' + i })), turnTime: 0, chat: [], askMode: gi % 2 ? 'any' : 'near' };
     newGame(st);
     if (st.grid.length !== sizeFor(n)) fail('размер поля');
     let t = 0;

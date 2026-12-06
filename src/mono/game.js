@@ -6,6 +6,7 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
 export const TURN_TIMES = [0, 30, 60, 90];
 export const KILLS_OPTIONS = [2, 3, 4, 5];
+export const ASK_MODES = ['near', 'any']; // near - допрос только соседей своей личности
 
 export const sizeFor = (n) => (n <= 4 ? 5 : n <= 7 ? 6 : 7);
 
@@ -42,6 +43,7 @@ export function newGame(st) {
   st.grid = Array.from({ length: N }, (_, r) => ids.slice(r * N, r * N + N).map((id) => ({ id, dead: false })));
   st.deck = shuffle(ids.slice());
   st.killsToWin = KILLS_OPTIONS.includes(st.killsToWin) ? st.killsToWin : 3;
+  st.askMode = ASK_MODES.includes(st.askMode) ? st.askMode : 'near';
   st.log = [];
   st.lastShift = null;
   st.winner = null;
@@ -114,6 +116,7 @@ export function act(st, pIdx, msg, extra = {}) {
   if (msg.type === 'ask') {
     const t = msg.target;
     if (!Number.isInteger(t) || !alive(g, t)) return 'Допросить можно только живого';
+    if (st.askMode !== 'any' && (t === p.identity || !isNear(g, p.identity, t))) return 'Допросить можно только соседа своей личности';
     const yes = st.players.filter((q) => q.identity != null && isNear(g, t, q.identity)).map((q) => q.id);
     st.lastShift = null;
     log(st, { type: 'ask', by: p.id, target: t, yes, cells: around(g, t).map((c) => c.id) });
@@ -180,7 +183,7 @@ export function viewFor(st, token, connected) {
     type: 'state', game: 'mono',
     room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, invite: st.inviteKey, max: st.maxPlayers },
     phase: st.phase, hostId: st.hostId, meId: me?.id || null,
-    turnTime: st.turnTime, killsToWin: st.killsToWin || 3, testMode: !!st.testMode,
+    turnTime: st.turnTime, killsToWin: st.killsToWin || 3, askMode: st.askMode || 'near', testMode: !!st.testMode,
     players: st.players.map((p) => ({
       id: p.id, name: p.name, kills: p.kills || 0, online: connected.has(p.token),
       virtual: !!p.virtual, ctrl: p.ctrl || null,

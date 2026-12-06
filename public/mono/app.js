@@ -33,7 +33,7 @@ const amHost = () => S.g && S.g.hostId === S.g.meId;
 const RULES = `<ol>
   <li>На поле подозреваемые. Каждый игрок тайно «носит» одного из них, это его личность. Кто чья, никто не знает.</li>
   <li>За ход одно действие: <b>сдвинуть</b> ряд или колонку на клетку (стрелки по краям), <b>допросить</b> любого живого или <b>убить</b> соседа своей личности (включая диагональ).</li>
-  <li>Допрос: каждый, чья личность стоит на этой клетке или рядом с ней, отвечает «да». Ответы видят все, соврать нельзя. Ты тоже отвечаешь.</li>
+  <li>Допрос: каждый, чья личность стоит на этой клетке или рядом с ней, отвечает «да». Ответы видят все, соврать нельзя. Ты тоже отвечаешь. Допрашивать можно только соседей своей личности, если в настройках комнаты не выбран допрос любого.</li>
   <li>Убил чужую личность: тебе очко, всем видно, кого задел, а он тайно получает новую личность. Напал на постороннего: он не умирает, очков нет, ход потрачен. Зато все узнают, что это не игрок.</li>
   <li>Трупы остаются на поле, их тоже можно двигать. Сразу отменить чужой сдвиг нельзя.</li>
   <li>Кто первым наберёт нужное число убийств (обычно 3), тот победил.</li>
@@ -171,6 +171,7 @@ function renderLobby() {
       <ul class="crew">${g.players.map((p) => `<li><span class="dot ${p.online ? 'on' : ''}"></span>${esc(p.name)}${p.id === g.hostId ? ' (главный)' : ''}${p.virtual ? ' (бот)' : ''}
         ${p.id === g.meId ? '<span class="me">это ты</span>' : host ? `<button class="x" data-k="${p.id}">${p.virtual ? 'убрать' : 'выгнать'}</button>` : ''}</li>`).join('')}</ul>
       <label class="f">Ход<div class="seg" id="tt">${[0, 30, 60, 90].map((t) => `<button data-t="${t}" class="${g.turnTime === t ? 'on' : ''}" ${host ? '' : 'disabled'}>${t ? t + ' с' : 'без'}</button>`).join('')}</div></label>
+      <label class="f">Допрос<div class="seg" id="am">${[['near', 'только соседей'], ['any', 'любого']].map(([v, t]) => `<button data-a="${v}" class="${g.askMode === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${t}</button>`).join('')}</div></label>
       <label class="f">Убийств для победы<div class="seg" id="kw">${[2, 3, 4, 5].map((k) => `<button data-k="${k}" class="${g.killsToWin === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${k}</button>`).join('')}</div></label>
       ${host ? `<label class="note" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tm" ${g.testMode ? 'checked' : ''}> Режим тестировщика (боты)</label>
         ${g.testMode ? '<button class="btn" id="bot">+ бот</button>' : ''}
@@ -188,6 +189,7 @@ function renderLobby() {
     send(p?.virtual ? { type: 'removeBot', id: p.id } : { type: 'kick', id: b.dataset.k });
   });
   document.querySelectorAll('#tt button').forEach((b) => b.onclick = () => send({ type: 'settings', turnTime: +b.dataset.t }));
+  document.querySelectorAll('#am button').forEach((b) => b.onclick = () => send({ type: 'settings', askMode: b.dataset.a }));
   document.querySelectorAll('#kw button').forEach((b) => b.onclick = () => send({ type: 'settings', killsToWin: +b.dataset.k }));
   if (q('#tm')) q('#tm').onchange = (e) => send({ type: 'settings', testMode: e.target.checked });
   if (q('#bot')) q('#bot').onclick = () => send({ type: 'addBot' });
@@ -291,7 +293,7 @@ function renderGame() {
   else if (pend?.kind === 'cell') {
     const cell = g.grid.flat().find((x) => x.id === pend.id);
     const canKill = cell && !cell.dead && cell.id !== my.identity && nearMe.has(cell.id);
-    acts = `<div class="last">${esc(sname(pend.id))}</div><div class="acts"><button class="btn" id="ask" ${cell?.dead ? 'disabled' : ''}>Допросить</button><button class="btn solid" id="kill" ${canKill ? '' : 'disabled'}>Убить</button><button class="btn" id="no" style="flex:0 0 70px">✕</button></div>`;
+    acts = `<div class="last">${esc(sname(pend.id))}</div><div class="acts"><button class="btn" id="ask" ${cell?.dead || (g.askMode !== 'any' && !canKill) ? 'disabled' : ''}>Допросить</button><button class="btn solid" id="kill" ${canKill ? '' : 'disabled'}>Убить</button><button class="btn" id="no" style="flex:0 0 70px">✕</button></div>`;
   } else acts = `<div class="me-card">${portraitSvg(my.identity)}<div>Ты: <b>${esc(sname(my.identity))}</b><small>Выбери подозреваемого или стрелку сдвига</small></div></div>`;
 
   $app.innerHTML = `<div class="game">

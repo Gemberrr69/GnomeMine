@@ -43,10 +43,22 @@ export function botMove(st, pIdx) {
   // 3) сузить круг: допросить центр самого маленького множества
   const r = Math.random();
   if (r < 0.55) {
-    const sets = Object.values(cand).filter((s) => s.size > 1).sort((a, b) => a.size - b.size);
-    if (sets.length) {
-      const arr = [...sets[0]];
-      return { type: 'ask', target: arr[Math.floor(Math.random() * arr.length)] };
+    if (st.askMode === 'any') {
+      const sets = Object.values(cand).filter((s) => s.size > 1).sort((a, b) => a.size - b.size);
+      if (sets.length) {
+        const arr = [...sets[0]];
+        return { type: 'ask', target: arr[Math.floor(Math.random() * arr.length)] };
+      }
+    } else if (near.length) {
+      // допрос только соседей: выбрать того, чья округа задевает больше всего возможных личностей
+      let bestAsk = near[0], score = -1;
+      for (const id of near) {
+        const cells = new Set(around(g, id).map((c) => c.id));
+        let sc = 0;
+        for (const set of Object.values(cand)) if (set.size > 1) { const k = [...set].filter((x) => cells.has(x)).length; sc += Math.min(k, set.size - k); }
+        if (sc > score) { score = sc; bestAsk = id; }
+      }
+      if (score > 0) return { type: 'ask', target: bestAsk };
     }
   }
   // 5) сдвиг (подвинуть известного соперника к себе было бы умнее; пока случайно)
