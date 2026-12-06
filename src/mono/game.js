@@ -74,16 +74,6 @@ function advance(st) {
   startTurn(st);
 }
 
-// убрать ряды и колонки, где все мертвы
-function collapse(st) {
-  const g = st.grid;
-  let changed = false;
-  for (let r = g.length - 1; r >= 0; r--) if (g.length > 1 && g[r].every((c) => c.dead)) { g.splice(r, 1); changed = true; }
-  for (let c = g[0].length - 1; c >= 0; c--) if (g[0].length > 1 && g.every((row) => row[c].dead)) { g.forEach((row) => row.splice(c, 1)); changed = true; }
-  if (changed) st.lastShift = null;
-  return changed;
-}
-
 function finish(st, winnerId, why) {
   st.phase = 'end';
   st.winner = winnerId;
@@ -117,7 +107,6 @@ export function act(st, pIdx, msg, extra = {}) {
     }
     st.lastShift = { axis, index: i, dir };
     log(st, { type: 'shift', by: p.id, axis, index: i, dir });
-    collapse(st); // сдвиг мог собрать ряд из одних трупов
     advance(st);
     return null;
   }
@@ -148,7 +137,6 @@ export function act(st, pIdx, msg, extra = {}) {
       log(st, { type: 'kill', by: p.id, target: t, victim: victim.id });
       extra.victim = victim.id;
     } else log(st, { type: 'kill', by: p.id, target: t, victim: null });
-    collapse(st);
     if (p.kills >= st.killsToWin) { finish(st, p.id, 'kills'); return null; }
     if (st.players.some((q) => q.identity == null)) {
       const best = [...st.players].sort((a, b) => b.kills - a.kills)[0];

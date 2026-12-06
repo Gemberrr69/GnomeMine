@@ -18,7 +18,7 @@ function check(st) {
     if (new Set(idn).size !== idn.length) fail('две одинаковые личности');
     for (const id of idn) { const c = g.flat().find((x) => x.id === id); if (!c || c.dead) fail('личность мертва или вне поля'); }
   }
-  for (const r of g) if (g.length > 1 && r.every((c) => c.dead)) fail('мёртвый ряд не убран');
+  if (g.length !== sizeFor(st.players.length) || w !== g.length) fail('поле изменило размер');
   for (const p of st.players) {
     const v = viewFor(st, p.token, new Set());
     for (const q of v.players) if (q.id !== p.id && st.phase === 'playing' && q.identity !== undefined) fail('видна чужая личность');
