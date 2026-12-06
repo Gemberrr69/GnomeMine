@@ -22,6 +22,9 @@ export default {
     if (p === '/api/rooms' && req.method === 'GET') {
       return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
     }
+    if (p === '/api/mono/stats') {
+      return env.STATS.get(env.STATS.idFromName('mono')).fetch('https://stats/mono/summary' + url.search);
+    }
     if (p === '/api/stats') {
       return env.STATS.get(env.STATS.idFromName('main')).fetch('https://stats/summary' + url.search);
     }

@@ -31,6 +31,29 @@ export function around(grid, id) {
 export const isNear = (grid, a, b) => around(grid, a).some((c) => c.id === b);
 const alive = (grid, id) => grid.some((row) => row.some((c) => c.id === id && !c.dead));
 
+// ---- статистика партии: счётчики по игрокам и по карточкам, в конце уходит в st.statsQueue ----
+function gsP(st, p) {
+  if (!st.gs) return { };
+  return (st.gs.players[p.id] ||= { name: p.name, ipk: p.ipk || null, tk: p.tk || null, virtual: !!p.virtual, asks: 0, shifts: 0, hits: 0, misses: 0, deaths: 0, passes: 0 });
+}
+function gsC(st, id) {
+  if (!st.gs || id == null) return {};
+  return (st.gs.cards[id] ||= { asked: 0, hit: 0, miss: 0, ident: 0 });
+}
+function gsTurn(st, p, key) { if (!st.gs) return; st.gs.turns++; const x = gsP(st, p); x[key] = (x[key] || 0) + 1; }
+function gsFinish(st, why) {
+  const g = st.gs;
+  if (!g) return;
+  st.gs = null;
+  const kills = Object.fromEntries(st.players.map((p) => [p.id, p.kills || 0]));
+  const players = Object.entries(g.players).map(([id, x]) => ({ ...x, id, kills: kills[id] ?? x.hits, win: id === st.winner, left: !(id in kills) }));
+  (st.statsQueue ||= []).push({
+    kind: 'mono', ts: Date.now(), startedAt: g.ts, durationMs: Date.now() - g.ts, turns: g.turns,
+    n: players.length, why, killsToWin: st.killsToWin, askMode: st.askMode, test: !!st.testMode || players.some((p) => p.virtual),
+    players, cards: g.cards,
+  });
+}
+
 function log(st, e) {
   st.log.push({ n: st.log.length + 1, ts: Date.now(), ...e });
   if (st.log.length > 300) st.log.splice(0, st.log.length - 300);
@@ -49,6 +72,8 @@ export function newGame(st) {
   st.winner = null;
   for (const p of st.players) { p.kills = 0; p.identity = null; }
   for (const p of st.players) p.identity = drawIdentity(st);
+  st.gs = { ts: Date.now(), turns: 0, cards: {}, players: {} };
+  for (const p of st.players) { gsP(st, p); gsC(st, p.identity).ident++; }
   st.phase = 'playing';
   st.turn = Math.floor(Math.random() * n);
   log(st, { type: 'start' });
@@ -80,6 +105,7 @@ function finish(st, winnerId, why) {
   st.phase = 'end';
   st.winner = winnerId;
   st.turnDeadline = null;
+  gsFinish(st, why);
   log(st, { type: 'end', winner: winnerId, why });
 }
 
@@ -108,6 +134,7 @@ export function act(st, pIdx, msg, extra = {}) {
       g.forEach((row, r) => { row[i] = col[r]; });
     }
     st.lastShift = { axis, index: i, dir };
+    gsTurn(st, p, 'shifts');
     log(st, { type: 'shift', by: p.id, axis, index: i, dir });
     advance(st);
     return null;
@@ -119,6 +146,7 @@ export function act(st, pIdx, msg, extra = {}) {
     if (st.askMode !== 'any' && (t === p.identity || !isNear(g, p.identity, t))) return 'Допросить можно только соседа своей личности';
     const yes = st.players.filter((q) => q.identity != null && isNear(g, t, q.identity)).map((q) => q.id);
     st.lastShift = null;
+    gsTurn(st, p, 'asks'); gsC(st, t).asked++;
     log(st, { type: 'ask', by: p.id, target: t, yes, cells: around(g, t).map((c) => c.id) });
     extra.ask = { target: t, yes };
     advance(st);
@@ -137,9 +165,10 @@ export function act(st, pIdx, msg, extra = {}) {
       g.flat().find((c) => c.id === t).dead = true;
       p.kills++;
       victim.identity = drawIdentity(st);
+      gsTurn(st, p, 'hits'); gsC(st, t).hit++; gsP(st, victim).deaths++; gsC(st, victim.identity).ident++;
       log(st, { type: 'kill', by: p.id, target: t, victim: victim.id });
       extra.victim = victim.id;
-    } else log(st, { type: 'kill', by: p.id, target: t, victim: null });
+    } else { gsTurn(st, p, 'misses'); gsC(st, t).miss++; log(st, { type: 'kill', by: p.id, target: t, victim: null }); }
     if (p.kills >= st.killsToWin) { finish(st, p.id, 'kills'); return null; }
     if (st.players.some((q) => q.identity == null)) {
       const best = [...st.players].sort((a, b) => b.kills - a.kills)[0];
@@ -154,6 +183,7 @@ export function act(st, pIdx, msg, extra = {}) {
 
 export function autoPass(st) {
   if (st.phase !== 'playing') return;
+  gsTurn(st, st.players[st.turn], 'passes');
   log(st, { type: 'pass', by: st.players[st.turn].id });
   advance(st);
 }
@@ -171,6 +201,7 @@ export function removePlayer(st, idx) {
 }
 
 export function resetToLobby(st) {
+  st.gs = null;
   st.phase = 'lobby'; st.grid = null; st.deck = []; st.log = []; st.winner = null; st.lastShift = null; st.turnDeadline = null;
   for (const p of st.players) { p.kills = 0; p.identity = null; }
 }

@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { summarizeMono } from './mono/stats.js';
 
 // Статистика реальных матчей: раунды и партии хранятся в SQLite этого объекта
 export class Stats extends DurableObject {
@@ -7,10 +8,24 @@ export class Stats extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS rounds (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, data TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS games (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, data TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS mono_games (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, data TEXT)`);
   }
 
   async fetch(req) {
     const url = new URL(req.url);
+    // Monochrome (экземпляр 'mono')
+    if (url.pathname === '/mono/record' && req.method === 'POST') {
+      const items = await req.json();
+      for (const it of Array.isArray(items) ? items : [items]) if (it && it.kind === 'mono') this.sql.exec('INSERT INTO mono_games (ts, data) VALUES (?, ?)', it.ts || Date.now(), JSON.stringify(it));
+      return new Response('ok');
+    }
+    if (url.pathname === '/mono/summary') {
+      const withTest = url.searchParams.get('test') === '1';
+      const days = +url.searchParams.get('days') || 0;
+      const since = days ? Date.now() - days * 864e5 : 0;
+      const games = this.sql.exec('SELECT data FROM mono_games WHERE ts >= ? ORDER BY ts', since).toArray().map((r) => JSON.parse(r.data)).filter((g) => withTest || !g.test);
+      return Response.json(summarizeMono(games));
+    }
     if (url.pathname === '/record' && req.method === 'POST') {
       const items = await req.json();
       for (const it of Array.isArray(items) ? items : [items]) {

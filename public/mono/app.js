@@ -66,6 +66,7 @@ async function renderHome() {
     </div>
     <div class="box"><h2>Комнаты</h2><div class="rooms" id="rooms"><p class="note">Загружаю…</p></div></div>
     <details class="box rules"><summary>Правила</summary>${RULES}</details>
+    <a class="btn" href="/mono/stats" style="text-align:center;text-decoration:none">Статистика</a>
   </div>`;
   const nm = q('#nm');
   nm.oninput = () => { S.name = nm.value.trim(); ls.set('gm_name', S.name); };

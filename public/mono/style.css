@@ -113,3 +113,22 @@ input.in:focus { border-color: var(--fg); }
 .toast { background: var(--fg); color: var(--ink); padding: 8px 14px; font-size: 14.5px; max-width: 380px; text-align: center; transition: opacity .3s; }
 .toast.err { background: #333; color: #fff; border: 1px solid #fff; }
 .toast.out { opacity: 0; }
+
+/* статистика */
+.stat-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat-nums div { border: 1px solid var(--line); padding: 8px; }
+.stat-nums b { display: block; font: 700 24px/1.1 var(--f-t); }
+.stat-nums span { font-size: 12.5px; color: var(--mute); }
+.tbl-wrap { overflow-x: auto; margin: 0 -14px; padding: 0 14px; }
+table.st { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.st th, table.st td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.st th { color: var(--mute); font-weight: 400; font-size: 12px; }
+table.st th:first-child, table.st td:first-child { text-align: left; }
+table.st td small { color: var(--mute); }
+.cardlist { display: flex; flex-direction: column; gap: 4px; }
+.cardlist .ci { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.cardlist .ci svg { width: 34px; height: 34px; flex: none; background: var(--paper); }
+.cardlist .ci b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cardlist .ci small { color: var(--mute); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 480px) { .two { grid-template-columns: 1fr; } }

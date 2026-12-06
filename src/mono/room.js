@@ -14,6 +14,12 @@ const OFFLINE_TURN = 25 * 1000;
 const MAX_FRAME = 4000;
 const GRACE = 20 * 1000;
 
+// ключ игрока для статистики: хэш IP (сам IP нигде не хранится) и хэш токена устройства
+async function shortHash(s) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d).slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export class MonoRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -22,7 +28,19 @@ export class MonoRoom extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => { this.st = (await ctx.storage.get('st')) || null; });
   }
-  async save() { await this.ctx.storage.put('st', this.st); }
+  async save() {
+    // готовые записи статистики партий -> общий объект Stats (экземпляр 'mono')
+    if (this.st?.statsQueue?.length) {
+      const items = this.st.statsQueue;
+      this.st.statsQueue = [];
+      try {
+        const stub = this.env.STATS.get(this.env.STATS.idFromName('mono'));
+        const r = await stub.fetch('https://stats/mono/record', { method: 'POST', body: JSON.stringify(items) });
+        if (!r.ok) throw new Error('stats ' + r.status);
+      } catch { this.st.statsQueue = items.concat(this.st.statsQueue).slice(-20); }
+    }
+    await this.ctx.storage.put('st', this.st);
+  }
 
   sockets(except) {
     const ex = except instanceof Set ? except : new Set(except ? [except] : []);
@@ -63,7 +81,8 @@ export class MonoRoom extends DurableObject {
     if (req.headers.get('Upgrade') === 'websocket') {
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);
-      pair[1].serializeAttachment({ token: null });
+      const ip = req.headers.get('CF-Connecting-IP') || '';
+      pair[1].serializeAttachment({ token: null, ipk: ip ? await shortHash('mono-ip:' + ip) : null });
       if (!this.st) { this.send(pair[1], { type: 'fatal', code: 'gone', text: 'Комната закрыта' }); try { pair[1].close(4404, 'gone'); } catch {} }
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
@@ -190,7 +209,9 @@ export class MonoRoom extends DurableObject {
           try { other.close(4004, 'replaced'); } catch {}
         }
       }
-      ws.serializeAttachment({ token, seen: Date.now() });
+      ws.serializeAttachment({ token, seen: Date.now(), ipk: att.ipk || null });
+      p.ipk = att.ipk || p.ipk || null;
+      p.tk ||= await shortHash('mono-tk:' + token);
       s.emptySince = null;
       if (!s.hostId || !s.players.find((q) => q.id === s.hostId)) s.hostId = p.id;
       this.fixHost(this.connectedTokens());
