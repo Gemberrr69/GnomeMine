@@ -138,10 +138,11 @@ export function act(st, pIdx, msg, extra = {}) {
     if (!Number.isInteger(t) || !alive(g, t)) return 'Этот уже мёртв';
     if (t === p.identity) return 'Себя нельзя';
     if (!isNear(g, p.identity, t)) return 'Убить можно только соседа своей личности';
-    g.flat().find((c) => c.id === t).dead = true;
+    // посторонний (ничья личность) не умирает: ход потрачен, но все узнают, что это не игрок
     const victim = st.players.find((q) => q.identity === t);
     st.lastShift = null;
     if (victim) {
+      g.flat().find((c) => c.id === t).dead = true;
       p.kills++;
       victim.identity = drawIdentity(st);
       log(st, { type: 'kill', by: p.id, target: t, victim: victim.id });

@@ -10,6 +10,7 @@ export function candidates(st, me) {
     let set = new Set(all.filter((id) => id !== me.identity));
     for (const e of st.log) {
       if (e.type === 'kill' && e.victim === q.id) set = new Set(all.filter((id) => id !== me.identity)); // новая личность
+      if (e.type === 'kill' && !e.victim) set.delete(e.target); // промах: это точно не игрок
       if (e.type === 'ask' && e.cells) {
         const near = new Set(e.cells);
         const yes = e.yes.includes(q.id);
@@ -48,8 +49,6 @@ export function botMove(st, pIdx) {
       return { type: 'ask', target: arr[Math.floor(Math.random() * arr.length)] };
     }
   }
-  // 4) иногда убить постороннего для отвода глаз
-  if (near.length && Math.random() < 0.15) return { type: 'kill', target: near[Math.floor(Math.random() * near.length)] };
   // 5) сдвиг (подвинуть известного соперника к себе было бы умнее; пока случайно)
   const axis = Math.random() < 0.5 ? 'row' : 'col';
   const len = axis === 'row' ? g.length : g[0].length;
