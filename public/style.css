@@ -663,3 +663,102 @@ svg.ic, .ic { flex: none; vertical-align: middle; }
   background: #4a2266; color: #f0dcff; box-shadow: 0 0 0 1.5px #b07ad6, 0 2px 4px rgba(0,0,0,.5); pointer-events: none; }
 .side .tabs .tab-title, .drawer .tabs .tab-title { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px; font-weight: 600;
   border-radius: 6px; background: var(--paper); color: var(--ink); }
+
+/* ===== v4: проще. Плоско, мало цвета, без имитации материалов ===== */
+:root {
+  --rock: #151311; --rock-2: #1d1a17; --rock-3: #27231f;
+  --wood: #211e1a; --wood-dark: #0c0b0a; --wood-hi: #2c2823;
+  --paper: #e6e0d4; --paper-2: #d6cfc1; --ink: #1a1714; --ink-soft: #5f574c;
+  --lamp: #d39a3a; --lamp-hi: #e2b25e; --lamp-edge: #9c6f24; --glow: transparent;
+  --moss: #6f9150; --rust: #b0472f; --rust-dark: #7c2f1f;
+  --text: #ece6da; --muted: #9a9184;
+  --f-title: 'PT Sans Narrow', 'Arial Narrow', sans-serif;
+  --f-body: 'PT Sans', system-ui, sans-serif;
+}
+body { background: var(--rock); background-image: none; font-size: 16px; }
+.plank, .plank.nails { background: var(--wood); background-image: none; border: 1px solid #000; box-shadow: none; }
+.paper { background: var(--paper); background-image: none; box-shadow: none; border-radius: 2px; }
+.paper b { color: var(--ink); }
+h1, h2, h3, .sheet h2, .dialog h2, .rules summary, .bl-head h2, .intro h2, .st-h, .guesses h3, .rp-title, .tb-round b {
+  font-family: var(--f-title); font-weight: 700; text-shadow: none; letter-spacing: 0; }
+
+/* кнопки: плоские */
+.btn, .btn.lamp, .btn.rust, .btn.ink { border-radius: 3px; box-shadow: none; transition: background .1s; letter-spacing: 0; font-weight: 700; }
+.btn { background: #34302b; }
+.btn.lamp { background: var(--lamp); color: #1a1208; }
+.btn.lamp:active:not(:disabled) { background: var(--lamp-edge); }
+.btn.rust { background: var(--rust); }
+.btn:active:not(:disabled), .btn.lamp:active:not(:disabled), .btn.ghost:active:not(:disabled), .btn.ghost-dark:active:not(:disabled) { transform: none; filter: brightness(.88); box-shadow: none; }
+.btn.ghost { box-shadow: inset 0 0 0 1px rgba(26,23,20,.5); }
+.btn.ghost-dark { background: transparent; box-shadow: inset 0 0 0 1px rgba(236,230,218,.25); }
+.btn.xs { border-radius: 3px; }
+.icon-btn { border-radius: 3px; background: transparent; box-shadow: none; }
+.icon-btn:active { transform: none; background: rgba(255,255,255,.06); }
+.switch { border-radius: 3px; border-width: 1px; }
+.switch button + button { border-left-width: 1px; }
+.tag { border-radius: 3px; background: transparent; }
+
+/* поля: обычные подписи */
+.line-field > span, .code-plate > span, .gate-label, .stats th, .res-kicker, .intro-kicker {
+  text-transform: none; letter-spacing: 0; font-size: 13px; }
+.line-field input, .line-field select { border-bottom-width: 1px; }
+.code-input { border: 1px solid rgba(26,23,20,.4); background: #fff; border-radius: 3px; letter-spacing: .2em; }
+.code-input:focus { border-style: solid; }
+.code-plate b { border-width: 1px; border-radius: 3px; background: #fff; }
+.chat-input input, .copy-field, .gate-input, .test-add input { border-radius: 3px; border-width: 1px; background: #fff; box-shadow: none; }
+
+/* главная */
+.home { gap: 12px; }
+.sign, .home-grid > .sheet:first-child { transform: none; }
+.sign { text-align: left; padding: 18px 16px 14px; border-radius: 2px; }
+.sign h1 { font-size: 40px; color: var(--lamp-hi); line-height: 1; }
+.sign p { color: var(--muted); }
+.stats-link { color: var(--muted); border-bottom: 0; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+.sheet { gap: 12px; padding: 16px; }
+.sheet h2 { font-size: 22px; }
+.board-list { border-radius: 2px; }
+.bl-head h2 { color: var(--text); font-size: 22px; }
+.room-item { border-radius: 2px; background: rgba(255,255,255,.04); box-shadow: none; }
+.live-dot, .dot.on { box-shadow: none; }
+
+/* игра */
+.boardwrap { background: #1b1916; background-image: none; }
+.boardbox::before, .boardbox::after { display: none; }
+.turnbar.mine { animation: none; background: var(--lamp); }
+.turnbar.mine b { text-transform: none; letter-spacing: 0; }
+.pchip { border-radius: 2px; box-shadow: none; background: #221f1b; }
+.pchip.me { background: #2b2722; }
+.pchip.turn { box-shadow: 0 0 0 2px var(--lamp); }
+.pchip.target { animation: none; box-shadow: 0 0 0 2px var(--moss); }
+.cell .card-svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.cell.last .card-svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.cell.last { outline: 2px solid var(--lamp); outline-offset: 1px; border-radius: 3px; }
+.cell.target { animation: none; box-shadow: none; border-radius: 3px; outline-width: 2px; }
+.cell.tgt-card { animation: none; box-shadow: 0 0 0 2px var(--moss); }
+.hcard { box-shadow: 0 2px 4px rgba(0,0,0,.5); border-radius: 4px; }
+.hcard.sel { box-shadow: 0 0 0 2px var(--lamp-hi); }
+.tray { box-shadow: none; }
+.hint { text-shadow: none; }
+.zoom .icon-btn { border-radius: 3px; background: rgba(21,19,17,.85); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.tcount, .unread, .peek, .last-lbl { border-radius: 3px; }
+.tcount.hurry { animation: none; }
+.cp-card { animation: none; }
+
+/* окна, итоги, вступление */
+.overlay { background: rgba(0,0,0,.7); }
+.dialog { animation: none; border-radius: 2px; }
+.dialog h2 { text-align: left; font-size: 24px; }
+.intro-card { border-radius: 2px; animation: none; }
+.intro.dig .intro-card { background: #24331c; box-shadow: none; }
+.intro.sab .intro-card { background: #3a1711; box-shadow: none; }
+.intro-icon, .res-icon { animation: none; filter: none; }
+.res-head.dig, .res-head.sab, .res-head.end { background: #2a2520; }
+.res-head.dig { border-top: 4px solid var(--moss); }
+.res-head.sab { border-top: 4px solid var(--rust); }
+.res-head.end { border-top: 4px solid var(--lamp); }
+.confetti { display: none; }
+.res-you { border-radius: 3px; }
+.toast { border-radius: 2px; transform: none; animation: none; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.toast.out { transform: none; }
+.lamp-spin { filter: none; }
+.rx { border-radius: 3px; }

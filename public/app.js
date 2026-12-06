@@ -241,14 +241,13 @@ function renderHome() {
   $app.innerHTML = `
   <div class="home">
     <header class="sign plank nails">
-      <div class="sign-pick">${I('pick', 34)}</div>
       <h1>Гномья шахта</h1>
-      <p>Ищем золото. Кто-то из своих мешает.</p>
-      <a href="/stats.html" class="stats-link">${I('trophy', 16)} Статистика матчей</a>
+      <p>Копаем к золоту. Среди нас вредитель.</p>
+      <a href="/stats.html" class="stats-link">статистика</a>
     </header>
 
     <section class="paper sheet">
-      <label class="line-field"><span>Как тебя зовут</span>
+      <label class="line-field"><span>Ник</span>
         <input id="nm" maxlength="20" placeholder="Торин" value="${esc(S.name)}" autocomplete="nickname"></label>
     </section>
 
@@ -257,28 +256,28 @@ function renderHome() {
         <h2>Новая комната</h2>
         <label class="line-field"><span>Название</span><input id="rn" maxlength="30" placeholder="Шахта ${esc(S.name || 'гномов')}"></label>
         <div class="switch" id="vis">
-          <button data-v="1" class="${S.createPublic ? 'on' : ''}">${I('globe', 16)} Открытая</button>
-          <button data-v="0" class="${!S.createPublic ? 'on' : ''}">${I('lock', 16)} Приватная</button>
+          <button data-v="1" class="${S.createPublic ? 'on' : ''}">Открытая</button>
+          <button data-v="0" class="${!S.createPublic ? 'on' : ''}">По коду</button>
         </div>
-        <p class="note">${S.createPublic ? 'Будет в списке ниже, зайти может любой.' : 'В списке её не будет. Только по коду или ссылке.'}</p>
+        <p class="note">${S.createPublic ? 'Видна всем в списке.' : 'Зайти можно только по коду или ссылке.'}</p>
         <div class="two">
           <label class="line-field"><span>Пароль</span><input id="rp" maxlength="64" placeholder="не нужен"></label>
           <label class="line-field small"><span>Мест</span><select id="rm">${[3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         </div>
-        <button class="btn lamp wide" id="create">Открыть шахту</button>
+        <button class="btn lamp wide" id="create">Создать</button>
       </section>
 
       <div class="stack">
         <section class="paper sheet">
-          <h2>Есть код?</h2>
+          <h2>Войти по коду</h2>
           <div class="code-row">
             <input id="jc" class="code-input" maxlength="5" placeholder="A7K2P" autocapitalize="characters" autocomplete="off" spellcheck="false">
             <button class="btn ink" id="join">Войти</button>
           </div>
         </section>
         <section class="board-list plank">
-          <div class="bl-head"><h2>Открытые шахты</h2><button class="icon-btn" id="refresh" aria-label="Обновить">${I('rotate', 18)}</button></div>
-          <div class="rooms" id="rooms"><div class="empty">Смотрим, кто копает…</div></div>
+          <div class="bl-head"><h2>Комнаты</h2><button class="icon-btn" id="refresh" aria-label="Обновить">${I('rotate', 18)}</button></div>
+          <div class="rooms" id="rooms"><div class="empty">Загружаю…</div></div>
         </section>
       </div>
     </div>
@@ -293,7 +292,7 @@ function renderHome() {
   document.querySelectorAll('#vis button').forEach((b) => b.onclick = () => {
     S.createPublic = b.dataset.v === '1';
     document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b));
-    b.closest('section').querySelector('.note').textContent = S.createPublic ? 'Будет в списке ниже, зайти может любой.' : 'В списке её не будет. Только по коду или ссылке.';
+    b.closest('section').querySelector('.note').textContent = S.createPublic ? 'Видна всем в списке.' : 'Зайти можно только по коду или ссылке.';
   });
   document.getElementById('create').onclick = createRoom;
   const jc = document.getElementById('jc');
@@ -311,7 +310,7 @@ function renderRoomList() {
   const el = document.getElementById('rooms');
   if (!el) return;
   const list = S.rooms.filter((r) => (r.online ?? r.players) > 0);
-  if (!list.length) { el.innerHTML = `<div class="empty">Сейчас никто не копает. Открой свою шахту.</div>`; return; }
+  if (!list.length) { el.innerHTML = `<div class="empty">Пока пусто. Создай комнату и позови своих.</div>`; return; }
   el.innerHTML = list.map((r) => {
     const on = r.online ?? r.players;
     const full = r.players >= r.max;
@@ -752,7 +751,7 @@ function showIntro() {
     <div class="intro-kicker">Раунд ${S.g.round} из ${S.g.rounds}</div>
     <div class="intro-icon">${I(m.role, 64)}</div>
     <h2>${m.role === 'dig' ? 'Ты искатель' : 'Ты вредитель'}</h2>
-    <p>${m.role === 'dig' ? 'Тяни туннель к золоту и вычисляй, кто мешает.' : 'Мешай незаметно. Вредителей может быть несколько, но друг друга вы не знаете.'}</p>
+    <p>${m.role === 'dig' ? 'Строй туннель к золоту. Следи, кто ставит тупики.' : 'Мешай так, чтобы не спалиться. Других вредителей ты не знаешь.'}</p>
     <small>тапни, чтобы начать</small></div>`;
   document.body.appendChild(el);
   const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
