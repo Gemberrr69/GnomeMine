@@ -2,7 +2,8 @@ import { Room } from './room.js';
 import { Lobby } from './lobby.js';
 import { Stats } from './stats.js';
 import { MonoRoom } from './mono/room.js';
-export { Room, Lobby, Stats, MonoRoom };
+import { OtsekRoom } from './otsek/room.js';
+export { Room, Lobby, Stats, MonoRoom, OtsekRoom };
 
 const OLD_HOST = 'gnome-mine.hurch.workers.dev';
 const NEW_HOST = 'ginger-games.hurch.workers.dev';
@@ -20,12 +21,12 @@ export default {
       return Response.redirect(url.toString(), 302);
     }
 
-    // Monochrome: те же адреса под /api/mono/
-    const mono = p.startsWith('/api/mono/');
-    const ns = mono ? env.MONO : env.ROOM;
-    const rp = mono ? '/api' + p.slice('/api/mono'.length) : p; // путь без /mono
-    if (mono && rp === '/api/rooms' && req.method === 'GET') {
-      return env.LOBBY.get(env.LOBBY.idFromName('mono')).fetch('https://lobby/list');
+    // другие игры: те же адреса под /api/<игра>/ (Monochrome - /api/mono/, Шлюз - /api/otsek/)
+    const sub = p.match(/^\/api\/(mono|otsek)\//)?.[1] || null;
+    const ns = sub === 'mono' ? env.MONO : sub === 'otsek' ? env.OTSEK : env.ROOM;
+    const rp = sub ? '/api' + p.slice(('/api/' + sub).length) : p; // путь без /<игра>
+    if (sub && rp === '/api/rooms' && req.method === 'GET') {
+      return env.LOBBY.get(env.LOBBY.idFromName(sub)).fetch('https://lobby/list');
     }
     if (p === '/api/rooms' && req.method === 'GET') {
       return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
