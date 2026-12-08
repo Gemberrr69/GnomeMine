@@ -1,0 +1,109 @@
+// Бот «Издателя»: простые правила, видит то же, что игрок (всё поле открыто).
+import { BOARD, GROUPS } from '../../public/izdatel/board.js';
+import { ownedBy, fullGroup, unmortCost, JAIL_FINE } from './game.js';
+
+const RESERVE = 150; // сколько бот старается держать на руках
+
+// сколько клеток жанра у игрока
+const groupCount = (st, g, pid) => GROUPS[g].cells.filter((c) => st.own[c]?.by === pid).length;
+// клетка замкнёт жанр у pid (остальные уже его)
+const completes = (st, c, pid) => {
+  const g = BOARD[c].group;
+  return !!g && GROUPS[g].cells.every((x) => x === c || st.own[x]?.by === pid);
+};
+
+export function botMove(st, i) {
+  const p = st.players[i];
+  if (!p || p.out || st.phase !== 'playing') return null;
+  if (st.debt && st.debt.pid === p.id) return raise(st, p) || { type: 'bankrupt' };
+  if (st.turn !== i) return null;
+  if (st.step === 'roll') {
+    if (p.jail && p.unjail) return { type: 'useUnjail' };
+    if (p.jail && p.money > 600 && p.jail < 3) return { type: 'payJail' };
+    return { type: 'roll' };
+  }
+  if (st.step === 'buy') {
+    const c = p.pos, cell = BOARD[c];
+    if (p.money >= cell.price && (p.money - cell.price >= RESERVE || completes(st, c, p.id))) return { type: 'buy' };
+    return { type: 'decline' };
+  }
+  if (st.step === 'done') return develop(st, p) || { type: 'endTurn' };
+  return null;
+}
+
+// найти деньги на долг: сначала продать обновления, потом заложить (неполные жанры первыми)
+function raise(st, p) {
+  const mine = ownedBy(st, p.id);
+  let best = null;
+  for (const c of mine) { const l = st.own[c].lvl || 0; if (l > 0 && (!best || l > st.own[best].lvl)) best = c; }
+  if (best != null) {
+    const g = BOARD[best].group;
+    const top = Math.max(...GROUPS[g].cells.map((x) => st.own[x].lvl));
+    const c = GROUPS[g].cells.find((x) => st.own[x].lvl === top);
+    return { type: 'upgrade', cell: c, dir: -1 };
+  }
+  const free = mine.filter((c) => !st.own[c].mort).sort((a, b) => {
+    const fa = BOARD[a].group && fullGroup(st, BOARD[a].group, p.id) ? 1 : 0;
+    const fb = BOARD[b].group && fullGroup(st, BOARD[b].group, p.id) ? 1 : 0;
+    return fa - fb || BOARD[a].price - BOARD[b].price;
+  });
+  return free.length ? { type: 'mortgage', cell: free[0], on: true } : null;
+}
+
+// в конце хода: выкупить залог, потом обновлять полные жанры ровно
+function develop(st, p) {
+  const mine = ownedBy(st, p.id);
+  for (const c of mine) if (st.own[c].mort && p.money - unmortCost(c) > 500) return { type: 'mortgage', cell: c, on: false };
+  for (const [g, gr] of Object.entries(GROUPS)) {
+    if (!fullGroup(st, g, p.id) || gr.cells.some((c) => st.own[c].mort)) continue;
+    const min = Math.min(...gr.cells.map((c) => st.own[c].lvl));
+    if (min >= 4 || p.money - gr.up < RESERVE + 100) continue;
+    const c = gr.cells.find((x) => st.own[x].lvl === min);
+    return { type: 'upgrade', cell: c, dir: 1 };
+  }
+  return null;
+}
+
+// аукцион: платит до цены (x1.5, если жанр замкнётся), держит запас
+export function botBid(st, i) {
+  const a = st.auction, p = st.players[i];
+  if (!a || !p || p.out || a.out.includes(p.id) || a.by === p.id) return null;
+  const cell = BOARD[a.cell];
+  const worth = Math.floor(cell.price * (completes(st, a.cell, p.id) ? 1.5 : cell.group && groupCount(st, cell.group, p.id) ? 1.1 : 0.8));
+  const next = a.high + 10;
+  if (next <= Math.min(worth, p.money - RESERVE / 2)) return { type: 'bid', amount: next };
+  return { type: 'bid', amount: 0 };
+}
+
+// цена клеток для того, кто их получит (замыкающая жанр - x2)
+function worth(st, cells, pid) {
+  return cells.reduce((s, c) => s + BOARD[c].price * (completes(st, c, pid) ? 2 : 1), 0);
+}
+export function botAnswer(st, i, offer) {
+  const me = st.players[i];
+  if (!me || !offer) return false;
+  const get = worth(st, offer.give.cells, me.id) + offer.give.money + offer.give.unjail * JAIL_FINE;
+  const lose = worth(st, offer.get.cells, offer.to === me.id ? findFrom(st, offer) : me.id) + offer.get.money + offer.get.unjail * JAIL_FINE;
+  if (offer.get.money > me.money - 50) return false;
+  return get > lose * 1.1;
+}
+const findFrom = (st, offer) => Object.keys(st.offers).find((k) => st.offers[k] === offer) || '';
+
+// иногда просит недостающую клетку жанра за деньги
+export function botOffer(st, i) {
+  const p = st.players[i];
+  if (!p || p.out || st.phase !== 'playing') return null;
+  for (const [g, gr] of Object.entries(GROUPS)) {
+    const missing = gr.cells.filter((c) => st.own[c]?.by !== p.id);
+    if (missing.length !== 1) continue;
+    const c = missing[0], o = st.own[c];
+    if (!o || o.by === p.id) continue;
+    if (gr.cells.some((x) => (st.own[x]?.lvl || 0) > 0)) continue;
+    const owner = st.players.find((q) => q.id === o.by);
+    if (!owner || owner.out) continue;
+    const money = Math.min(Math.floor(BOARD[c].price * 2.4), p.money - RESERVE);
+    if (money < BOARD[c].price) continue;
+    return { to: owner.id, give: { cells: [], money, unjail: 0 }, get: { cells: [c], money: 0, unjail: 0 } };
+  }
+  return null;
+}
