@@ -22,7 +22,7 @@ export function scribble(n = 1) {
   }
   return out;
 }
-export const botPrompt = (st) => { const e = pick(PACKS[st.settings.pack] || PACKS.life); return { text: e[0], twin: e[1], cat: e[2] }; };
+export const botPrompt = (st) => { const e = pick(PACKS[st.settings.pack] || PACKS.everyday); return { text: e[0], twin: e[1], cat: e[2] }; };
 export function botVote(st, p) {
   const others = st.players.filter((q) => q.alive !== false && !q.left && q.id !== p.id && !(p.role === 'imp' && q.role === 'imp' && st.settings.mode !== 'twins'));
   if (!others.length || Math.random() < 0.15) return 'skip';
@@ -32,5 +32,10 @@ export function botKill(st) {
   const crew = st.players.filter((q) => q.alive !== false && !q.left && q.role !== 'imp');
   return crew.length ? pick(crew).id : null;
 }
-export const botGuess = (st) => (Math.random() < 0.3 ? (st.prompts[st.round]?.text || '') : pick(PACKS.life)[0]);
+export const botGuess = (st) => (Math.random() < 0.3 ? (st.prompts[st.round]?.text || '') : pick(PACKS.everyday)[0]);
 export const botTurn = (st, p) => drawer(st) === p.id;
+// выбывший бот иногда отмечает подозреваемого
+export function botSuspect(st, p) {
+  const alive = st.players.filter((q) => q.alive !== false && !q.left);
+  return alive.length && Math.random() < 0.7 ? pick(alive).id : null;
+}

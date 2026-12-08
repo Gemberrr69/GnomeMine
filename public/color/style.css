@@ -115,3 +115,43 @@ details summary { cursor: pointer; font-family: 'PT Sans Narrow'; font-size: 19p
 .toast { background: var(--ink); color: #fff; padding: 9px 14px; border-radius: 4px; max-width: 420px; text-align: center; }
 .toast.err { background: var(--red); }
 @media (min-width: 900px) { .gallery { grid-template-columns: 1fr 1fr 1fr; } }
+
+/* аватарки, лобби */
+.av { border-radius: 50%; flex: none; display: inline-block; vertical-align: middle; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.avbtn { padding: 0; border: 0; background: none; border-radius: 50%; flex: none; }
+.avempty { width: 54px; height: 54px; border-radius: 50%; border: 2px dashed var(--line); display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--muted); }
+.avpad { width: min(300px, 76vw); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; overflow: hidden; border: 2px solid var(--ink); touch-action: none; background: #fff; }
+.avpad canvas { width: 100%; height: 100%; display: block; }
+.sw.sm2 { width: 22px; height: 22px; }
+.notice { background: #fff6e8; border-color: #f0cf9c; }
+.trow { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.trow select { width: auto; min-width: 120px; }
+.stp { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #fff; }
+.stp button { border: 0; border-radius: 0; padding: 6px 12px; background: var(--panel2); }
+.stp span { min-width: 92px; text-align: center; font-size: 14px; }
+.ghostmsg { opacity: .75; font-style: italic; }
+/* игра */
+.sw.more { display: flex; align-items: center; justify-content: center; font-weight: 700; background: var(--panel2); }
+.swatches.xtra { padding: 6px; background: var(--panel2); border-radius: 4px; }
+.promptbar { cursor: pointer; }
+.promptbar.hid { background: var(--panel2); }
+.tile .zoom { position: absolute; left: 6px; top: 6px; z-index: 2; padding: 0 6px; font-size: 13px; background: rgba(255,255,255,.85); }
+.tile .hunch, .tile .susp { position: absolute; right: 6px; bottom: 26px; z-index: 2; background: #2a2530; color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; }
+.tile .susp { background: var(--purple); bottom: auto; top: 6px; }
+.dlg.wide { width: min(900px, 100%); }
+/* итоги, повтор */
+.bigmsg.win.crew { border-color: var(--green); }
+.bigmsg.win.imp { border-color: var(--red); }
+.award { display: flex; gap: 12px; align-items: center; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; margin-bottom: 8px; }
+.award .atitle { font: 700 19px 'PT Sans Narrow'; }
+.rp { display: flex; flex-direction: column; gap: 8px; position: relative; }
+.rphead { text-align: center; }
+.rpbar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.rpbar i { display: block; height: 100%; background: var(--ink); width: 0; }
+.rpprompt { display: none; text-align: center; padding: 18px 10px; background: var(--ink); color: #fff; border-radius: 4px; }
+.rpprompt.on { display: block; }
+.rpprompt .txt { font: 700 26px/1.2 'PT Sans Narrow'; }
+.rpprompt .lbl { font-size: 12px; opacity: .7; }
+.rpc .seg button { min-width: 44px; }
+.localrp { position: fixed; inset: 0; background: var(--bg); z-index: 35; overflow-y: auto; }
+.bthumb { width: 90px; height: 61px; border: 1px solid var(--line); border-radius: 3px; flex: none; }

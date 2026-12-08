@@ -1,11 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
 // Комната Colorist (Durable Object ColorRoom, binding COLOR). Лобби - общий Lobby с именем 'color'.
-import { newGame, submitPrompt, unseal, markReady, ink, peek, stroke, vote, kill, killPick, guess, timeout, viewFor, removePlayer, defaultSettings, minPlayers, drawer, cleanStroke, letterStage, MODES, packValid } from './game.js';
-import { scribble, botPrompt, botVote, botKill, botGuess } from './bot.js';
+import { newGame, submitPrompt, unseal, markReady, ink, peek, stroke, vote, pick, suspect, kill, killPick, guess, timeout, viewFor, removePlayer, defaultSettings, minPlayers, drawer, letterStage, MODES, packValid, liveStroke, replayControl, returnToLobby, followGroup, isEnding, quiet, spectating, TIMER_LIMITS, MAX_IMP, MIN_P, MAX_P } from './game.js';
+import { scribble, botPrompt, botVote, botKill, botGuess, botSuspect } from './bot.js';
 
 const rid = () => Math.random().toString(36).slice(2, 10);
 const clean = (s, n) => Array.from(String(s || '').replace(new RegExp('[\\u0000-\\u001f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff<>]', 'g'), '').trim()).slice(0, n).join('').trim();
-const EMPTY_TTL = 30 * 60 * 1000, SWEEP = 30 * 1000, DEAD = 150 * 1000, GRACE = 20 * 1000, MAX_FRAME = 60000, MAXP = 12;
+const EMPTY_TTL = 30 * 60 * 1000, SWEEP = 30 * 1000, DEAD = 150 * 1000, GRACE = 20 * 1000, MAX_FRAME = 200000, MAXP = 12, AV_SIZE = 400, AV_POINTS = 3000, AV_STROKES = 200;
 
 async function hashPw(code, pw) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code + ':' + pw));
@@ -23,17 +23,19 @@ export class ColorRoom extends DurableObject {
       if (st) { // прошлые раунды лежат отдельными записями (рисунки бывают большими)
         st.history = [];
         for (let i = 0; i < (st.historyN || 0); i++) st.history.push(await ctx.storage.get('h' + i));
+        st.roundInk = (await ctx.storage.get('ri')) || [];
         this.savedH = st.historyN || 0; this.savedGame = st.gameNo;
       }
       this.st = st;
     });
   }
   async save() {
-    const { history = [], ...rest } = this.st;
+    const { history = [], roundInk = [], ...rest } = this.st;
     if (this.savedGame !== rest.gameNo) { this.savedH = 0; this.savedGame = rest.gameNo; }
     for (let i = this.savedH || 0; i < history.length; i++) await this.ctx.storage.put('h' + i, history[i]);
     this.savedH = history.length;
     await this.ctx.storage.put('st', { ...rest, historyN: history.length });
+    if (roundInk !== this.savedInk || roundInk.length !== this.savedInkN) { await this.ctx.storage.put('ri', roundInk); this.savedInk = roundInk; this.savedInkN = roundInk.length; }
   }
   sockets(except) { const ex = except instanceof Set ? except : new Set(except ? [except] : []); return this.ctx.getWebSockets().filter((w) => !ex.has(w)); }
   humans(except) { const s = new Set(); for (const w of this.sockets(except)) { const a = w.deserializeAttachment(); if (a?.token) s.add(a.token); } return s; }
@@ -51,6 +53,7 @@ export class ColorRoom extends DurableObject {
         maxPlayers: Math.min(MAXP, Math.max(3, b.maxPlayers | 0 || MAXP)), hostId: null, phase: 'lobby', players: [],
         log: [], chat: [], emptySince: Date.now(), settings: defaultSettings(), banned: [],
       };
+      this.st.settings.cap = this.st.maxPlayers;
       await this.save(); await this.schedule(); await this.report();
       return Response.json({ code: this.st.code, invite: this.st.inviteKey });
     }
@@ -70,7 +73,12 @@ export class ColorRoom extends DurableObject {
     return new Response('not found', { status: 404 });
   }
 
+  // история партии (большая) уходит отдельным сообщением один раз
+  sendHistory(ws) { const s = this.st; if (!isEnding(s.phase)) return; this.send(ws, { type: 'history', game: s.gameNo, history: s.history }); }
+  pushHistory() { const s = this.st; if (!isEnding(s.phase) || this.histSent === s.gameNo) return; this.histSent = s.gameNo; for (const w of this.sockets()) if (w.deserializeAttachment()?.token) this.sendHistory(w); }
+  avatars() { return Object.fromEntries(this.st.players.filter((p) => p.av).map((p) => [p.id, p.av])); }
   broadcast(except) {
+    this.pushHistory();
     const c = this.conn(except);
     for (const ws of this.sockets(except)) {
       const a = ws.deserializeAttachment();
@@ -106,6 +114,7 @@ export class ColorRoom extends DurableObject {
     const g = s.players.filter((p) => !p.virtual && this.gone(p, force));
     if (!g.length) return;
     s.players = s.players.filter((p) => !g.includes(p));
+    followGroup(s);
     for (const p of g) s.chat.push({ ts: Date.now(), sys: true, text: `${p.name} уходит.` });
   }
 
@@ -130,16 +139,18 @@ export class ColorRoom extends DurableObject {
     switch (s.phase) {
       case 'prompt': return b.some((p) => !s.subs[p.id]);
       case 'role': return b.some((p) => !s.ready[p.id]);
-      case 'draw': return b.some((p) => !(s.drawings[p.id] || []).length);
       case 'turns': return b.some((p) => p.id === drawer(s));
-      case 'vote': return b.some((p) => s.ballots[p.id] == null);
+      case 'vote': return b.some((p) => s.ballots[p.id] == null) || this.ghostBots().length > 0;
+      case 'draw': case 'intro': return this.ghostBots().length > 0 || (s.phase === 'draw' && b.some((p) => !(s.drawings[p.id] || []).length));
       case 'kill': return !s.players.some((p) => !p.virtual && p.alive !== false && !p.left && p.role === 'imp') && b.some((p) => p.role === 'imp');
       case 'guess': return b.some((p) => p.id === s.guesser);
     }
     return false;
   }
+  ghostBots() { const s = this.st; return s.players.filter((p) => p.virtual && p.alive === false && !p.left && !(p.id in (s.suspects || {})) && !(s.ghostAsked || {})[p.id + ':' + s.round]); }
   runBots() {
     const s = this.st, ph = s.phase;
+    for (const g of this.ghostBots()) { (s.ghostAsked ||= {})[g.id + ':' + s.round] = true; const t = botSuspect(s, g); if (t) suspect(s, g, t); }
     for (const p of this.bots()) {
       if (s.phase !== ph) break;
       if (ph === 'prompt' && !s.subs[p.id]) submitPrompt(s, p, botPrompt(s));
@@ -155,27 +166,50 @@ export class ColorRoom extends DurableObject {
 
   setSettings(m) {
     const s = this.st, cur = s.settings, lobby = s.phase === 'lobby';
-    const pick = (k, ok) => { if (m[k] !== undefined && ok(m[k])) cur[k] = m[k]; };
+    const set = (k, ok) => { if (m[k] !== undefined && ok(m[k])) cur[k] = m[k]; };
+    const step5 = (k) => (v) => Number.isInteger(v) && v % 5 === 0 && v >= TIMER_LIMITS[k][0] && v <= TIMER_LIMITS[k][1];
+    const bool = (v) => typeof v === 'boolean';
     if (lobby) {
-      pick('mode', (v) => MODES.includes(v));
-      pick('src', (v) => ['write', 'pack'].includes(v));
-      pick('pack', packValid);
-      pick('hint', (v) => ['none', 'letters', 'category'].includes(v));
-      pick('vote', (v) => ['most', 'majority'].includes(v));
-      pick('imp', (v) => [0, 1, 2, 3].includes(v));
-      pick('drawTime', (v) => [30, 45, 60, 75, 90, 120, 180].includes(v));
-      pick('voteTime', (v) => [20, 30, 45, 60, 90].includes(v));
-      pick('killTime', (v) => [10, 15, 20, 30].includes(v));
-      pick('laps', (v) => [1, 2, 3].includes(v));
-      for (const k of ['lastGuess', 'reveal', 'peek', 'shrink']) pick(k, (v) => typeof v === 'boolean');
+      if (m.reset) { const keep = { cap: cur.cap, mode: cur.mode, src: cur.src, pack: cur.pack, testMode: cur.testMode }; s.settings = { ...defaultSettings(), ...keep }; followGroup(s); return null; }
+      set('mode', (v) => MODES.includes(v));
+      set('src', (v) => ['write', 'pack'].includes(v));
+      set('pack', packValid);
+      set('hint', (v) => ['none', 'letters', 'category'].includes(v));
+      set('vote', (v) => ['most', 'majority'].includes(v));
+      if (m.imp !== undefined && [1, 2, 3].includes(m.imp) && m.imp <= MAX_IMP) { cur.imp = m.imp; cur.impAuto = false; }
+      if (m.drawTime !== undefined && step5('drawTime')(m.drawTime)) { cur.drawTime = m.drawTime; cur.drawAuto = false; }
+      if (m.laps !== undefined && [1, 2, 3].includes(m.laps)) { cur.laps = m.laps; cur.lapsAuto = false; }
+      set('voteTime', step5('voteTime'));
+      set('killTime', step5('killTime'));
+      for (const k of ['impAuto', 'drawAuto', 'lapsAuto', 'lastGuess', 'reveal', 'peek', 'shrink', 'ghost', 'talk', 'voice']) set(k, bool);
+      if (m.cap !== undefined) {
+        const v = m.cap | 0;
+        if (v < MIN_P || v > MAX_P) return `Лимит от ${MIN_P} до ${MAX_P}`;
+        if (v < s.players.length) return 'В группе уже больше игроков';
+        cur.cap = v; s.maxPlayers = v;
+      }
+      if (bool(m.open) && m.open !== s.isPublic) { s.isPublic = m.open; if (m.open) cur.voice = false; }
+      followGroup(s);
     } else if (Object.keys(m).some((k) => !['type', 'testMode', 'botDelay'].includes(k))) return 'Настройки меняются в лобби';
     if (typeof m.testMode === 'boolean') {
       if (!m.testMode && !lobby) return 'Выключить можно в лобби';
       cur.testMode = m.testMode;
-      if (!cur.testMode) { s.players = s.players.filter((q) => !q.virtual); s.traitors = []; }
+      if (!cur.testMode) { s.players = s.players.filter((q) => !q.virtual); s.traitors = []; followGroup(s); }
     }
     if (typeof m.botDelay === 'number' && cur.testMode) s.botDelay = Math.max(30, Math.min(5000, m.botDelay | 0));
     return null;
+  }
+  // аватарка: штрихи в квадрате AV_SIZE
+  cleanAvatar(a) {
+    if (!Array.isArray(a) || a.length > AV_STROKES) return null;
+    const out = []; let n = 0;
+    for (const st of a) {
+      if (!st || !Array.isArray(st.p) || st.p.length < 2 || st.p.length % 2) return null;
+      n += st.p.length / 2; if (n > AV_POINTS) return null;
+      const p = st.p.map((v) => Math.max(0, Math.min(AV_SIZE, Math.round(+v) || 0)));
+      out.push({ c: /^#[0-9a-f]{6}$/i.test(st.c) ? st.c.toLowerCase() : '#3d3547', w: Math.max(2, Math.min(80, Math.round(+st.w) || 20)), p, ...(st.e ? { e: 1 } : {}) });
+    }
+    return out;
   }
 
   async webSocketMessage(ws, raw) {
@@ -203,6 +237,7 @@ export class ColorRoom extends DurableObject {
         while (s.players.some((q) => q.name.toLowerCase() === name.toLowerCase())) name = `${base} ${k++}`;
         p = { id: rid(), token, name };
         s.players.push(p);
+        followGroup(s);
         s.chat.push({ ts: Date.now(), sys: true, text: `${name} заходит в мастерскую.` });
       }
       for (const o of this.ctx.getWebSockets()) if (o !== ws && o.deserializeAttachment()?.token === token) { this.send(o, { type: 'fatal', code: 'replaced', text: 'Игра открыта в другой вкладке' }); o.serializeAttachment({ token: null }); try { o.close(4004, 'replaced'); } catch {} }
@@ -211,6 +246,8 @@ export class ColorRoom extends DurableObject {
       if (!s.hostId || !s.players.find((q) => q.id === s.hostId)) s.hostId = p.id;
       this.fixHost(this.conn());
       await this.save(); await this.schedule(); await this.report(); this.broadcast();
+      this.send(ws, { type: 'avatars', map: this.avatars() });
+      this.sendHistory(ws);
       return;
     }
 
@@ -230,15 +267,17 @@ export class ColorRoom extends DurableObject {
         return;
       case 'live': { // общий холст: штрих в процессе - остальным сразу, без сохранения
         if (drawer(s) !== p.id || this.limited(token + ':l', 1000, 20)) return;
-        const st = cleanStroke({ p: msg.p });
+        const st = liveStroke(s, p, msg.p);
         if (!st) return;
         for (const w of this.sockets(ws)) if (w.deserializeAttachment()?.token) this.send(w, { type: 'live', by: p.id, p: st.p });
         return;
       }
       case 'chat': {
-        const text = clean(msg.text, 200); if (!text) return;
+        const text = clean(msg.text, 240); if (!text) return;
+        const spect = spectating(s, p);
+        if (!spect && quiet(s)) return this.send(ws, { type: 'error', text: 'Чат откроется после рисования' });
         if (this.limited(token + ':c', 5000, 4)) return this.send(ws, { type: 'error', text: 'Не так быстро' });
-        s.chat.push({ ts: Date.now(), from: p.name, pid: p.id, text }); if (s.chat.length > 60) s.chat.splice(0, s.chat.length - 60);
+        s.chat.push({ ts: Date.now(), from: p.name, pid: p.id, text, ...(spect ? { spect: true } : {}) }); if (s.chat.length > 60) s.chat.splice(0, s.chat.length - 60);
         break;
       }
       case 'settings':
@@ -251,13 +290,14 @@ export class ColorRoom extends DurableObject {
         if (s.players.length >= MAXP) { err = `Максимум ${MAXP} игроков`; break; }
         let n = 1; while (s.players.some((q) => q.name === `Бот${n}`)) n++;
         s.players.push({ id: rid(), token: 'bot-' + rid() + rid(), name: `Бот${n}`, virtual: true, ctrl: 'bot' });
-        if (s.players.length > s.maxPlayers) s.maxPlayers = s.players.length;
+        if (s.players.length > s.maxPlayers) { s.maxPlayers = s.players.length; s.settings.cap = s.maxPlayers; }
+        followGroup(s);
         break;
       }
       case 'removeBot': {
         if (!isHost || !s.settings.testMode) break;
         const bi = s.players.findIndex((q) => q.id === msg.id && q.virtual);
-        if (bi >= 0) { if (s.phase === 'lobby') s.players.splice(bi, 1); else removePlayer(s, bi); }
+        if (bi >= 0) { if (s.phase === 'lobby') { s.players.splice(bi, 1); followGroup(s); } else removePlayer(s, bi); }
         break;
       }
       case 'setTraitor': { // тестировщик: кто будет самозванцем
@@ -275,16 +315,17 @@ export class ColorRoom extends DurableObject {
         this.dropOffline(this.conn(), true);
         const c = this.conn();
         if (msg.type === 'restart') s.players = s.players.filter((q) => c.has(q.token));
+        followGroup(s);
         const min = minPlayers(s.settings);
-        if (s.players.length < min) { err = `Нужно минимум ${min} игрока`; break; }
+        if (s.players.length < min) { err = `Нужно минимум ${min} игроков (самозванцев: ${s.settings.mode === 'classic' ? s.settings.imp : 1})`; break; }
+        if (s.players.length > s.settings.cap) { err = 'Игроков больше лимита'; break; }
         newGame(s);
         break;
       }
       case 'toLobby':
         if (!isHost) { err = 'Только создатель комнаты'; break; }
-        s.phase = 'lobby'; s.deadline = null; s.result = null; s.turn = null;
-        for (const q of s.players) { q.alive = true; delete q.left; }
         s.players = s.players.filter((q) => q.virtual || this.conn().has(q.token));
+        returnToLobby(s);
         break;
       case 'prompt': err = submitPrompt(s, p, msg); break;
       case 'unseal': err = unseal(s, p); break;
@@ -292,6 +333,26 @@ export class ColorRoom extends DurableObject {
       case 'peek': err = peek(s, p); break;
       case 'stroke': err = stroke(s, p, msg); break;
       case 'vote': err = vote(s, p, msg.target); break;
+      case 'pick': err = pick(s, p, msg.target ?? null); break;
+      case 'suspect': err = suspect(s, p, msg.target ?? null); break;
+      case 'replay': if (!isHost) { err = 'Повтором управляет создатель комнаты'; break; } err = replayControl(s, msg.action, msg.value); break;
+      case 'history': this.sendHistory(ws); return;
+      case 'rename': {
+        if (s.phase !== 'lobby') { err = 'Имя меняется в лобби'; break; }
+        let name = clean(msg.name, 18); if (!name || name === p.name) break;
+        const base = name; let k = 2;
+        while (s.players.some((q) => q !== p && q.name.toLowerCase() === name.toLowerCase())) name = `${base.slice(0, 15)} ${k++}`;
+        p.name = name;
+        break;
+      }
+      case 'avatar': {
+        if (this.limited(token + ':a', 10000, 5)) return this.send(ws, { type: 'error', text: 'Не так быстро' });
+        const av = msg.av == null ? null : this.cleanAvatar(msg.av);
+        if (msg.av != null && !av) return this.send(ws, { type: 'error', text: 'Слишком подробно. Отмени несколько линий.' });
+        p.av = av; p.avv = (p.avv || 0) + 1;
+        for (const w of this.sockets()) if (w.deserializeAttachment()?.token) this.send(w, { type: 'avatar', id: p.id, av });
+        break;
+      }
       case 'kill': err = kill(s, p, msg.target); break;
       case 'killPick': err = killPick(s, p, msg.target); break;
       case 'guess': err = guess(s, p, msg.text); break;
@@ -303,14 +364,15 @@ export class ColorRoom extends DurableObject {
           if (this.humans().has(t.token)) { err = 'Во время игры можно исключить только того, кто не в сети'; break; }
           removePlayer(s, s.players.indexOf(t));
         } else s.players = s.players.filter((q) => q !== t);
-        s.banned = [...(s.banned || []), t.token].slice(-50);
-        for (const w of this.ctx.getWebSockets()) if (w.deserializeAttachment()?.token === t.token) { this.send(w, { type: 'fatal', code: 'kicked', text: 'Тебя исключили из комнаты' }); w.serializeAttachment({ token: null }); try { w.close(4005, 'kicked'); } catch {} }
+        if (msg.ban) s.banned = [...(s.banned || []), t.token].slice(-50);
+        if (s.phase === 'lobby') followGroup(s);
+        for (const w of this.ctx.getWebSockets()) if (w.deserializeAttachment()?.token === t.token) { this.send(w, { type: 'fatal', code: 'kicked', text: msg.ban ? 'Тебя исключили из этой группы' : 'Создатель убрал тебя из группы. Можно вернуться по коду.' }); w.serializeAttachment({ token: null }); try { w.close(4005, 'kicked'); } catch {} }
         break;
       }
       case 'leave':
         ws.serializeAttachment({ token: null });
-        if (s.phase === 'lobby') { s.players.splice(pIdx, 1); s.chat.push({ ts: Date.now(), sys: true, text: `${p.name} уходит.` }); }
-        else if (s.phase !== 'end') removePlayer(s, pIdx);
+        if (s.phase === 'lobby') { s.players.splice(pIdx, 1); followGroup(s); s.chat.push({ ts: Date.now(), sys: true, text: `${p.name} уходит.` }); }
+        else removePlayer(s, pIdx);
         this.fixHost(this.conn(ws), p.id === s.hostId);
         try { ws.close(1000, 'leave'); } catch {}
         break;
