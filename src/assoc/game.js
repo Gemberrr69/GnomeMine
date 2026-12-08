@@ -62,7 +62,7 @@ function checkSubmitted(st) {
 function startVote(st) {
   st.table = shuffle(Object.entries(st.subs).map(([owner, cardId]) => ({ cardId, owner })));
   st.subs = {};
-  st.votes = {};
+  st.votes = {}; st.abstain = {};
   setPhase(st, 'vote', turnSecs(st));
 }
 
@@ -77,7 +77,7 @@ export function vote(st, p, { slot } = {}) {
 }
 function checkVoted(st) {
   if (st.phase !== 'vote') return;
-  if (st.players.every((p) => p.id === st.teller || st.votes[p.id] != null)) reveal(st);
+  if (st.players.every((p) => p.id === st.teller || st.votes[p.id] != null || st.abstain?.[p.id])) reveal(st);
 }
 
 // очки за ход (правило автора: никто не угадал - всем 0, только +1 за голоса за подложенную карту)
@@ -134,6 +134,26 @@ function finish(st, why) {
   setPhase(st, 'end', 0);
 }
 
+// кого ждём в текущей фазе
+export function pending(st) {
+  const ps = st.players;
+  switch (st.phase) {
+    case 'tell': return [st.teller];
+    case 'submit': return ps.filter((p) => p.id !== st.teller && st.subs[p.id] == null).map((p) => p.id);
+    case 'vote': return ps.filter((p) => p.id !== st.teller && st.votes[p.id] == null && !st.abstain?.[p.id]).map((p) => p.id);
+    case 'reveal': return ps.filter((p) => !p.virtual && !st.nexted[p.id]).map((p) => p.id);
+  }
+  return [];
+}
+// игрок не в сети: ход за него (ведущий пропускается, карта случайная, голос - воздержался)
+export function autoAct(st, p) {
+  if (!pending(st).includes(p.id)) return;
+  if (st.phase === 'tell') return timeout(st);
+  if (st.phase === 'submit') return void submit(st, p, { cardId: p.hand[Math.floor(Math.random() * p.hand.length)] });
+  if (st.phase === 'vote') { st.abstain[p.id] = true; return checkVoted(st); }
+  if (st.phase === 'reveal') return void next(st, p);
+}
+
 // время фазы вышло (или игрок офлайн)
 export function timeout(st) {
   switch (st.phase) {
@@ -161,7 +181,7 @@ export function removePlayer(st, idx) {
     } else if (st.subs[p.id] != null) { st.discard.push(st.subs[p.id]); delete st.subs[p.id]; }
   }
   if (st.phase === 'vote') {
-    delete st.votes[p.id];
+    delete st.votes[p.id]; if (st.abstain) delete st.abstain[p.id];
     if (wasTeller) { // ход отменяется
       for (const c of st.table) { const q = byId(st, c.owner); if (c.owner === p.id || !q) st.discard.push(c.cardId); else q.hand.push(c.cardId); }
       st.table = null;
@@ -197,5 +217,9 @@ export function viewFor(st, token, connected) {
     result: st.result || null,
     players: st.players.map((p) => ({ id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.virtual ? p.ctrl || 'host' : undefined, score: p.score || 0, done: done(p) })),
     chat: (st.chat || []).slice(-40),
+    // тестировщик: руки и подложенные карты виртуальных игроков (только создателю)
+    puppets: st.settings.testMode && me && me.id === st.hostId
+      ? Object.fromEntries(st.players.filter((p) => p.virtual).map((p) => [p.id, { hand: [...(p.hand || [])], mine: ph === 'submit' ? st.subs[p.id] ?? null : ph === 'vote' ? st.table.find((c) => c.owner === p.id)?.cardId ?? null : null }]))
+      : undefined,
   };
 }

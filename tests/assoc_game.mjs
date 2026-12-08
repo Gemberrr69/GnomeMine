@@ -1,6 +1,6 @@
 // Логика «Ассоциаций»: node tests/assoc_game.mjs
 import assert from 'node:assert/strict';
-import { newGame, tell, submit, vote, next, timeout, removePlayer, scoreTurn, viewFor, defaultSettings, HAND } from '../src/assoc/game.js';
+import { newGame, tell, submit, vote, next, timeout, removePlayer, autoAct, pending, scoreTurn, viewFor, defaultSettings, HAND } from '../src/assoc/game.js';
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAIL', name, '\n', e.message); process.exitCode = 1; } };
@@ -85,6 +85,21 @@ test('таймер: не подложил - кладётся карта из р�
   timeout(st); assert.equal(st.phase, 'tell'); cardsOk(st, 120);
 });
 
+// ---- игрок не в сети ----
+test('autoAct: офлайн-ведущий пропускается, офлайн-игрок подкладывает и воздерживается', () => {
+  const st = mk(4); const t0 = st.teller;
+  assert.deepEqual(pending(st), [t0]);
+  autoAct(st, P(st, t0)); assert.notEqual(st.teller, t0); assert.equal(st.phase, 'tell');
+  playTell(st); const [a, b, c] = others(st);
+  submit(st, a, { cardId: a.hand[0] }); submit(st, b, { cardId: b.hand[0] });
+  assert.deepEqual(pending(st), [c.id]);
+  autoAct(st, c); assert.equal(st.phase, 'vote'); cardsOk(st, 120);
+  vote(st, a, { slot: slotOf(st, st.teller) }); vote(st, b, { slot: slotOf(st, st.teller) });
+  autoAct(st, c); assert.equal(st.phase, 'reveal');
+  assert.equal(st.last.votes[c.id], undefined);
+  assert.equal(st.last.gains[a.id], 2, 'c воздержался: a и b - это все проголосовавшие');
+});
+
 // ---- уходы ----
 test('ведущий ушёл в submit - карты вернулись, новый ведущий', () => {
   const st = mk(4); const t0 = st.teller; playTell(st);
@@ -149,6 +164,13 @@ test('viewFor в reveal: всё видно', () => {
   const st = mk(4); playTell(st); playSubmit(st); for (const p of others(st)) vote(st, p, { slot: slotOf(st, st.teller) });
   const v = viewFor(st, st.players[0].token, new Set());
   assert.ok(v.last.table.every((c) => c.owner)); assert.equal(Object.keys(v.last.votes).length, 3);
+});
+
+test('viewFor: создатель в режиме тестировщика видит руки виртуальных, остальные нет', () => {
+  const st = mk(3); st.settings.testMode = true; st.hostId = 'p0'; st.players[1].virtual = true;
+  assert.deepEqual(viewFor(st, 't0', new Set()).puppets.p1.hand, st.players[1].hand);
+  assert.equal(viewFor(st, 't2', new Set()).puppets, undefined);
+  st.settings.testMode = false; assert.equal(viewFor(st, 't0', new Set()).puppets, undefined);
 });
 
 console.log(`${passed} ok`);
