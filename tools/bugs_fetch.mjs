@@ -23,7 +23,7 @@ async function api(params) {
   for (let i = 0; i < 4; i++) {
     const r = await fetch(u, { headers: { 'User-Agent': UA } });
     if (r.ok) return r.json();
-    await sleep(1500 * (i + 1));
+    await sleep(5000 * (i + 1));
   }
   throw new Error('api ' + u);
 }
@@ -50,6 +50,43 @@ async function take(pages, meta, q, limit) {
     await sleep(100);
   }
   return n;
+}
+
+// группы: каждая карточка - своё семейство/вид, чтобы жуки не повторялись; ищем сначала вид сбоку
+const GROUPS = {
+  mantis: 'Mantodea', stick: 'Phasmatodea', leaf: 'Phyllium', rhino: 'Dynastinae', stag: 'Lucanus cervus', ladybird: 'Coccinella septempunctata',
+  woodlouse: 'Armadillidium', grasshopper: 'Caelifera', roach: 'Blattodea', shield: 'Pentatomidae', bedbug: 'Cimex lectularius', ant: 'Formicidae',
+  wasp: 'Vespula', bumblebee: 'Bombus', honeybee: 'Apis mellifera', fly: 'Musca domestica', mosquito: 'Culicidae', dragonfly: 'Anisoptera',
+  damselfly: 'Zygoptera', butterfly: 'Papilionoidea', moth: 'Sphingidae', caterpillar: 'caterpillar', cicada: 'Cicadidae', earwig: 'Forficula',
+  weevil: 'Curculionidae', longhorn: 'Cerambycidae', firefly: 'Lampyridae', carabus: 'Carabus', dung: 'Geotrupes', jewel: 'Buprestidae',
+  strider: 'Gerridae', termite: 'Termite', flea: 'Siphonaptera', silverfish: 'Lepisma', centipede: 'Chilopoda', millipede: 'Diplopoda',
+  spider: 'Araneae', scorpion: 'Scorpiones', tick: 'Ixodes', harvestman: 'Opiliones', lacewing: 'Chrysopidae', mayfly: 'Ephemeroptera',
+  antlion: 'Myrmeleontidae', cranefly: 'Tipulidae', hoverfly: 'Syrphidae', cockchafer: 'Melolontha', goliath: 'Goliathus', treehopper: 'Membracidae',
+  molecricket: 'Gryllotalpa', assassin: 'Reduviidae', scorpionfly: 'Panorpa', velvetant: 'Mutillidae', tiger: 'Cicindela', oilbeetle: 'Meloe',
+  hercules: 'Dynastes hercules', giraffe: 'Trachelophorus giraffa', lanternfly: 'Fulgoridae', springtail: 'Collembola', aphid: 'Aphididae',
+  louse: 'Pediculus', horsefly: 'Tabanidae', sawfly: 'Tenthredinidae', snakefly: 'Raphidioptera', caddisfly: 'Trichoptera', thrips: 'Thysanoptera',
+  froghopper: 'Cercopidae', stick2: 'Carausius morosus', stick3: 'Extatosoma tiaratum', ant2: 'Camponotus', ant3: 'Formica rufa', fly2: 'Calliphora', fly3: 'Lucilia', butterfly2: 'Vanessa atalanta', butterfly3: 'Papilio machaon', waterbeetle: 'Dytiscus', rovebeetle: 'Staphylinidae', cricket: 'Gryllus', katydid: 'Tettigoniidae',
+};
+async function cand2() {
+  mkdirSync(RAW, { recursive: true });
+  const metaF = new URL('meta.json', RAW);
+  const meta = process.argv[3] === 'fresh' || !existsSync(metaF) ? {} : JSON.parse(readFileSync(metaF, 'utf8'));
+  const done = new Set(Object.values(meta).map((m) => m.q));
+  const ii = { prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: '360' };
+  for (const [g, taxon] of Object.entries(GROUPS)) {
+    if (done.has(g)) continue;
+    let n = 0;
+    for (const q of [taxon + ' lateral white background', taxon + ' side white background', taxon + ' white background']) {
+      if (n >= 6) break;
+      const d = await api({ action: 'query', generator: 'search', gsrsearch: q + ' filetype:bitmap', gsrnamespace: '6', gsrlimit: '12', ...ii });
+      const pages = Object.values(d.query?.pages || {}).sort((a, b) => a.index - b.index);
+      n += await take(pages, meta, g, 6 - n);
+      await sleep(1500);
+    }
+    console.log(g, n);
+    writeFileSync(new URL('meta.json', RAW), JSON.stringify(meta, null, 1));
+  }
+  await sheets(meta);
 }
 
 async function cand() {
@@ -85,7 +122,7 @@ async function sheets(meta) {
       const x = (i % C) * (W + 6), y = Math.floor(i / C) * (W + 26);
       comps.push({ input: buf, left: x, top: y + 22 });
       const n = s * C * R + i;
-      comps.push({ input: Buffer.from(`<svg width="${W}" height="22"><rect width="${W}" height="22" fill="#000"/><text x="4" y="16" font-size="16" font-family="sans-serif" fill="#ff0">${n}</text></svg>`), left: x, top: y });
+      comps.push({ input: Buffer.from(`<svg width="${W}" height="22"><rect width="${W}" height="22" fill="#000"/><text x="4" y="16" font-size="16" font-family="sans-serif" fill="#ff0">${n} ${meta[part[i]].q}</text></svg>`), left: x, top: y });
     }
     await sharp({ create: { width: C * (W + 6), height: R * (W + 26), channels: 3, background: '#888' } }).composite(comps).jpeg({ quality: 80 }).toFile(P(new URL(`sheet${s}.jpg`, dir)));
   }
@@ -115,4 +152,4 @@ async function build() {
 }
 
 const cmd = process.argv[2];
-if (cmd === 'cand') await cand(); else if (cmd === 'build') await build(); else console.log('cand | build');
+if (cmd === 'cand') await cand(); else if (cmd === 'cand2') await cand2(); else if (cmd === 'build') await build(); else console.log('cand | build');
