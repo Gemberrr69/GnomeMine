@@ -1,5 +1,6 @@
 import { PACK_ORDER, PACK_NAMES, CATEGORIES } from './prompts.js';
 import { play, getVolume, setVolume } from './sfx.js';
+import { profile as gProfile, nickFor, mountName, onProfile, avatarUrl, api as gApi, saveProfile } from '../shared/profile.js';
 import { buildStory, locate, roundStart, replayPos, startingSpeed, SPEEDS, DRAW_SPEED, PROMPT_HOLD, FINAL_HOLD } from './story.js';
 
 const W = 1000, H = 680, AV = 400;
@@ -34,7 +35,7 @@ const RULES = `<ul class="rules">
   <li>В конце: награды, повтор всей партии и альбом на этом устройстве.</li>
 </ul>`;
 
-const S = { name: ls.get('clr_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, retry: 0, fatal: false, off: 0, seenChat: 0, drawer: null,
+const S = { name: nickFor('clr_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, retry: 0, fatal: false, off: 0, seenChat: 0, drawer: null,
   color: PALETTE[0], size: 1, tool: 'pen', mine: { key: '', strokes: [] }, stash: null, pen: null, live: null, voteSel: null, killSel: null,
   promptDraft: { text: '', twin: '', cat: '' }, deferred: false, hidePrompt: false, avs: {}, hist: null, avSent: false, lastNotice: '', streamer: ls.get('clr_streamer') === '1', xtra: false };
 
@@ -155,6 +156,7 @@ function finishPen() { const p = S.pen; S.pen = null; if (!p) return null; const
 
 // ---------- аватарки ----------
 function avURL(av) {
+  if (typeof av === 'string') return av; // аватарка из общего профиля: /api/avatar/ID?v=N
   const c = document.createElement('canvas'); c.width = c.height = 96;
   const x = c.getContext('2d');
   x.beginPath(); x.arc(48, 48, 48, 0, 7); x.clip(); x.fillStyle = '#fff'; x.fillRect(0, 0, 96, 96);
@@ -170,8 +172,25 @@ function avHTML(id, px = 22, name) {
   return `<span class="tok" style="background:${pcolor(id)};width:${px}px;height:${px}px;font-size:${Math.round(px * 0.55)}px">${esc(n[0] || '?')}</span>`;
 }
 function myAvatar() { try { const a = JSON.parse(ls.get('clr_avatar', 'null')); return Array.isArray(a) ? a : null; } catch { return null; } }
-function avatarEditor() {
-  let strokes = (myAvatar() || []).slice(), color = PALETTE[0], size = 1, eraser = false;
+// что отправлять в комнату: вошёл в профиль - ссылка на аватарку профиля, гость - свои штрихи
+function myAv() { return gProfile() ? avatarUrl() : myAvatar(); }
+// вошёл в профиль: рисунок хранится в профиле (штрихи + картинка 256x256), в комнату уходит ссылка
+async function saveProfileAv(strokes) {
+  try {
+    if (!strokes || !strokes.length) await saveProfile({ avatar: null });
+    else {
+      const big = document.createElement('canvas'); big.width = big.height = AV; paintAll(big.getContext('2d'), strokes, AV, AV);
+      const out = document.createElement('canvas'); out.width = out.height = 256; out.getContext('2d').drawImage(big, 0, 0, 256, 256);
+      let url = out.toDataURL('image/webp', 0.86); if (!url.startsWith('data:image/webp')) url = out.toDataURL('image/jpeg', 0.86);
+      await saveProfile({ avatar: url, strokes });
+    }
+    if (S.view === 'room') send({ type: 'avatar', av: avatarUrl() }); else renderHome();
+  } catch (e) { toast(e.message, true); }
+}
+async function avatarEditor() {
+  let start = myAvatar() || [];
+  if (gProfile()) { try { start = (await gApi('/api/me?strokes=1')).strokes || []; } catch { start = []; } }
+  let strokes = start.slice(), color = PALETTE[0], size = 1, eraser = false;
   const pts = () => strokes.reduce((a, s) => a + s.p.length / 2, 0);
   modal(`<div class="bd col"><h2>Твоя аватарка</h2>
     <div class="avpad"><canvas id="avc" width="${AV}" height="${AV}"></canvas></div>
@@ -195,8 +214,9 @@ function avatarEditor() {
     bindPen(cv, { w: AV, h: AV, style: (rb) => ({ c: color, w: AV_SIZES[size] * (eraser || rb ? 1.6 : 1), e: eraser || rb }),
       done: (s) => { if (strokes.length >= AV_STROKES || pts() + s.p.length / 2 > AV_POINTS) { toast('Слишком подробно', true); return repaint(); } strokes.push(s); repaint(); } });
     r.querySelector('#avx').onclick = close;
-    r.querySelector('#avdel').onclick = () => { ls.set('clr_avatar', 'null'); close(); if (S.view === 'room') send({ type: 'avatar', av: null }); else renderHome(); };
+    r.querySelector('#avdel').onclick = () => { if (gProfile()) { close(); return saveProfileAv(null); } ls.set('clr_avatar', 'null'); close(); if (S.view === 'room') send({ type: 'avatar', av: null }); else renderHome(); };
     r.querySelector('#avok').onclick = () => {
+      if (gProfile()) { close(); return saveProfileAv(strokes); }
       ls.set('clr_avatar', JSON.stringify(strokes)); close();
       if (S.view === 'room') send({ type: 'avatar', av: strokes.length ? strokes : null }); else renderHome();
     };
@@ -237,7 +257,7 @@ async function loadRooms() {
 }
 function renderHome() {
   S.view = 'home'; stopReplay();
-  const av = myAvatar();
+  const av = myAv();
   $app.innerHTML = `<div class="stripe"></div><div class="page">
     <a href="/" class="muted" style="text-decoration:none;font-size:14px">← все игры</a>
     <div class="hero"><h1>${title()}</h1><p>Все рисуют одну загадку. Кто-то её не знает.</p></div>
@@ -258,6 +278,7 @@ function renderHome() {
   let pub = true;
   document.getElementById('nm').oninput = (e) => { S.name = e.target.value.trim(); ls.set('clr_name', S.name); };
   document.getElementById('ava').onclick = avatarEditor;
+  mountName(document.getElementById('nm')); if (gProfile()) document.getElementById('ava').style.display = 'none';
   document.getElementById('book').onclick = renderBook;
   document.getElementById('cfg').onclick = openSettings;
   document.querySelectorAll('#vis button').forEach((b) => (b.onclick = () => { pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); }));
@@ -357,7 +378,7 @@ function onMsg(m) {
   const prev = S.g;
   S.off = m.now - Date.now();
   S.g = m;
-  if (!S.avSent && m.meId) { S.avSent = true; const a = myAvatar(); if (a && a.length && !S.avs[m.meId]) send({ type: 'avatar', av: a }); }
+  if (!S.avSent && m.meId) { S.avSent = true; const a = myAv(); if (a && a.length && (gProfile() || !S.avs[m.meId])) send({ type: 'avatar', av: a }); }
   const key = `${m.game}:${m.round}`;
   if ((m.phase === 'draw' || (m.phase === 'intro' && m.next === 'draw')) && S.mine.key !== key) { S.mine = { key, strokes: (m.drawings?.[m.meId] || []).slice() }; S.stash = null; }
   // время рисования вышло посреди линии: досылаем её
@@ -658,6 +679,187 @@ function bottomHTML() {
   return '';
 }
 
+// ---------- стол партии: раскладка как в оригинале ----------
+// сверху полоса (загадка, этап, таймер, раунд, кнопки), слева свой холст с инструментами, справа карточки всех игроков, снизу строка действия
+const TABLE_PH = ['intro', 'draw', 'turns', 'vote', 'kill'];
+const useTable = (g) => TABLE_PH.includes(g.phase) && !(g.phase === 'intro' && (g.recount || !['draw', 'turns', 'vote', 'kill'].includes(g.next)));
+const mmss = (l) => `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`;
+function tPhase() {
+  const g = S.g, ph = g.phase === 'intro' ? g.next : g.phase, inf = g.settings.mode === 'infect';
+  return { draw: ['✏️', 'Рисуем'], turns: ['✏️', 'Общий холст'], vote: ['🗳', 'Голосование'], kill: ['🌙', inf ? 'Ход заражения' : 'Ход самозванца'] }[ph] || ['', ''];
+}
+function tPromptHTML() {
+  const g = S.g, m = me(), sp = spect();
+  let cap = 'Твоя загадка', val = esc(g.prompt || ''), hint = 'Понятно своим, но не слишком очевидно.';
+  if (g.blend) { cap = 'Загадки нет. Подстраивайся'; val = g.letters ? esc(g.letters) : g.category ? `Категория: ${esc(g.category)}` : 'Смотри на чужие рисунки'; hint = 'Рисуй похоже на остальных и не выдай себя.'; }
+  else if (sp || !m?.alive) { cap = 'Загадка'; hint = 'Ты выбыл: смотри и отмечай, кого подозреваешь.'; }
+  if (g.twin) val += ` <span class="muted">· близнец: ${esc(g.twin)}</span>`;
+  if (g.infectedNow) hint = '<b style="color:var(--red)">Тебя заразили! Теперь ты на стороне нулевого пациента.</b>';
+  if (S.hidePrompt && ['draw', 'turns', 'vote'].includes(g.phase)) { val = '••••••'; hint = 'Загадка спрятана. Нажми, чтобы показать.'; }
+  return `<div class="tprompt" id="pbar" title="Нажми, чтобы спрятать или показать"><div class="cap">${cap}</div><div class="val">${val || '…'}</div><div class="hint">${hint}</div></div>`;
+}
+// за кем следит выбывший (слева большой холст)
+function watchedId() {
+  const g = S.g, live = g.players.filter((p) => p.alive);
+  if (!live.some((p) => p.id === S.watch)) S.watch = live[0]?.id;
+  return S.watch;
+}
+function tLeftHTML() {
+  const g = S.g, m = me(), sp = spect(), ph = g.phase, canvasMode = g.settings.mode === 'canvas' && g.shared;
+  let title = 'Ты', note = '', board = '', below = '';
+  if (ph === 'turns' || (canvasMode && ph !== 'draw')) {
+    title = 'Общий холст';
+    if (ph === 'turns') note = g.turn?.drawer === g.meId ? '<b>Твоя линия!</b>' : `Рисует ${esc(pname(g.turn?.drawer))} · ${Math.min(g.turn.i + 1, g.turn.order.length)}/${g.turn.order.length}`;
+    board = `<div class="paper ${g.turn?.drawer === g.meId && ph === 'turns' ? 'mine' : ''}"><canvas id="shared" width="${W}" height="${H}"></canvas></div>`;
+  } else if (sp) {
+    const w = watchedId();
+    title = `${avHTML(w, 22)} ${esc(pname(w))}`;
+    board = `<div class="paper"><canvas data-pid="${w}" width="${W}" height="${H}"></canvas></div>`;
+    below = `<div class="tspec"><button class="sm" id="wprev">←</button><button class="sm" id="wnext">→</button><button class="sm" id="wzoom">⤢ Рассмотреть</button>${ph === 'draw' || ph === 'vote' || ph === 'turns' || ph === 'kill' ? `<button class="sm ${g.suspect === w ? 'on' : ''}" id="wsus">🕵 ${g.suspect === w ? 'Подозреваю' : 'Подозревать'}</button>` : ''}</div>`;
+  } else if (ph === 'draw' && m?.alive) {
+    board = `<div class="paper mine" id="padwrap"><canvas id="pad" width="${W}" height="${H}"></canvas></div>`;
+    below = `<div class="ttools">${toolsHTML()}</div>`;
+  } else {
+    board = `<div class="paper"><canvas data-pid="${g.meId}" width="${W}" height="${H}"></canvas></div>`;
+  }
+  return `<div class="tleft ${S.overview ? 'off' : ''}"><div class="thead"><h2>${title}</h2><span class="tnote">${note}</span></div><div class="tboard">${board}</div>${below}</div>`;
+}
+function toolsHTML() {
+  const g = S.g;
+  const tool = (id, ic, label) => `<button class="${S.tool === id ? 'on' : ''}" data-tool="${id}" title="${label}">${ic}<span class="lb"> ${label}</span></button>`;
+  return `<div class="trow1"><div class="pill">${tool('pen', '✏️', 'Кисть')}${tool('eraser', '🧽', 'Ластик')}${tool('fill', '🪣', 'Заливка')}</div>
+    <div class="pill">${SIZES.map((w, i) => `<button class="${S.size === i ? 'on' : ''}" data-s="${i}" title="Размер кисти"><span class="d" style="width:${4 + i * 5}px;height:${4 + i * 5}px"></span></button>`).join('')}</div>
+    <div class="grow"></div>${g.peek ? `<button id="pk" ${g.peek.left && !(g.peek.until > Date.now() + S.off) ? '' : 'disabled'}>👁 ${g.peek.until > Date.now() + S.off ? 'Смотрю…' : `Подсмотреть (${g.peek.left})`}</button>` : ''}
+    <button id="undo" title="Отменить (Ctrl+Z)">↶</button>${S.stash ? '<button id="unclear" class="warm">Вернуть</button>' : '<button id="clear" class="danger" title="Очистить">🗑</button>'}</div>
+    <div class="swatches">${PALETTE.map((c) => `<button class="sw ${S.tool !== 'eraser' && S.color === c ? 'on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}<button class="sw more ${EXTRA.includes(S.color) && S.tool !== 'eraser' ? 'on' : ''}" id="xtra" style="${EXTRA.includes(S.color) ? `background:${S.color}` : ''}">+</button></div>
+    ${S.xtra ? `<div class="swatches xtra">${EXTRA.map((c) => `<button class="sw ${S.color === c ? 'on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>` : ''}`;
+}
+function tSel() { const g = S.g; return g.phase === 'vote' ? S.voteSel ?? g.myPick ?? g.myVote : g.phase === 'kill' ? S.killSel ?? g.picks?.[g.meId] : null; }
+function tHint() {
+  const g = S.g, m = me(), sp = spect(), sel = tSel();
+  if (sp) return ['Нажми на рисунок, чтобы следить за игроком.', ''];
+  if (g.phase === 'vote' && m?.alive) {
+    if (['canvas', 'twins'].includes(g.settings.mode) && g.rounds && g.round + 1 >= g.rounds && !g.myVote && (!sel || sel === 'skip')) return [g.settings.mode === 'twins' ? 'Последний раунд: пропуск отдаёт победу близнецу!' : 'Последний раунд: пропуск отдаёт победу самозванцу!', 'red'];
+    return sel && sel !== 'skip' ? ['Выбор засчитается по таймеру. «Голосовать» отдаёт голос сразу.', 'ink'] : ['Нажми на рисунок, чтобы проголосовать, или пропусти.', ''];
+  }
+  if (g.phase === 'kill' && m?.role === 'imp' && m.alive) return [sel ? 'Цель засчитается по таймеру. Напарники видят твой выбор.' : 'Нажми на рисунок, чтобы выбрать цель.', sel ? 'ink' : ''];
+  if (hidingOthers()) return ['Чужие рисунки скрыты. Подсмотри: все увидят, сколько раз ты смотрел.', ''];
+  return ['Нажми на рисунок, чтобы рассмотреть.', ''];
+}
+function cardHTML(p) {
+  const g = S.g, ph = g.phase, mine = p.id === g.meId, sel = tSel(), hide = hidingOthers() && !mine;
+  const marks = [];
+  if (ph === 'vote' && p.voted) marks.push('<span class="ok" title="Проголосовал">✓</span>');
+  if (sel === p.id) marks.push('<span title="Твой выбор">🎯</span>');
+  if (ph === 'kill' && g.picks) for (const [a, t] of Object.entries(g.picks)) if (t === p.id && a !== g.meId) marks.push(`<span class="muted" title="Выбор напарника">${esc(pname(a))}</span>`);
+  if (g.hunch?.[p.id]) marks.push(`<span title="Подозревают выбывшие">👻${g.hunch[p.id]}</span>`);
+  if (g.suspect === p.id) marks.push('<span title="Ты подозреваешь">🕵</span>');
+  if (p.role === 'imp' && !mine) marks.push('<span class="badge imp">сам.</span>');
+  const stamp = [];
+  if (mine) stamp.push(ph === 'draw' && p.alive ? 'твой холст' : 'ты');
+  if (!p.alive) stamp.push('выбыл');
+  if (hide) stamp.push('скрыто');
+  const pk = g.peek?.counts?.[p.id]; if (g.peek && pk) stamp.push(`подсмотрел ${pk}×`);
+  if (!p.online && !p.virtual) stamp.push('офф');
+  const kick = amHost() && !p.online && !p.virtual && !mine && p.alive ? `<button class="sm danger" data-k="${p.id}">✕</button>` : '';
+  const pick = (ph === 'vote' && me()?.alive && !mine && p.alive) || (ph === 'kill' && me()?.role === 'imp' && me()?.alive && p.alive && p.role !== 'imp');
+  return `<div class="pcard ${sel === p.id ? 'sel' : ''} ${p.alive ? '' : 'dead'} ${pick ? 'pickable' : ''} ${S.watch === p.id && spect() ? 'watch' : ''}" data-card="${p.id}">
+    <div class="ph">${avHTML(p.id, 24)}<b class="nm">${esc(p.name)}</b>${marks.join(' ')}${kick}<button class="zoom" data-z="${p.id}" title="Рассмотреть" ${hide ? 'disabled' : ''}>⤢</button></div>
+    <div class="mini ${hide ? 'hid' : ''}"><canvas data-pid="${p.id}" width="500" height="340"></canvas></div>
+    ${stamp.length ? `<div class="stamp">${stamp.join(' · ')}</div>` : ''}</div>`;
+}
+function tFootHTML() {
+  const g = S.g, m = me(), sp = spect(), ph = g.phase, sel = tSel();
+  let note = '', btns = '';
+  if (ph === 'intro') note = { draw: `Раунд ${g.round + 1}. Приготовься рисовать.`, turns: `Раунд ${g.round + 1}. Скоро общий холст.`, vote: 'Время голосовать: кто не знал загадку?', kill: 'Наступает ночь.' }[g.next] || '';
+  else if (ph === 'vote' && m?.alive) {
+    const voted = g.myVote != null && g.myVote === (sel || 'skip');
+    note = `Голосов: ${g.standing ?? g.players.filter((p) => p.alive && p.voted).length}/${g.players.filter((p) => p.alive).length}`;
+    btns = `${sel && sel !== 'skip' && !voted ? '<button id="tskip">Пропустить</button>' : ''}<button class="pri" id="tact" ${voted ? 'disabled' : ''}>${voted ? '✓ Голос отдан' : sel && sel !== 'skip' ? `🗳 Голосовать: ${esc(pname(sel))}` : '🗳 Пропустить голос'}</button>`;
+  } else if (ph === 'kill' && m?.role === 'imp' && m.alive) {
+    btns = `<button class="pri night" id="tact" ${sel ? '' : 'disabled'}>${sel ? `${g.settings.mode === 'infect' ? 'Заразить' : 'Выбить'} ${esc(pname(sel))}` : 'Выбери цель'}</button>`;
+  } else if (ph === 'kill') note = g.settings.mode === 'infect' ? 'Нулевой пациент выбирает…' : 'Самозванцы выбирают…';
+  else if (ph === 'vote' && sp) note = 'Живые голосуют.';
+  if (!note && !btns) return '';
+  return `<div class="tfoot"><div class="grow muted">${note}</div>${btns}</div>`;
+}
+function tableHTML() {
+  const g = S.g, m = me(), l = sleft(), [ic, nm] = tPhase();
+  const unread = g.chat.filter((c) => !c.sys && c.ts > S.seenChat).length;
+  const role = m?.role, roleName = g.settings.mode === 'infect' ? (role === 'imp' ? 'Заражённый' : 'Художник') : role === 'imp' ? 'Самозванец' : 'Художник';
+  const total = g.deadline && g.phaseAt ? g.deadline - g.phaseAt : 0;
+  const cards = [m, ...g.players.filter((p) => p.id !== g.meId && !p.left)].filter(Boolean);
+  const [hint, hc] = tHint();
+  return `<div class="game table">
+    <div class="tbanner">${tPromptHTML()}
+      <div class="tph"><span class="ic">${ic}</span><b>${nm}</b></div>
+      <div class="ttimer"><b id="tmr" data-fmt="mm">${l != null ? mmss(l) : '–'}</b><div class="bar"><i id="tbar" data-total="${total}" style="width:${total && l != null ? Math.min(100, (l * 1000 / total) * 100) : 0}%"></i></div></div>
+      <div class="tside"><span class="troom">Раунд ${g.round + 1}${g.rounds ? '/' + g.rounds : ''}</span>${role ? `<span class="badge ${role}">${roleName}</span>` : ''}${g.infected ? `<span class="badge">заражённых: ${g.infected}</span>` : ''}${m && !m.alive ? '<span class="badge">выбыл</span>' : ''}
+        <button class="sm" id="chatb">Чат${unread ? ` (${unread})` : ''}</button><button class="sm ghost" id="cfg" title="Настройки">⚙</button><button class="sm ghost" id="back" title="Выйти">✕</button></div></div>
+    <div class="tbody ph-${g.phase}">${tLeftHTML()}
+      <div class="tright"><div class="thead"><h2>Все</h2><div class="grow"></div><button class="sm" id="tover">${S.overview ? '◧ Вместе' : '▦ Все рисунки'}</button></div>
+        <div class="thint ${hc}">${hint}</div>
+        <div class="tgrid">${cards.map(cardHTML).join('')}</div></div></div>
+    ${tFootHTML()}</div>${S.drawer ? drawerHTML() : ''}`;
+}
+// раскладка по размеру экрана: холст слева вписываем в место, карточки - в сетку без прокрутки (как FittedCanvasGrid)
+function fitTable() {
+  const root = document.querySelector('.game.table'); if (!root) return;
+  const wide = innerWidth >= 900;
+  const box = root.querySelector('.tboard'), paper = box?.querySelector('.paper');
+  if (paper) {
+    if (wide) {
+      const left = box.parentElement, rest = [...left.children].filter((x) => x !== box).reduce((a, x) => a + x.offsetHeight + 8, 0);
+      const w = left.clientWidth, h = left.clientHeight - rest, k = 1000 / 680, pw = Math.max(200, Math.min(w, h * k));
+      paper.style.width = pw + 'px'; paper.style.height = pw / k + 'px';
+    }
+    else { paper.style.width = ''; paper.style.height = ''; }
+  }
+  const grid = root.querySelector('.tgrid'); if (!grid) return;
+  const n = grid.children.length; if (!n) return;
+  if (!wide) { grid.style.gridTemplateColumns = ''; grid.style.gridAutoRows = ''; return; }
+  const W0 = grid.clientWidth, H0 = grid.clientHeight, GAP = 8, CH = [20, 64];
+  let best = 1, score = -1;
+  for (let c = 1; c <= Math.min(6, n); c++) {
+    const rows = Math.ceil(n / c), cw = (W0 - GAP * (c - 1)) / c, chh = (H0 - GAP * (rows - 1)) / rows;
+    const dh = Math.max(0, Math.min(chh - CH[1], (cw - CH[0]) / (1000 / 680)));
+    let s = dh * dh; if (cw < 135) s *= 0.35;
+    if (s > score) { score = s; best = c; }
+  }
+  const rows = Math.ceil(n / best);
+  grid.style.gridTemplateColumns = `repeat(${best}, 1fr)`;
+  grid.style.gridAutoRows = `${Math.max(90, (H0 - GAP * (rows - 1)) / rows)}px`;
+}
+function bindTable() {
+  const g = S.g, q = (id) => document.getElementById(id), sp = spect(), m = me();
+  if (q('tover')) q('tover').onclick = () => { S.overview = !S.overview; renderGame(); };
+  if (sp) {
+    const live = g.players.filter((p) => p.alive), i = live.findIndex((p) => p.id === watchedId());
+    const go = (d) => { S.watch = live[(i + d + live.length) % live.length]?.id; renderGame(); };
+    if (q('wprev')) q('wprev').onclick = () => go(-1);
+    if (q('wnext')) q('wnext').onclick = () => go(1);
+    if (q('wzoom')) q('wzoom').onclick = () => inspect(g.drawings?.[S.watch] || [], pname(S.watch), S.watch);
+    if (q('wsus')) q('wsus').onclick = () => send({ type: 'suspect', target: g.suspect === S.watch ? null : S.watch });
+  }
+  document.querySelectorAll('.pcard[data-card]').forEach((el) => (el.onclick = () => {
+    const id = el.dataset.card, p = g.players.find((x) => x.id === id);
+    if (sp) { if (p?.alive) { S.watch = id; renderGame(); } return; }
+    if (g.phase === 'vote' && m?.alive && id !== g.meId && p?.alive) { const t = tSel() === id ? 'skip' : id; S.voteSel = t; play('pick'); send({ type: 'pick', target: t }); renderGame(); return; }
+    if (g.phase === 'kill' && m?.role === 'imp' && m.alive && p?.alive && p.role !== 'imp') { S.killSel = id; play('pick'); send({ type: 'killPick', target: id }); renderGame(); return; }
+    if (hidingOthers() && id !== g.meId) return;
+    inspect(id === g.meId && g.phase === 'draw' ? S.mine.strokes : g.drawings?.[id] || [], pname(id), id === g.meId ? null : id);
+  }));
+  if (q('tskip')) q('tskip').onclick = () => { S.voteSel = 'skip'; send({ type: 'pick', target: 'skip' }); renderGame(); };
+  if (q('tact')) q('tact').onclick = () => {
+    if (g.phase === 'vote') { const t = tSel() || 'skip'; send({ type: 'vote', target: t }); return; }
+    if (g.phase === 'kill') { const t = tSel(); if (t) ask(`${g.settings.mode === 'infect' ? 'Заразить' : 'Выбить'} ${pname(t)}?`, () => send({ type: 'kill', target: t })); }
+  };
+  // свой холст в карточке во время рисования рисуем из локальных штрихов
+  const own = document.querySelector(`.tgrid canvas[data-pid="${g.meId}"]`);
+  if (own && g.phase === 'draw' && m?.alive) renderInto(own, S.mine.strokes);
+  fitTable();
+}
+
 let lastRender = '';
 function renderGame() {
   const g = S.g, m = me();
@@ -670,6 +872,7 @@ function renderGame() {
   if (rkey && rkey === lastRender && document.getElementById('rp')) { softUpdate(); return; }
   lastRender = rkey;
   stopReplay();
+  if (useTable(g)) { $app.innerHTML = tableHTML(); bindGame(); bindTable(); return; }
   $app.innerHTML = `<div class="game">
     <div class="top"><button class="sm ghost" id="back">←</button><span class="t">${ending(g.phase) ? 'Итоги' : `Раунд ${g.round + 1}${g.rounds ? '/' + g.rounds : ''}`}</span>
       ${g.infected ? `<span class="badge">заражённых: ${g.infected}</span>` : ''}
@@ -752,7 +955,7 @@ function bindGame() {
   if (ending(g.phase)) bindEnding();
   if (S.drawer) bindDrawer();
 }
-function renderTools() { const b = document.querySelector('.bottom'); if (b) { b.innerHTML = bottomHTML(); bindGame(); } }
+function renderTools() { const t = document.querySelector('.ttools'); if (t) { t.innerHTML = toolsHTML(); bindGame(); bindTable(); return; } const b = document.querySelector('.bottom'); if (b) { b.innerHTML = bottomHTML(); bindGame(); } }
 function undo() {
   const pad = document.getElementById('pad'); if (!pad) return;
   if (!S.mine.strokes.length) return;
@@ -771,6 +974,7 @@ document.addEventListener('keydown', (e) => {
 function pushInk(start, tail) {
   const g = S.g;
   const msg = { type: 'ink', start, tail, round: g.round, game: g.game };
+  document.querySelectorAll(`.tgrid canvas[data-pid="${g.meId}"]`).forEach((cv) => renderInto(cv, S.mine.strokes));
   if (S.ws?.readyState === 1) S.ws.send(JSON.stringify(msg)); else S.unsent = true;
 }
 function flushInk() { S.unsent = false; if (S.g?.phase === 'draw') pushInk(0, S.mine.strokes); }
@@ -958,11 +1162,16 @@ function openLocal(e, overlay) {
 setInterval(() => {
   if (S.view !== 'room' || !S.g || S.g.phase === 'lobby') return;
   const el = document.getElementById('tmr'); const l = sleft();
-  if (el && l != null) el.textContent = l;
+  if (el && l != null) el.textContent = el.dataset.fmt === 'mm' ? mmss(l) : l;
+  const bar = document.getElementById('tbar');
+  if (bar && +bar.dataset.total && S.g.deadline) bar.style.width = Math.max(0, Math.min(100, (S.g.deadline - (Date.now() + S.off)) / +bar.dataset.total * 100)) + '%';
   if (l != null && l <= 5 && l > 0 && ['draw', 'vote', 'turns', 'kill', 'guess'].includes(S.g.phase) && lastTick !== `${S.g.phase}:${S.g.deadline}:${l}`) { lastTick = `${S.g.phase}:${S.g.deadline}:${l}`; play('tick'); }
 }, 250);
-window.addEventListener('resize', () => { if (S.view === 'room' && S.g && S.g.phase !== 'lobby' && S.g.phase !== 'replay' && !S.pen) render(); });
+window.addEventListener('resize', () => { if (document.querySelector('.game.table')) return fitTable(); if (S.view === 'room' && S.g && S.g.phase !== 'lobby' && S.g.phase !== 'replay' && !S.pen) render(); });
 
 const params = new URLSearchParams(location.search);
 const startCode = (params.get('room') || '').toUpperCase();
 if (startCode) { if (params.get('key')) ls.set('clr_key_' + startCode, params.get('key')); joinFlow(startCode, { key: params.get('key') || '' }); } else renderHome();
+
+// общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
+onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });
