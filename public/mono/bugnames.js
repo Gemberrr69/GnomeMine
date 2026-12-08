@@ -1,0 +1,2 @@
+// создан tools/bugs_fetch.mjs build: имена жуков по номерам карточек
+export const BUGS = ["rupert","noah","alfredo","carlos","larry","paule","kevin","gerald","doug","brenda","barry","nigel","steve","gary","todd","howard","mildred","reginald","bartholomew","greg","dwayne","chad","kyle","terrence","maurice","linda","karen","francesco","gustavo","ricardo","pablo","bernard","norbert","cedric","clive","desmond","ethel","gertrude","humphrey","igor","jeremy","lenny","marvin","otis","percy","quentin","sheldon","vladimir","winston"];

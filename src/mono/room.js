@@ -1,5 +1,6 @@
 // Комната Monochrome (Durable Object). Вход, реконнект, корона, кик, чат, таймер хода, боты -
 // так же, как в шахте (src/room.js), но со своей логикой партии.
+import { SKIN_IDS } from '../../public/mono/skins.js';
 import { DurableObject } from 'cloudflare:workers';
 import { hashPw } from '../room.js';
 import { newGame, act, autoPass, viewFor, removePlayer, resetToLobby, MIN_PLAYERS, MAX_PLAYERS, TURN_TIMES, KILLS_OPTIONS, ASK_MODES } from './game.js';
@@ -67,7 +68,7 @@ export class MonoRoom extends DurableObject {
         pwHash: b.password ? await hashPw(b.code, b.password) : null,
         inviteKey: rid() + rid(), maxPlayers: Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, b.maxPlayers | 0 || MAX_PLAYERS)),
         hostId: null, phase: 'lobby', players: [], log: [], chat: [], createdAt: Date.now(), emptySince: Date.now(),
-        turnTime: 60, killsToWin: 3, askMode: 'near', banned: [],
+        turnTime: 60, killsToWin: 3, askMode: 'near', skin: 'ink', banned: [],
       };
       await this.save(); await this.schedule(); await this.reportLobby();
       return Response.json({ code: this.st.code, invite: this.st.inviteKey });
@@ -247,6 +248,7 @@ export class MonoRoom extends DurableObject {
         if (!isHost) { err = 'Настройки меняет главный'; break; }
         if (TURN_TIMES.includes(msg.turnTime)) s.turnTime = msg.turnTime;
         if (KILLS_OPTIONS.includes(msg.killsToWin)) { if (s.phase !== 'lobby') { err = 'Только в лобби'; break; } s.killsToWin = msg.killsToWin; }
+        if (SKIN_IDS.includes(msg.skin)) { if (s.phase !== 'lobby') { err = 'Только в лобби'; break; } s.skin = msg.skin; }
         if (ASK_MODES.includes(msg.askMode)) { if (s.phase !== 'lobby') { err = 'Только в лобби'; break; } s.askMode = msg.askMode; }
         if (typeof msg.testMode === 'boolean') {
           if (s.phase !== 'lobby') { err = 'Только в лобби'; break; }

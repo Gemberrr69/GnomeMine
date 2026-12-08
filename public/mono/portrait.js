@@ -2,10 +2,10 @@
 // здесь только библиотека частей. viewBox 0 0 100 100, голова в центре (50, 44).
 import { CAST } from './cast.js';
 
-const INK = '#141210';
-const PAPER = ['#f2ede2', '#e9e3d6', '#dcd6ca'];
-const SKIN = ['#f4efe6', '#ddd6ca', '#b9b2a6'];
-const HAIR = { k: INK, g: '#7d786f', w: '#efeae0', b: '#4a4540' };
+const INK = '#121212';
+const PAPER = ['#ededed', '#e3e3e3', '#d6d6d6'];
+const SKIN = ['#efefef', '#d7d7d7', '#b3b3b3'];
+const HAIR = { k: INK, g: '#787878', w: '#eaeaea', b: '#464646' };
 const SW = 2.2; // толщина контура
 const cx = 50, cy = 44;
 const f1 = (n) => Math.round(n * 10) / 10;
@@ -133,7 +133,7 @@ function hairFront(kind, w, h, col) {
     case 'spiky': return P(`M${cx - w - 1} ${cy - h * 0.2}L${cx - w + 1} ${t - 2}L${cx - w * 0.6} ${t + 2}L${cx - w * 0.4} ${t - 7}L${cx - 2} ${t + 1}L${cx + 2} ${t - 8}L${cx + w * 0.4} ${t + 1}L${cx + w * 0.7} ${t - 6}L${cx + w * 0.8} ${t + 3}L${cx + w + 2} ${t - 1}L${cx + w + 1} ${cy - h * 0.2}Q${cx} ${hl - 4} ${cx - w - 1} ${cy - h * 0.2}Z`, col, 1.5);
     case 'wavy': return P(cap(hl + 1, 6), col, 1.6) + [0, 1, 2].map((i) => `<path d="M${cx - w * 0.8} ${t + 2 + i * 3.6}q3 -2.4 6 0t6 0t6 0t6 0" stroke="#fff" stroke-width="1" fill="none" opacity=".75"/>`).join('');
     case 'braids': return P(cap(hl, 0), col, 1.6) + L(cx, t - 3, cx, hl, 1.1, col === INK ? '#fff' : INK);
-    case 'crew': return P(cap(hl - 3), '#5d5952', 1.2);
+    case 'crew': return P(cap(hl - 3), '#595959', 1.2);
     case 'swoop': return P(`M${cx - w - 1} ${cy - h * 0.15}C${cx - w - 3} ${t - 8} ${cx + w + 6} ${t - 9} ${cx + w + 1} ${cy - h * 0.2}C${cx + w - 2} ${t + 2} ${cx} ${t + 1} ${cx - w * 0.3} ${hl + 3}C${cx - w * 0.6} ${hl} ${cx - w + 2} ${hl - 2} ${cx - w - 1} ${cy - h * 0.15}Z`, col, 1.6) + shine;
     case 'messy': return P(`M${cx - w - 2} ${cy - 2}L${cx - w - 4} ${t + 2}L${cx - w + 2} ${t - 2}L${cx - 4} ${t - 7}L${cx + 2} ${t - 3}L${cx + w - 2} ${t - 6}L${cx + w + 4} ${t + 3}L${cx + w + 2} ${cy - 2}L${cx + w - 2} ${hl - 2}L${cx + 3} ${hl + 2}L${cx - 2} ${hl - 3}L${cx - w + 2} ${hl + 1}Z`, col, 1.5);
     default: return '';
@@ -147,22 +147,22 @@ function hat(kind, w, h) {
   switch (kind) {
     case 'fedora': return P(`M${cx - w * 0.85} ${y}L${cx - w * 0.75} ${y - 14}Q${cx - 4} ${y - 19} ${cx} ${y - 14}Q${cx + 4} ${y - 19} ${cx + w * 0.75} ${y - 14}L${cx + w * 0.85} ${y}Z`, INK) + band(cx - w * 0.82, cx + w * 0.82, y - 4.5, 3.4)
       + P(`M${cx - w - 12} ${y + 2}Q${cx} ${y - 5} ${cx + w + 12} ${y + 2}Q${cx} ${y + 2} ${cx - w - 12} ${y + 2}Z`, INK, 1.6) + `<path d="M${cx - w - 2} ${y + 1}L${cx + w + 2} ${y + 1}L${cx + w} ${y + 8}L${cx - w} ${y + 8}Z" fill="${INK}" opacity=".35"/>`;
-    case 'flatcap': return P(`M${cx - w - 2} ${y + 3}Q${cx - w} ${t - 7} ${cx + 2} ${t - 6}Q${cx + w + 6} ${t - 4} ${cx + w + 10} ${y + 1}L${cx + w + 2} ${y + 4}Z`, '#5d5952', 1.8) + L(cx - w * 0.3, t - 5, cx + w * 0.6, y + 2, 1) + L(cx - w + 1, y + 2, cx + w + 2, y + 3.6, 1.4);
+    case 'flatcap': return P(`M${cx - w - 2} ${y + 3}Q${cx - w} ${t - 7} ${cx + 2} ${t - 6}Q${cx + w + 6} ${t - 4} ${cx + w + 10} ${y + 1}L${cx + w + 2} ${y + 4}Z`, '#595959', 1.8) + L(cx - w * 0.3, t - 5, cx + w * 0.6, y + 2, 1) + L(cx - w + 1, y + 2, cx + w + 2, y + 3.6, 1.4);
     case 'bowler': return P(`M${cx - w + 1} ${y}Q${cx - w} ${t - 12} ${cx} ${t - 12}Q${cx + w} ${t - 12} ${cx + w - 1} ${y}Z`, INK) + band(cx - w + 1.4, cx + w - 1.4, y - 4, 2.6) + P(`M${cx - w - 5} ${y + 1}Q${cx} ${y - 3} ${cx + w + 5} ${y + 1}Q${cx} ${y + 2.5} ${cx - w - 5} ${y + 1}Z`, INK, 1.4);
     case 'beret': return `<ellipse cx="${cx - 4}" cy="${t + 1}" rx="${w + 7}" ry="7" fill="${INK}" transform="rotate(-8 ${cx} ${t})"/>` + C(cx - 2, t - 6.4, 1.6);
     case 'tophat': return P(`M${cx - w * 0.75} ${y}L${cx - w * 0.7} ${y - 24}L${cx + w * 0.7} ${y - 24}L${cx + w * 0.75} ${y}Z`, INK) + band(cx - w * 0.74, cx + w * 0.74, y - 6, 3.2) + P(`M${cx - w - 6} ${y + 1}Q${cx} ${y - 3} ${cx + w + 6} ${y + 1}Q${cx} ${y + 2.6} ${cx - w - 6} ${y + 1}Z`, INK, 1.4);
-    case 'police': return P(`M${cx - w - 1} ${y + 2}L${cx - w - 4} ${y - 9}Q${cx} ${y - 16} ${cx + w + 4} ${y - 9}L${cx + w + 1} ${y + 2}Z`, '#3a3733', 1.8) + band(cx - w - 1, cx + w + 1, y - 1, 3) + P(`M${cx - w} ${y + 2}Q${cx} ${y + 9} ${cx + w} ${y + 2}Z`, INK, 1.4) + P(`M${cx} ${y - 11}l3 3 -3 3 -3 -3z`, '#fff', 1);
+    case 'police': return P(`M${cx - w - 1} ${y + 2}L${cx - w - 4} ${y - 9}Q${cx} ${y - 16} ${cx + w + 4} ${y - 9}L${cx + w + 1} ${y + 2}Z`, '#373737', 1.8) + band(cx - w - 1, cx + w + 1, y - 1, 3) + P(`M${cx - w} ${y + 2}Q${cx} ${y + 9} ${cx + w} ${y + 2}Z`, INK, 1.4) + P(`M${cx} ${y - 11}l3 3 -3 3 -3 -3z`, '#fff', 1);
     case 'sailor': return P(`M${cx - w - 2} ${y + 1}Q${cx - w - 3} ${y - 12} ${cx} ${y - 12}Q${cx + w + 3} ${y - 12} ${cx + w + 2} ${y + 1}Z`, '#fff', 1.8) + `<rect x="${cx - w - 2}" y="${y - 3}" width="${2 * w + 4}" height="4" fill="${INK}"/>` + L(cx + w, y, cx + w + 4, y + 9, 1.6);
     case 'chef': return P(`M${cx - w + 1} ${y + 1}L${cx - w + 1} ${y - 8}Q${cx - w - 6} ${y - 20} ${cx - 6} ${y - 22}Q${cx} ${y - 30} ${cx + 7} ${y - 22}Q${cx + w + 7} ${y - 20} ${cx + w - 1} ${y - 8}L${cx + w - 1} ${y + 1}Z`, '#fff', 1.8) + L(cx - w + 1, y - 8, cx + w - 1, y - 8, 1.2) + L(cx - 4, y - 8, cx - 5, y - 17, 0.9) + L(cx + 4, y - 8, cx + 5, y - 17, 0.9);
-    case 'cowboy': return P(`M${cx - w * 0.8} ${y}L${cx - w * 0.7} ${y - 13}Q${cx - 5} ${y - 16} ${cx} ${y - 11}Q${cx + 5} ${y - 16} ${cx + w * 0.7} ${y - 13}L${cx + w * 0.8} ${y}Z`, '#5d5952', 1.8) + P(`M${cx - w - 13} ${y - 6}Q${cx - w - 8} ${y + 4} ${cx} ${y + 3}Q${cx + w + 8} ${y + 4} ${cx + w + 13} ${y - 6}Q${cx + w + 4} ${y} ${cx} ${y - 1}Q${cx - w - 4} ${y} ${cx - w - 13} ${y - 6}Z`, '#5d5952', 1.8) + L(cx - w * 0.78, y - 3, cx + w * 0.78, y - 3, 2);
+    case 'cowboy': return P(`M${cx - w * 0.8} ${y}L${cx - w * 0.7} ${y - 13}Q${cx - 5} ${y - 16} ${cx} ${y - 11}Q${cx + 5} ${y - 16} ${cx + w * 0.7} ${y - 13}L${cx + w * 0.8} ${y}Z`, '#595959', 1.8) + P(`M${cx - w - 13} ${y - 6}Q${cx - w - 8} ${y + 4} ${cx} ${y + 3}Q${cx + w + 8} ${y + 4} ${cx + w + 13} ${y - 6}Q${cx + w + 4} ${y} ${cx} ${y - 1}Q${cx - w - 4} ${y} ${cx - w - 13} ${y - 6}Z`, '#595959', 1.8) + L(cx - w * 0.78, y - 3, cx + w * 0.78, y - 3, 2);
     case 'lady': return `<ellipse cx="${cx + 3}" cy="${y + 1}" rx="${w + 17}" ry="4.5" fill="${INK}" transform="rotate(-6 ${cx} ${y})"/>` + P(`M${cx - w * 0.6} ${y}Q${cx - w * 0.5} ${y - 11} ${cx + 3} ${y - 11}Q${cx + w * 0.7} ${y - 11} ${cx + w * 0.7} ${y - 1}Z`, INK) + C(cx + w * 0.6, y - 4, 4, '#fff', 1.3) + C(cx + w * 0.6, y - 4, 1.4);
-    case 'scarf': return P(`M${cx - w - 3} ${cy + 6}Q${cx - w - 5} ${t - 7} ${cx} ${t - 7}Q${cx + w + 5} ${t - 7} ${cx + w + 3} ${cy + 6}Q${cx + w - 1} ${cy - 4} ${cx + w - 2} ${t + h * 0.4}Q${cx} ${t + 4} ${cx - w + 2} ${t + h * 0.4}Q${cx - w + 1} ${cy - 4} ${cx - w - 3} ${cy + 6}Z`, '#7d786f', 1.8) + [0, 1, 2, 3].map((i) => C(cx - w * 0.6 + i * w * 0.4, t + 1, 1.3, '#fff')).join('');
-    case 'beanie': return P(`M${cx - w - 1} ${y + 2}Q${cx - w - 2} ${t - 9} ${cx} ${t - 9}Q${cx + w + 2} ${t - 9} ${cx + w + 1} ${y + 2}Z`, '#5d5952', 1.8) + P(`M${cx - w - 2} ${y + 3}L${cx + w + 2} ${y + 3}L${cx + w + 2} ${y - 4}L${cx - w - 2} ${y - 4}Z`, '#5d5952', 1.6) + [0, 1, 2, 3, 4, 5, 6].map((i) => L(cx - w + i * w / 3, y - 3, cx - w + i * w / 3, y + 2, 0.8)).join('');
+    case 'scarf': return P(`M${cx - w - 3} ${cy + 6}Q${cx - w - 5} ${t - 7} ${cx} ${t - 7}Q${cx + w + 5} ${t - 7} ${cx + w + 3} ${cy + 6}Q${cx + w - 1} ${cy - 4} ${cx + w - 2} ${t + h * 0.4}Q${cx} ${t + 4} ${cx - w + 2} ${t + h * 0.4}Q${cx - w + 1} ${cy - 4} ${cx - w - 3} ${cy + 6}Z`, '#787878', 1.8) + [0, 1, 2, 3].map((i) => C(cx - w * 0.6 + i * w * 0.4, t + 1, 1.3, '#fff')).join('');
+    case 'beanie': return P(`M${cx - w - 1} ${y + 2}Q${cx - w - 2} ${t - 9} ${cx} ${t - 9}Q${cx + w + 2} ${t - 9} ${cx + w + 1} ${y + 2}Z`, '#595959', 1.8) + P(`M${cx - w - 2} ${y + 3}L${cx + w + 2} ${y + 3}L${cx + w + 2} ${y - 4}L${cx - w - 2} ${y - 4}Z`, '#595959', 1.6) + [0, 1, 2, 3, 4, 5, 6].map((i) => L(cx - w + i * w / 3, y - 3, cx - w + i * w / 3, y + 2, 0.8)).join('');
     case 'cloche': return P(`M${cx - w - 4} ${t + h * 0.55}Q${cx - w - 4} ${t - 8} ${cx} ${t - 8}Q${cx + w + 4} ${t - 8} ${cx + w + 4} ${t + h * 0.55}Q${cx} ${t + h * 0.4} ${cx - w - 4} ${t + h * 0.55}Z`, INK) + `<path d="M${cx - w - 3} ${t + h * 0.3}Q${cx} ${t + h * 0.12} ${cx + w + 3} ${t + h * 0.3}" stroke="#fff" stroke-width="2" fill="none"/>`;
-    case 'aviator': return P(`M${cx - w - 2} ${cy + 4}Q${cx - w - 3} ${t - 6} ${cx} ${t - 6}Q${cx + w + 3} ${t - 6} ${cx + w + 2} ${cy + 4}L${cx + w - 1} ${cy + 4}Q${cx + w - 2} ${t + 6} ${cx} ${t + 6}Q${cx - w + 2} ${t + 6} ${cx - w + 1} ${cy + 4}Z`, '#5d5952', 1.8)
-      + C(cx - 7, t + 2, 5, '#fff', 1.8) + C(cx + 7, t + 2, 5, '#fff', 1.8) + C(cx - 7, t + 2, 2.4, '#bdb8ae') + C(cx + 7, t + 2, 2.4, '#bdb8ae') + L(cx - 2, t + 2, cx + 2, t + 2, 1.8);
+    case 'aviator': return P(`M${cx - w - 2} ${cy + 4}Q${cx - w - 3} ${t - 6} ${cx} ${t - 6}Q${cx + w + 3} ${t - 6} ${cx + w + 2} ${cy + 4}L${cx + w - 1} ${cy + 4}Q${cx + w - 2} ${t + 6} ${cx} ${t + 6}Q${cx - w + 2} ${t + 6} ${cx - w + 1} ${cy + 4}Z`, '#595959', 1.8)
+      + C(cx - 7, t + 2, 5, '#fff', 1.8) + C(cx + 7, t + 2, 5, '#fff', 1.8) + C(cx - 7, t + 2, 2.4, '#b8b8b8') + C(cx + 7, t + 2, 2.4, '#b8b8b8') + L(cx - 2, t + 2, cx + 2, t + 2, 1.8);
     case 'veil': return hat('lady', w, h) + `<path d="M${cx - w - 6} ${y + 2}L${cx + w + 8} ${y}L${cx + w + 2} ${cy + 2}L${cx - w} ${cy + 2}Z" fill="url(#net)" stroke="${INK}" stroke-width=".6"/>`;
-    case 'helmet': return P(`M${cx - w - 3} ${y + 4}Q${cx - w - 3} ${t - 10} ${cx} ${t - 10}Q${cx + w + 3} ${t - 10} ${cx + w + 3} ${y + 4}Z`, '#7d786f', 1.8) + P(`M${cx - w - 6} ${y + 4}L${cx + w + 6} ${y + 4}`, 'none', 2.4) + L(cx, t - 10, cx, y + 3, 1);
+    case 'helmet': return P(`M${cx - w - 3} ${y + 4}Q${cx - w - 3} ${t - 10} ${cx} ${t - 10}Q${cx + w + 3} ${t - 10} ${cx + w + 3} ${y + 4}Z`, '#787878', 1.8) + P(`M${cx - w - 6} ${y + 4}L${cx + w + 6} ${y + 4}`, 'none', 2.4) + L(cx, t - 10, cx, y + 3, 1);
     default: return '';
   }
 }
@@ -173,23 +173,23 @@ function body(kind, broad) {
   const sh = `M${6 - s} 101C${8 - s} 84 ${26 - s} 77 50 77C${74 + s} 77 ${92 + s} 84 ${94 + s} 101Z`;
   const neckV = (fill) => P('M42 77L50 92L58 77', fill, 1.6);
   switch (kind) {
-    case 'suit': return P(sh, '#2f2c29') + F('M42 77L50 101L58 77Z', '#fff') + F('M48.6 82L51.4 82L53 97L50 101L47 97Z', INK) + P('M40 78L47 92L44 101M60 78L53 92L56 101', 'none', 1.2, 'stroke="#8a857c"');
-    case 'trench': return P(sh, '#bdb8ae') + P('M34 79L42 70L47 84L50 101M66 79L58 70L53 84L50 101', '#bdb8ae', 1.8) + F('M46 80L50 88L54 80Z', '#fff') + [0, 1].map((i) => C(40 - i * 2, 90 + i * 6, 1.3)).join('') + L(22, 96, 34, 92, 1);
-    case 'turtle': return P(sh, INK) + P('M41 71L41 81Q50 84 59 81L59 71Q50 73 41 71Z', '#2f2c29', 1.4, 'stroke="#55514b"');
+    case 'suit': return P(sh, '#2d2d2d') + F('M42 77L50 101L58 77Z', '#fff') + F('M48.6 82L51.4 82L53 97L50 101L47 97Z', INK) + P('M40 78L47 92L44 101M60 78L53 92L56 101', 'none', 1.2, 'stroke="#858585"');
+    case 'trench': return P(sh, '#b8b8b8') + P('M34 79L42 70L47 84L50 101M66 79L58 70L53 84L50 101', '#b8b8b8', 1.8) + F('M46 80L50 88L54 80Z', '#fff') + [0, 1].map((i) => C(40 - i * 2, 90 + i * 6, 1.3)).join('') + L(22, 96, 34, 92, 1);
+    case 'turtle': return P(sh, INK) + P('M41 71L41 81Q50 84 59 81L59 71Q50 73 41 71Z', '#2d2d2d', 1.4, 'stroke="#525252"');
     case 'stripes': return `<clipPath id="bd"><path d="${sh}"/></clipPath>` + P(sh, '#fff') + `<g clip-path="url(#bd)">${[0, 1, 2, 3].map((i) => `<rect x="0" y="${82 + i * 5}" width="100" height="2.4" fill="${INK}"/>`).join('')}</g>` + P(sh, 'none') + P('M40 78L50 88L60 78', '#fff', 1.6);
-    case 'apron': return P(sh, '#e9e3d6') + P('M36 80L40 101M64 80L60 101', 'none', 2.4) + P('M38 90L62 90L60 101L40 101Z', '#fff', 1.6) + neckV('none');
-    case 'uniform': return P(sh, '#3a3733') + P('M41 76L41 82L59 82L59 76', '#3a3733', 1.6) + [0, 1, 2].map((i) => C(45, 87 + i * 5, 1.2, '#fff') + C(55, 87 + i * 5, 1.2, '#fff')).join('') + P('M16 85L30 79', 'none', 3, 'stroke="#fff"');
+    case 'apron': return P(sh, '#e3e3e3') + P('M36 80L40 101M64 80L60 101', 'none', 2.4) + P('M38 90L62 90L60 101L40 101Z', '#fff', 1.6) + neckV('none');
+    case 'uniform': return P(sh, '#373737') + P('M41 76L41 82L59 82L59 76', '#373737', 1.6) + [0, 1, 2].map((i) => C(45, 87 + i * 5, 1.2, '#fff') + C(55, 87 + i * 5, 1.2, '#fff')).join('') + P('M16 85L30 79', 'none', 3, 'stroke="#fff"');
     case 'dress': return P(sh, INK) + P('M37 78Q50 94 63 78', SKIN[0], 1.6) + [0, 1, 2, 3, 4, 5, 6].map((i) => C(40 + i * 3.3, 81 + Math.sin(i / 6 * Math.PI) * 6, 1.4, '#fff', 0.8)).join('');
-    case 'fur': return P(sh, '#3a3733') + P('M26 84Q24 76 32 76Q34 70 41 73Q46 68 50 72Q54 68 59 73Q66 70 68 76Q76 76 74 84Q66 80 62 84Q56 80 50 84Q44 80 38 84Q34 80 26 84Z', '#efeae0', 1.6);
-    case 'vest': return P(sh, '#fff') + P('M36 79L42 77L50 101L44 101L34 86ZM64 79L58 77L50 101L56 101L66 86Z', '#3a3733', 1.6) + F('M44 78L50 80L56 78L56 82L50 80L44 82Z') + C(47, 93, 0.9) + C(48.5, 97, 0.9);
-    case 'cardigan': return P(sh, '#9d988f') + P('M44 77L50 101L56 77', '#fff', 1.4) + [0, 1, 2].map((i) => C(53.5, 84 + i * 5, 1.1)).join('') + L(20, 97, 26, 88, 0.9) + L(80, 97, 74, 88, 0.9);
-    case 'labcoat': return P(sh, '#fff') + P('M38 78L45 90L42 101M62 78L55 90L58 101', 'none', 1.4) + F('M45 78L50 86L55 78Z', '#3a3733') + P('M40 82Q36 92 44 94Q50 95 48 88', 'none', 1.4) + C(48, 88, 1.8, '#bdb8ae', 1);
-    case 'overalls': return P(sh, '#9d988f') + P('M38 80L41 101M62 80L59 101', 'none', 2.6) + P('M40 88L60 88L60 101L40 101Z', '#5d5952', 1.6) + C(41, 88, 1.2, '#fff') + C(59, 88, 1.2, '#fff');
+    case 'fur': return P(sh, '#373737') + P('M26 84Q24 76 32 76Q34 70 41 73Q46 68 50 72Q54 68 59 73Q66 70 68 76Q76 76 74 84Q66 80 62 84Q56 80 50 84Q44 80 38 84Q34 80 26 84Z', '#eaeaea', 1.6);
+    case 'vest': return P(sh, '#fff') + P('M36 79L42 77L50 101L44 101L34 86ZM64 79L58 77L50 101L56 101L66 86Z', '#373737', 1.6) + F('M44 78L50 80L56 78L56 82L50 80L44 82Z') + C(47, 93, 0.9) + C(48.5, 97, 0.9);
+    case 'cardigan': return P(sh, '#989898') + P('M44 77L50 101L56 77', '#fff', 1.4) + [0, 1, 2].map((i) => C(53.5, 84 + i * 5, 1.1)).join('') + L(20, 97, 26, 88, 0.9) + L(80, 97, 74, 88, 0.9);
+    case 'labcoat': return P(sh, '#fff') + P('M38 78L45 90L42 101M62 78L55 90L58 101', 'none', 1.4) + F('M45 78L50 86L55 78Z', '#373737') + P('M40 82Q36 92 44 94Q50 95 48 88', 'none', 1.4) + C(48, 88, 1.8, '#b8b8b8', 1);
+    case 'overalls': return P(sh, '#989898') + P('M38 80L41 101M62 80L59 101', 'none', 2.6) + P('M40 88L60 88L60 101L40 101Z', '#595959', 1.6) + C(41, 88, 1.2, '#fff') + C(59, 88, 1.2, '#fff');
     case 'priest': return P(sh, INK) + P('M42 74L58 74L58 80L42 80Z', INK, 1.4) + `<rect x="47.5" y="75" width="5" height="4" fill="#fff"/>`;
-    case 'scarfcoat': return P(sh, '#5d5952') + P('M38 74Q50 82 62 74L64 80Q50 88 36 80Z', '#efeae0', 1.6) + P('M56 80L60 98L54 99L52 82', '#efeae0', 1.4) + [0, 1, 2].map((i) => L(55 + i * 1.6, 84, 56 + i * 1.6, 96, 0.7)).join('');
-    case 'bowtie': return P(sh, '#2f2c29') + F('M43 77L50 92L57 77Z', '#fff') + F('M44 78L50 81L56 78L56 84L50 81L44 84Z') + P('M40 78L47 92M60 78L53 92', 'none', 1.2, 'stroke="#8a857c"');
-    case 'hoodie': return P(sh, '#7d786f') + P('M32 80Q34 70 50 72Q66 70 68 80Q60 76 50 78Q40 76 32 80Z', '#5d5952', 1.6) + L(46, 80, 45, 92, 1) + L(54, 80, 55, 92, 1);
-    default: return P(sh, '#5d5952');
+    case 'scarfcoat': return P(sh, '#595959') + P('M38 74Q50 82 62 74L64 80Q50 88 36 80Z', '#eaeaea', 1.6) + P('M56 80L60 98L54 99L52 82', '#eaeaea', 1.4) + [0, 1, 2].map((i) => L(55 + i * 1.6, 84, 56 + i * 1.6, 96, 0.7)).join('');
+    case 'bowtie': return P(sh, '#2d2d2d') + F('M43 77L50 92L57 77Z', '#fff') + F('M44 78L50 81L56 78L56 84L50 81L44 84Z') + P('M40 78L47 92M60 78L53 92', 'none', 1.2, 'stroke="#858585"');
+    case 'hoodie': return P(sh, '#787878') + P('M32 80Q34 70 50 72Q66 70 68 80Q60 76 50 78Q40 76 32 80Z', '#595959', 1.6) + L(46, 80, 45, 92, 1) + L(54, 80, 55, 92, 1);
+    default: return P(sh, '#595959');
   }
 }
 
@@ -213,10 +213,10 @@ function extra(kind, w, h, ey) {
     case 'flower': return [0, 1, 2, 3, 4].map((i) => { const a = i * 1.256; return C(cx - w + 1 + Math.cos(a) * 2.6, cy - h * 0.55 + Math.sin(a) * 2.6, 2, '#fff', 1); }).join('') + C(cx - w + 1, cy - h * 0.55, 1.2);
     case 'toothpick': return L(cx - 3, my + 0.6, cx - 11, my - 1.6, 1.2);
     case 'wrinkles': return L(cx - ex - 6, ey + 1, cx - ex - 8, ey + 3, 0.8) + L(cx + ex + 6, ey + 1, cx + ex + 8, ey + 3, 0.8) + `<path d="M${cx - 5} ${ey - 10}h10M${cx - 4} ${ey - 12.4}h8" stroke="${INK}" stroke-width=".7"/>` + `<path d="M${cx - 7} ${cy + h * 0.38}q-2 4 0 7M${cx + 7} ${cy + h * 0.38}q2 4 0 7" stroke="${INK}" stroke-width=".8" fill="none"/>`;
-    case 'goldtooth': return `<rect x="${cx + 1}" y="${my - 0.6}" width="2.6" height="2.6" fill="#bdb8ae" stroke="${INK}" stroke-width=".6"/>`;
-    case 'collarup': return P(`M${cx - 16} 80L${cx - 13} 64L${cx - 6} 76Z`, '#bdb8ae', 1.6) + P(`M${cx + 16} 80L${cx + 13} 64L${cx + 6} 76Z`, '#bdb8ae', 1.6);
+    case 'goldtooth': return `<rect x="${cx + 1}" y="${my - 0.6}" width="2.6" height="2.6" fill="#b8b8b8" stroke="${INK}" stroke-width=".6"/>`;
+    case 'collarup': return P(`M${cx - 16} 80L${cx - 13} 64L${cx - 6} 76Z`, '#b8b8b8', 1.6) + P(`M${cx + 16} 80L${cx + 13} 64L${cx + 6} 76Z`, '#b8b8b8', 1.6);
     case 'pearls': return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => C(38 + i * 3.4, 79 + Math.sin(i / 7 * Math.PI) * 5, 1.5, '#fff', 0.8)).join('');
-    case 'medal': return L(57, 80, 59, 88, 2, '#7d786f') + C(59, 90, 2.6, '#fff', 1.2);
+    case 'medal': return L(57, 80, 59, 88, 2, '#787878') + C(59, 90, 2.6, '#fff', 1.2);
     case 'feather': return `<path d="M${cx + w * 0.6} ${cy - h * 0.6}Q${cx + w + 10} ${cy - h - 16} ${cx + w + 2} ${cy - h - 22}Q${cx + w + 2} ${cy - h - 8} ${cx + w * 0.4} ${cy - h * 0.62}Z" fill="#fff" stroke="${INK}" stroke-width="1.2"/>`;
     default: return '';
   }
@@ -236,7 +236,7 @@ export function portrait(id) {
   const out = [];
   out.push(`<defs><clipPath id="sh${id}"><path d="${facePath(w, h, jaw)}"/></clipPath><clipPath id="sd${id}"><path d="M${f1(cx + w * 0.38)} 0L100 0L100 100L${f1(cx + w * 0.34)} 100Z"/></clipPath><pattern id="net" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0L3 3M3 0L0 3" stroke="${INK}" stroke-width=".4"/></pattern></defs>`);
   out.push(`<rect width="100" height="100" fill="${PAPER[c.bg || 0]}"/>`);
-  if (c.bg === 2) out.push(`<path d="M0 100L0 60Q50 30 100 60L100 100Z" fill="#cfc8bb"/>`);
+  if (c.bg === 2) out.push(`<path d="M0 100L0 60Q50 30 100 60L100 100Z" fill="#c9c9c9"/>`);
   out.push(hairBack(c.hair, w, h, hc));
   out.push(body(c.clothes, c.broad));
   out.push(P(`M${cx - 6} ${cy + h - 6}L${cx - 6} 79Q${cx} 82 ${cx + 6} 79L${cx + 6} ${cy + h - 6}`, skin, 1.8));

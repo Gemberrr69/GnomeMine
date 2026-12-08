@@ -49,7 +49,7 @@ function gsFinish(st, why) {
   const players = Object.entries(g.players).map(([id, x]) => ({ ...x, id, kills: kills[id] ?? x.hits, win: id === st.winner, left: !(id in kills) }));
   (st.statsQueue ||= []).push({
     kind: 'mono', ts: Date.now(), startedAt: g.ts, durationMs: Date.now() - g.ts, turns: g.turns,
-    n: players.length, why, killsToWin: st.killsToWin, askMode: st.askMode, test: !!st.testMode || players.some((p) => p.virtual),
+    n: players.length, why, killsToWin: st.killsToWin, askMode: st.askMode, skin: st.skin || 'ink', test: !!st.testMode || players.some((p) => p.virtual),
     players, cards: g.cards,
   });
 }
@@ -214,7 +214,7 @@ export function viewFor(st, token, connected) {
     type: 'state', game: 'mono',
     room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, invite: st.inviteKey, max: st.maxPlayers },
     phase: st.phase, hostId: st.hostId, meId: me?.id || null,
-    turnTime: st.turnTime, killsToWin: st.killsToWin || 3, askMode: st.askMode || 'near', testMode: !!st.testMode,
+    turnTime: st.turnTime, killsToWin: st.killsToWin || 3, askMode: st.askMode || 'near', skin: st.skin || 'ink', testMode: !!st.testMode,
     players: st.players.map((p) => ({
       id: p.id, name: p.name, kills: p.kills || 0, online: connected.has(p.token),
       virtual: !!p.virtual, ctrl: p.ctrl || null,

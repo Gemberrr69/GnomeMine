@@ -1,6 +1,5 @@
 // Monochrome: клиент. Главная -> лобби -> партия. Сервер: /api/mono/...
-import { SUSPECTS } from './suspects.js';
-import { portraitSvg } from './portrait.js';
+import { face, cardName, SKINS } from './skins.js';
 
 const ls = {
   get: (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
@@ -25,7 +24,8 @@ function toast(text, err = false) {
 }
 
 const S = { name: ls.get('gm_name'), view: 'home', pub: true, g: null, ws: null, code: null, key: '', password: '', retry: 0, pend: null, fatal: false, seenLog: 0, endShown: false };
-const sname = (id) => SUSPECTS[id] ?? '?';
+const sname = (id) => cardName(S.g?.skin, id);
+const portraitSvg = (id, cls, crop) => face(S.g?.skin, id, cls, crop);
 const pname = (id) => S.g?.players.find((p) => p.id === id)?.name ?? 'кто-то';
 const me = () => S.g?.players.find((p) => p.id === S.g.meId);
 const amHost = () => S.g && S.g.hostId === S.g.meId;
@@ -173,6 +173,8 @@ function renderLobby() {
         ${p.id === g.meId ? '<span class="me">это ты</span>' : host ? `<button class="x" data-k="${p.id}">${p.virtual ? 'убрать' : 'выгнать'}</button>` : ''}</li>`).join('')}</ul>
       <label class="f">Ход<div class="seg" id="tt">${[0, 30, 60, 90].map((t) => `<button data-t="${t}" class="${g.turnTime === t ? 'on' : ''}" ${host ? '' : 'disabled'}>${t ? t + ' с' : 'без'}</button>`).join('')}</div></label>
       <label class="f">Допрос<div class="seg" id="am">${[['near', 'только соседей'], ['any', 'любого']].map(([v, t]) => `<button data-a="${v}" class="${g.askMode === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${t}</button>`).join('')}</div></label>
+      <label class="f">Набор карточек<div class="seg" id="sk">${SKINS.map(([v, t]) => `<button data-s="${v}" class="${(g.skin || 'ink') === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${t}</button>`).join('')}</div></label>
+      ${g.skin === 'bugs' ? '<a class="note" href="/mono/bugs.html" target="_blank">Откуда жуки (авторы фото)</a>' : ''}
       <label class="f">Убийств для победы<div class="seg" id="kw">${[2, 3, 4, 5].map((k) => `<button data-k="${k}" class="${g.killsToWin === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${k}</button>`).join('')}</div></label>
       ${host ? `<label class="note" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tm" ${g.testMode ? 'checked' : ''}> Режим тестировщика (боты)</label>
         ${g.testMode ? '<button class="btn" id="bot">+ бот</button>' : ''}
@@ -191,6 +193,7 @@ function renderLobby() {
   });
   document.querySelectorAll('#tt button').forEach((b) => b.onclick = () => send({ type: 'settings', turnTime: +b.dataset.t }));
   document.querySelectorAll('#am button').forEach((b) => b.onclick = () => send({ type: 'settings', askMode: b.dataset.a }));
+  document.querySelectorAll('#sk button').forEach((b) => b.onclick = () => send({ type: 'settings', skin: b.dataset.s }));
   document.querySelectorAll('#kw button').forEach((b) => b.onclick = () => send({ type: 'settings', killsToWin: +b.dataset.k }));
   if (q('#tm')) q('#tm').onchange = (e) => send({ type: 'settings', testMode: e.target.checked });
   if (q('#bot')) q('#bot').onclick = () => send({ type: 'addBot' });

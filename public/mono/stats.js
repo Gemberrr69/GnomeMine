@@ -1,5 +1,5 @@
 // Страница статистики Monochrome: /mono/stats.html (?test=1 - вместе с тестовыми партиями, ?days=N)
-import { portraitSvg } from './portrait.js';
+import { face } from './skins.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,7 +24,7 @@ async function load() {
 
 function cardList(arr, val, sub) {
   if (!arr.length) return '<p class="note">Пока пусто</p>';
-  return `<div class="cardlist">${arr.map((c) => `<div class="ci">${portraitSvg(c.id, '', true)}<span>${esc(c.name)}<br><small>${sub(c)}</small></span><b>${val(c)}</b></div>`).join('')}</div>`;
+  return `<div class="cardlist">${arr.map((c) => `<div class="ci">${face(c.skin, c.id, '', true)}<span>${esc(c.name)}<br><small>${sub(c)}</small></span><b>${val(c)}</b></div>`).join('')}</div>`;
 }
 
 function render(d) {

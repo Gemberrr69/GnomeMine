@@ -1,7 +1,7 @@
 // Сводка статистики Monochrome по записям партий (см. gsFinish в game.js).
 // Игрок узнаётся по хэшу IP: сменил ник - в статистике показывается последний ник.
 // Если в одной партии двое с одного IP (одна сеть Wi-Fi), их различаем ещё и по устройству.
-import { SUSPECTS } from '../../public/mono/suspects.js';
+import { cardName } from '../../public/mono/skins.js';
 
 const rate = (a, b) => (b ? +(a / b * 100).toFixed(1) : null);
 const avg = (a, b) => (b ? +(a / b).toFixed(1) : 0);
@@ -29,8 +29,9 @@ export function summarizeMono(games) {
       s.games++; if (p.win) s.wins++; if (p.left) s.left++;
       for (const k of ['kills', 'hits', 'misses', 'deaths', 'asks', 'shifts', 'passes']) s[k] += p[k] || 0;
     }
+    const skin = g.skin || 'ink';
     for (const [id, c] of Object.entries(g.cards || {})) {
-      const x = (cards[id] ||= { id: +id, name: SUSPECTS[id] || '#' + id, asked: 0, hit: 0, miss: 0, ident: 0 });
+      const x = (cards[skin + ':' + id] ||= { id: +id, skin, name: cardName(skin, id), asked: 0, hit: 0, miss: 0, ident: 0 });
       x.asked += c.asked || 0; x.hit += c.hit || 0; x.miss += c.miss || 0; x.ident += c.ident || 0;
     }
   }

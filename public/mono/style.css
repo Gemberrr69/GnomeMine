@@ -1,5 +1,5 @@
 /* Monochrome: чёрное, белое, немного серого */
-:root { --bg: #0f0f0f; --bg2: #1a1a1a; --line: #2e2e2e; --fg: #f0f0ee; --mute: #8c8c8a; --paper: #efede8; --ink: #111; --hl: #fff; --bad: #c9c9c9;
+:root { --bg: #0f0f0f; --bg2: #1a1a1a; --line: #2e2e2e; --fg: #f0f0f0; --mute: #8c8c8c; --paper: #f3f3f3; --ink: #111; --hl: #fff; --bad: #c9c9c9;
   --f-t: 'PT Sans Narrow', 'Arial Narrow', sans-serif; --f-b: 'PT Sans', system-ui, sans-serif; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
@@ -48,7 +48,7 @@ input.in:focus { border-color: var(--fg); }
 .code { font: 700 30px/1 ui-monospace, Menlo, monospace; letter-spacing: .2em; }
 .link { font-size: 12.5px; word-break: break-all; color: #555; }
 .crew { list-style: none; margin: 0; padding: 0; }
-.crew li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #d4d1ca; }
+.crew li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #d6d6d6; }
 .crew li:last-child { border: 0; }
 .crew .me { color: #666; font-size: 13px; margin-left: auto; }
 .crew .x { margin-left: auto; border: 0; background: none; text-decoration: underline; color: #666; font-size: 13px; }
@@ -78,7 +78,9 @@ input.in:focus { border-color: var(--fg); }
 .arr:disabled { color: #2a2a2a; }
 .cell { position: relative; padding: 0; border: 0; background: var(--paper); overflow: hidden; display: block; }
 .cell .pt { width: 100%; height: 100%; display: block; }
-.cell .nm { position: absolute; left: 0; right: 0; bottom: 0; font-size: 9.5px; line-height: 1.25; color: #111; background: rgba(239,237,232,.85); text-align: center; white-space: nowrap; overflow: hidden; }
+img.pt.bug { object-fit: contain; background: #fff; }
+img.pt.bug.crop { padding: 6%; box-sizing: border-box; }
+.cell .nm { position: absolute; left: 0; right: 0; bottom: 0; font-size: 9.5px; line-height: 1.25; color: #111; background: rgba(243,243,243,.85); text-align: center; white-space: nowrap; overflow: hidden; }
 .cell.dead { background: #222; }
 .cell.dead .pt { opacity: .18; filter: grayscale(1) invert(1); }
 .cell.dead::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - 1px), #777 calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }

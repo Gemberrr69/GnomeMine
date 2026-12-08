@@ -4,4 +4,5 @@ node_modules/
 *.zip
 .claude/
 tools/assoc_raw/
+tools/bugs_raw/
 .superpowers/

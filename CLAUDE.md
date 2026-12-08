@@ -28,6 +28,7 @@
 - `src/mono/game.js` (логика), `src/mono/bot.js`, `src/mono/room.js` (DO `MonoRoom`, binding `MONO`), API `/api/mono/rooms...`, лобби - тот же `Lobby` с именем `mono`.
 - `public/mono/portrait.js` - библиотека частей ч/б портретов (тушь, штриховка), `cast.js` - 49 персонажей вручную (роль, лицо, причёска, шляпа, одежда, приметы), `suspects.js` - 49 имён. На поле портрет обрезан до лица (`portraitSvg(id, cls, true)`).
 - Статистика: `/mono/stats` (`public/mono/stats.html|js`, `?test=1` с тестовыми партиями), API `/api/mono/stats`. Счётчики копятся в `st.gs` во время партии (game.js), в конце запись уходит в `statsQueue`, комната отправляет её в `Stats` (экземпляр `mono`, таблица `mono_games`), сводка - `src/mono/stats.js`. Игрок узнаётся по хэшу IP (сам IP не хранится), показывается последний ник; двое с одного IP в одной партии различаются по хэшу токена устройства.
+- Наборы карточек (`public/mono/skins.js`, выбор в лобби, `st.skin`): «Тушь» (портреты) и «Жуки» (49 фото с Викисклада на белом фоне, смешные английские имена, `public/mono/bugs/NN.webp`, авторы в `bugs.json` и на `/mono/bugs.html`). Пересборка: `node tools/bugs_fetch.mjs cand`, выбрать в `tools/bugs_pick.json` `[номер, имя]`, `node tools/bugs_fetch.mjs build`. Статистика карт по наборам раздельно.
 - Проверка: `node tests/mono_sim.mjs [игроков] [партий]` (вместе с записями статистики и сводкой).
 
 ## Шлюз (третья игра)
