@@ -590,7 +590,7 @@ export function viewFor(st, token, connected) {
         if (p === me) role = twins ? null : p.role; // близнец не знает, что он близнец
         else if (me.role === 'imp' && p.role === 'imp' && !twins && alive(me)) role = 'imp';
       }
-      return { id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.virtual ? p.ctrl || 'host' : undefined, alive: alive(p), left: !!p.left, role, avv: p.avv || 0,
+      return { id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.virtual ? p.ctrl || 'host' : undefined, alive: alive(p), left: !!p.left, role, avv: p.avv || 0, voice: !!p.voice && !!s.voice && !st.isPublic,
         sent: ph === 'prompt' ? !!st.subs?.[p.id] : undefined, ready: ph === 'role' ? !!st.ready?.[p.id] : undefined, voted: ph === 'vote' ? st.ballots?.[p.id] != null : undefined };
     }),
     log: (st.log || []).slice(-40),

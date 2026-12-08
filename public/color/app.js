@@ -1,4 +1,5 @@
 import { PACK_ORDER, PACK_NAMES, CATEGORIES } from './prompts.js';
+import { play, getVolume, setVolume } from './sfx.js';
 import { buildStory, locate, roundStart, replayPos, startingSpeed, SPEEDS, DRAW_SPEED, PROMPT_HOLD, FINAL_HOLD } from './story.js';
 
 const W = 1000, H = 680, AV = 400;
@@ -42,6 +43,92 @@ function modal(html, mount, cls = '') { const r = document.getElementById('modal
 function ask(text, ok) { modal(`<div class="bd"><p>${esc(text)}</p><div class="btnrow"><button class="ghost" id="no">Отмена</button><button class="pri" id="yes">Да</button></div></div>`, (r, c) => { r.querySelector('#no').onclick = c; r.querySelector('#yes').onclick = () => { c(); ok(); }; }); }
 const title = () => [...'Colorist'].map((ch, i) => `<span style="color:${['#d63b3b', '#e8741e', '#d9a93a', '#1f9c5b', '#128c8c', '#2563c9', '#8b42d6', '#e03c92'][i]}">${ch}</span>`).join('');
 const codeTxt = (c) => (S.streamer ? '•••••' : c);
+const buzz = (ms) => { if (ls.get('clr_vib') !== '0') try { navigator.vibrate?.(ms); } catch {} };
+
+// ---------- личные настройки ----------
+function openSettings() {
+  modal(`<div class="bd col"><h2>Настройки</h2>
+    <label class="f">Звуки<input type="range" id="sv" min="0" max="1" step="0.05" value="${getVolume()}"></label>
+    <label class="f">Громкость голосов<input type="range" id="vv" min="0" max="1" step="0.05" value="${V.vol}"></label>
+    <label class="ck"><input type="checkbox" id="vb" ${ls.get('clr_vib') !== '0' ? 'checked' : ''}> Вибрация при смене этапа</label>
+    <label class="ck"><input type="checkbox" id="st" ${S.streamer ? 'checked' : ''}> Режим стримера: прятать коды комнат</label>
+    <button class="pri" id="ok">Готово</button></div>`, (r, c) => {
+    r.querySelector('#sv').oninput = (e) => setVolume(+e.target.value);
+    r.querySelector('#sv').onchange = () => play('pop');
+    r.querySelector('#vv').oninput = (e) => { V.vol = +e.target.value; ls.set('clr_vvol', String(V.vol)); voiceLevels(); };
+    r.querySelector('#vb').onchange = (e) => ls.set('clr_vib', e.target.checked ? '1' : '0');
+    r.querySelector('#st').onchange = (e) => { S.streamer = e.target.checked; ls.set('clr_streamer', S.streamer ? '1' : '0'); };
+    r.querySelector('#ok').onclick = () => { c(); if (S.view === 'home') renderHome(); else if (S.g) { lastRender = ''; render(); } };
+  });
+}
+
+// ---------- голосовой чат: WebRTC между игроками, сигналы через комнату ----------
+const V = { on: false, stream: null, peers: {}, muted: false, vol: (() => { const v = parseFloat(ls.get('clr_vvol', '1')); return Number.isFinite(v) ? v : 1; })() };
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+const voiceAllowed = () => S.g && S.g.settings.voice && !S.g.room.isPublic;
+async function voiceStart() {
+  if (!navigator.mediaDevices?.getUserMedia) return toast('Браузер не даёт микрофон', true);
+  try { V.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch { return toast('Нет доступа к микрофону', true); }
+  V.on = true; V.muted = false; send({ type: 'voice', on: true }); lastRender = ''; render();
+}
+function voiceStop(silent) {
+  const was = V.on; V.on = false;
+  for (const id of Object.keys(V.peers)) dropPeer(id);
+  V.stream?.getTracks().forEach((t) => t.stop()); V.stream = null;
+  if (was && !silent) send({ type: 'voice', on: false });
+}
+function dropPeer(id) { const p = V.peers[id]; if (!p) return; try { p.pc.close(); } catch {} p.audio?.remove(); delete V.peers[id]; }
+function makePeer(id) {
+  const pc = new RTCPeerConnection({ iceServers: ICE }), peer = { pc, audio: null, queued: [] };
+  V.peers[id] = peer;
+  V.stream.getTracks().forEach((t) => pc.addTrack(t, V.stream));
+  pc.onicecandidate = (e) => e.candidate && send({ type: 'rtc', to: id, data: { ice: e.candidate } });
+  pc.ontrack = (e) => {
+    if (!peer.audio) { peer.audio = document.createElement('audio'); peer.audio.autoplay = true; peer.audio.playsInline = true; document.body.appendChild(peer.audio); }
+    peer.audio.srcObject = e.streams[0]; voiceLevels(); peer.audio.play().catch(() => {});
+  };
+  pc.onconnectionstatechange = () => { if (V.peers[id]?.pc === pc && ['failed', 'closed'].includes(pc.connectionState)) { dropPeer(id); setTimeout(voiceSync, 1500); } };
+  return peer;
+}
+async function voiceOffer(id) { const pc = V.peers[id]?.pc; if (!pc) return; await pc.setLocalDescription(await pc.createOffer()); send({ type: 'rtc', to: id, data: { sdp: pc.localDescription } }); }
+async function onRtc(from, d) {
+  if (!V.on || !d) return;
+  let peer = V.peers[from];
+  if (peer && d.sdp?.type === 'offer' && peer.pc.remoteDescription) { dropPeer(from); peer = null; }
+  peer ||= makePeer(from);
+  const pc = peer.pc;
+  try {
+    if (d.sdp) {
+      await pc.setRemoteDescription(d.sdp);
+      if (d.sdp.type === 'offer') { await pc.setLocalDescription(await pc.createAnswer()); send({ type: 'rtc', to: from, data: { sdp: pc.localDescription } }); }
+      for (const c of peer.queued.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+    } else if (d.ice) { if (pc.remoteDescription) await pc.addIceCandidate(d.ice).catch(() => {}); else peer.queued.push(d.ice); }
+  } catch {}
+}
+function voiceSync() {
+  const g = S.g; if (!V.on || !g) return;
+  const want = new Set(g.players.filter((p) => p.voice && p.online && p.id !== g.meId).map((p) => p.id));
+  for (const id of Object.keys(V.peers)) if (!want.has(id)) dropPeer(id);
+  for (const id of want) if (!V.peers[id]) { makePeer(id); if (g.meId < id) voiceOffer(id).catch(() => {}); }
+  voiceLevels();
+}
+// как с чатом: пока рисуют, живые молчат (если не включена болтовня); живые не слышат выбывших
+function voiceLevels() {
+  const g = S.g; if (!g) return;
+  const midGame = g.phase !== 'lobby' && !ending(g.phase), meP = me();
+  V.stream?.getAudioTracks().forEach((t) => (t.enabled = !V.muted && !g.quiet));
+  for (const [id, peer] of Object.entries(V.peers)) {
+    if (!peer.audio) continue;
+    const p = g.players.find((x) => x.id === id);
+    peer.audio.volume = V.vol;
+    peer.audio.muted = !!(midGame && meP?.alive && p && !p.alive);
+  }
+}
+function voiceBtnHTML() {
+  if (!V.on) return '';
+  return `<button class="sm ${V.muted || S.g?.quiet ? '' : 'on'}" id="mic" title="Микрофон">${V.muted ? '🔇' : S.g?.quiet ? '🤫' : '🎤'}</button>`;
+}
 
 // ---------- холст: штрихи, ластик, заливка ----------
 function strokeOn(ctx, s) {
@@ -232,14 +319,14 @@ function renderHome() {
     <div class="card"><h2>Войти по коду</h2><div class="row"><input id="jc" maxlength="5" placeholder="КОД" style="text-transform:uppercase;letter-spacing:3px"><button class="pri" id="join">Войти</button></div></div>
     <div class="card"><div class="row"><h2 class="grow" style="margin:0">Открытые комнаты</h2><button class="sm" id="rf">↻</button></div><div id="rooms" class="muted">Загрузка…</div></div>
     <div class="card row"><div class="grow"><h2 style="margin:0">Альбом</h2><div class="muted" style="font-size:13px">Сыгранные партии с рисунками и повтором. Хранятся на этом устройстве.</div></div><button id="book">Открыть</button></div>
-    <div class="card col"><label class="ck"><input type="checkbox" id="strm" ${S.streamer ? 'checked' : ''}> Режим стримера: прятать коды комнат</label></div>
+    <div class="card row"><div class="grow muted" style="font-size:13px">Звук, голоса, вибрация, режим стримера</div><button id="cfg">⚙ Настройки</button></div>
     <div class="card"><details><summary>Как играть</summary>${RULES}</details></div>
   </div>`;
   let pub = true;
   document.getElementById('nm').oninput = (e) => { S.name = e.target.value.trim(); ls.set('clr_name', S.name); };
   document.getElementById('ava').onclick = avatarEditor;
   document.getElementById('book').onclick = renderBook;
-  document.getElementById('strm').onchange = (e) => { S.streamer = e.target.checked; ls.set('clr_streamer', S.streamer ? '1' : '0'); loadRooms(); };
+  document.getElementById('cfg').onclick = openSettings;
   document.querySelectorAll('#vis button').forEach((b) => (b.onclick = () => { pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); }));
   document.getElementById('create').onclick = async () => {
     if (!S.name) return toast('Сначала введи имя', true);
@@ -294,7 +381,7 @@ function connect() {
   if (S.ws) { try { S.ws.onclose = null; S.ws.close(); } catch {} }
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/color/rooms/${S.code}/ws`);
   S.ws = ws; S.avSent = false;
-  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); if (S.unsent) flushInk(); };
+  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key })); if (V.on) { for (const id of Object.keys(V.peers)) dropPeer(id); ws.send(JSON.stringify({ type: 'voice', on: true })); } clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); if (S.unsent) flushInk(); };
   ws.onmessage = (e) => { if (e.data === 'pong') return; onMsg(JSON.parse(e.data)); };
   ws.onclose = (e) => { if (S.ws !== ws || S.fatal || S.view !== 'room' || (e.code >= 4001 && e.code <= 4005) || e.code === 4404) return; setTimeout(() => S.view === 'room' && !S.fatal && connect(), Math.min(8000, 500 * 2 ** S.retry++)); };
 }
@@ -312,9 +399,10 @@ function onMsg(m) {
     S.fatal = true;
     if (m.code === 'password') { toast('Неверный пароль', true); return joinFlow(S.code); }
     if (m.code === 'replaced') { $app.innerHTML = `<div class="page"><div class="card col"><h2>Игра открыта в другой вкладке</h2><button class="pri" id="here">Играть здесь</button></div></div>`; document.getElementById('here').onclick = () => { S.fatal = false; connect(); }; return; }
-    toast(m.text, true); history.replaceState(null, '', '/color'); return renderHome();
+    voiceStop(true); toast(m.text, true); history.replaceState(null, '', '/color'); return renderHome();
   }
   if (m.type === 'error') return toast(m.text, true);
+  if (m.type === 'rtc') return onRtc(m.from, m.data);
   if (m.type === 'avatars') { S.avs = {}; for (const [id, av] of Object.entries(m.map || {})) setAv(id, av); if (S.g && !S.pen) render(); return; }
   if (m.type === 'avatar') { setAv(m.id, m.av); if (S.g && !S.pen) render(); return; }
   if (m.type === 'history') { S.hist = { game: m.game, history: m.history || [] }; saveToBook(); if (S.g && ending(S.g.phase) && !S.pen) render(); return; }
@@ -340,12 +428,32 @@ function onMsg(m) {
   if (ending(m.phase)) saveToBook();
   if (m.notice && m.notice !== S.lastNotice) { S.lastNotice = m.notice; if (m.phase !== 'lobby') toast(m.notice); }
   if (!m.notice) S.lastNotice = '';
-  if (prev && prev.phase !== m.phase && ['role', 'draw', 'turns', 'vote', 'kill', 'guess'].includes(m.phase)) { try { navigator.vibrate?.(60); } catch {} }
+  if (prev && prev.phase !== m.phase && ['role', 'draw', 'turns', 'vote', 'kill', 'guess'].includes(m.phase)) buzz(60);
+  if (prev) phaseSounds(prev, m);
+  if (V.on && !voiceAllowed()) voiceStop(true);
+  voiceSync();
   if (S.pen) { S.deferred = true; return; } // не ломаем линию посреди рисования
   const ae = document.activeElement;
   if (prev && prev.phase === m.phase && prev.round === m.round && ae && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ae.tagName) && ae.closest('#app')) return softUpdate();
   render();
 }
+
+function phaseSounds(prev, m) {
+  const ph = m.phase, changed = prev.phase !== ph || prev.round !== m.round;
+  if (changed) {
+    if (ph === 'draw' || (ph === 'turns' && prev.phase === 'intro')) play('draw');
+    else if (ph === 'vote') play('vote');
+    else if (ph === 'kill' || (ph === 'intro' && m.next === 'kill' && !m.recount)) play('night');
+    else if (ph === 'reveal' && m.event?.victim) play('out');
+    else if (ph === 'guessed') play(m.guessResult?.correct ? 'win' : 'lose');
+    else if (ph === 'celebrate') { const side = m.result?.roles?.[m.meId]; play(side && (side === 'imp') === (m.result.winner === 'imp') ? 'win' : 'lose'); }
+    else if (ph === 'awards') play('award');
+  }
+  if (ph === 'turns' && m.turn?.drawer === m.meId && (changed || prev.turn?.i !== m.turn.i)) { play('turn'); buzz(40); }
+  const last = (prev.chat || []).at(-1)?.ts || 0, fresh = (m.chat || []).filter((c) => c.ts > last && !c.sys && c.pid !== m.meId);
+  if (fresh.length && !changed) play('chat');
+}
+let lastTick = null;
 
 function softUpdate() {
   const g = S.g;
@@ -370,14 +478,14 @@ function renderLobby() {
   const ck = (id, on, text, sub) => `<label class="ck"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${dis}><span>${text}${sub ? `<br><span class="muted" style="font-size:12px">${sub}</span>` : ''}</span></label>`;
   const stp = (id, v, auto, unit = 'с') => `<div class="stp" data-tk="${id}"><button ${dis} data-d="-1">−</button><span>${auto ? `Авто · ${v} ${unit}` : `${v} ${unit}`}</span><button ${dis} data-d="1">+</button></div>`;
   $app.innerHTML = `<div class="stripe"></div><div class="page">
-    <div class="row" style="margin-bottom:10px"><button class="sm ghost" id="leave">← Выйти</button><div class="grow"></div><span class="muted">${g.room.isPublic ? 'открытая' : 'приватная'}${g.room.locked ? ' · с паролем' : ''}</span></div>
+    <div class="row" style="margin-bottom:10px"><button class="sm ghost" id="leave">← Выйти</button><div class="grow"></div><span class="muted">${g.room.isPublic ? 'открытая' : 'приватная'}${g.room.locked ? ' · с паролем' : ''}</span><button class="sm ghost" id="cfg">⚙</button></div>
     ${g.notice ? `<div class="card notice">${esc(g.notice)}</div>` : ''}
     <div class="card col"><h2 style="margin:0">${esc(g.room.name)}</h2>
       <div class="row"><span class="muted">Код:</span><span class="code" style="font-size:24px">${codeTxt(g.room.code)}</span><div class="grow"></div><button class="sm" id="cpc">Копировать</button></div>
       <div class="row"><button class="pri grow" id="share">Позвать друзей</button><button id="cpl">Ссылка</button></div></div>
     <div class="card"><div class="row"><h2 class="grow" style="margin:0">Художники ${n}/${g.room.max}</h2><button class="sm" id="myav">Аватарка</button></div>
       ${g.players.map((p) => `<div class="pl">${avHTML(p.id, 30)}<span class="dot ${p.online || p.virtual ? 'on' : ''}"></span>
-        <span class="grow">${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${p.id === g.hostId ? ' ★' : ''}${p.virtual ? ' <span class="muted">бот</span>' : ''}</span>
+        <span class="grow">${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${p.id === g.hostId ? ' ★' : ''}${p.voice ? ' 🎤' : ''}${p.virtual ? ' <span class="muted">бот</span>' : ''}</span>
         ${p.id === g.meId ? '<button class="sm ghost" id="ren" title="Сменить имя">✎</button>' : ''}
         ${host && st.testMode ? `<button class="sm ${g.traitors?.includes(p.id) ? 'danger' : 'ghost'}" data-tr="${p.id}">${g.traitors?.includes(p.id) ? 'Самозванец' : 'Художник?'}</button>` : ''}
         ${host && p.virtual ? `<button class="sm danger" data-rb="${p.id}">✕</button>` : host && p.id !== g.meId ? `<button class="sm danger" data-k="${p.id}">✕</button>` : ''}</div>`).join('')}
@@ -409,15 +517,17 @@ function renderLobby() {
         ${ck('ghost', st.ghost, 'Подсказки призраков', 'В голосовании видно, сколько выбывших подозревают игрока')}
         ${st.mode === 'canvas' ? '' : ck('shrink', st.shrink, 'Каждый раунд на рисунок на 5 секунд меньше')}
         ${st.mode === 'canvas' ? '' : ck('peek', st.peek, 'Подсмотр', '3 раза по 3 секунды смотреть чужие рисунки. Все видят, кто сколько подсматривал')}
-        ${ck('talk', st.talk, 'Болтать во время рисования', 'Иначе чат молчит, пока рисуют')}
+        ${ck('talk', st.talk, 'Болтать во время рисования', 'Иначе чат и голос молчат, пока рисуют')}
+        ${g.room.isPublic ? '<div class="muted" style="font-size:12px">Голосовой чат есть только в приватной комнате.</div>' : ck('voice', st.voice, 'Голосовой чат')}
       </div></details>
       ${host ? `<div class="row"><label class="ck grow"><input type="checkbox" id="open" ${g.room.isPublic ? 'checked' : ''}> Комната в общем списке</label><button class="sm ghost" id="reset">Сбросить правила</button></div>
         ${ck('tm', st.testMode, 'Режим тестировщика (боты)')}
         ${st.testMode ? `<div class="muted" style="font-size:13px">Нажми «Художник?» у игрока, чтобы сделать его самозванцем. Видишь это только ты.</div><button id="ab">+ Добавить бота</button>` : ''}
         <button class="pri" id="start" ${n < min || n > st.cap ? 'disabled' : ''}>${n < min ? `Нужно минимум ${min}` : 'Начать'}</button>` : '<div class="muted">Ждём, пока создатель начнёт игру…</div>'}
     </div>
+    ${voiceAllowed() ? `<div class="card col"><div class="row"><h2 style="margin:0" class="grow">Голосовой чат</h2>${voiceBtnHTML()}<button class="sm ${V.on ? '' : 'pri'}" id="von">${V.on ? 'Отключиться' : 'Подключиться'}</button></div>
+      <div class="muted" style="font-size:13px">${g.players.some((p) => p.voice) ? `В голосе: ${g.players.filter((p) => p.voice).map((p) => esc(p.name)).join(', ')}.` : 'Пока никто не подключён.'} Пока рисуют, микрофоны молчат. Живые не слышат выбывших.</div></div>` : ''}
     <div class="card col"><h2 style="margin:0">Чат</h2><div id="msgs" style="max-height:200px;overflow-y:auto">${chatHTML(g.chat)}</div><div class="row"><input id="ci" maxlength="240" placeholder="Сообщение"><button id="cs">➤</button></div></div>
-    <div class="card col"><label class="ck"><input type="checkbox" id="strm" ${S.streamer ? 'checked' : ''}> Режим стримера: прятать код комнаты</label></div>
   </div>`;
   const q = (id) => document.getElementById(id);
   q('leave').onclick = leave;
@@ -425,7 +535,9 @@ function renderLobby() {
   q('share').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'Colorist', text: 'Заходи рисовать!', url: link() }); } catch {} } else copy(link()); };
   q('myav').onclick = avatarEditor;
   q('howto').onclick = () => modal(`<div class="bd col"><h2>${MODE_NAME[st.mode]}</h2><ul class="rules">${MODE_RULES[st.mode].map((t) => `<li>${esc(t)}</li>`).join('')}</ul><button class="pri" id="ok">Понятно</button></div>`, (r, c) => (r.querySelector('#ok').onclick = c));
-  q('strm').onchange = (e) => { S.streamer = e.target.checked; ls.set('clr_streamer', S.streamer ? '1' : '0'); render(); };
+  q('cfg').onclick = openSettings;
+  if (q('von')) q('von').onclick = () => (V.on ? (voiceStop(), render()) : voiceStart());
+  if (q('mic')) q('mic').onclick = () => { V.muted = !V.muted; voiceLevels(); render(); };
   if (q('ren')) q('ren').onclick = () => modal(`<div class="bd col"><h2>Имя</h2><input id="nn" maxlength="18" value="${esc(me()?.name || '')}"><div class="btnrow"><button class="ghost" id="c">Отмена</button><button class="pri" id="ok">Сохранить</button></div></div>`, (r, c) => {
     r.querySelector('#c').onclick = c;
     r.querySelector('#ok').onclick = () => { const v = r.querySelector('#nn').value.trim(); if (!v) return; S.name = v; ls.set('clr_name', v); send({ type: 'rename', name: v }); c(); };
@@ -447,7 +559,7 @@ function renderLobby() {
       const k = el.dataset.tk, v = Math.max(LIM[k][0], Math.min(LIM[k][1], st[k] + 5 * +b.dataset.d));
       if (v !== st[k] || (k === 'drawTime' && st.drawAuto)) set({ [k]: v });
     })));
-    for (const id of ['lastGuess', 'reveal', 'peek', 'shrink', 'ghost', 'talk']) if (q(id)) q(id).onchange = (e) => set({ [id]: e.target.checked });
+    for (const id of ['lastGuess', 'reveal', 'peek', 'shrink', 'ghost', 'talk', 'voice']) if (q(id)) q(id).onchange = (e) => set({ [id]: e.target.checked });
     q('open').onchange = (e) => set({ open: e.target.checked });
     q('reset').onclick = () => ask('Вернуть правила по умолчанию? Режим и загадки останутся.', () => set({ reset: true }));
     q('tm').onchange = (e) => set({ testMode: e.target.checked });
@@ -475,7 +587,7 @@ function bindChat() {
 }
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Скопировано'); } catch { modal(`<div class="bd col"><input value="${esc(t)}" readonly><button class="pri" id="ok">OK</button></div>`, (r, c) => (r.querySelector('#ok').onclick = c)); } }
 function leave() {
-  const go = () => { send({ type: 'leave' }); S.fatal = true; S.view = 'home'; try { S.ws.close(); } catch {} history.replaceState(null, '', '/color'); renderHome(); };
+  const go = () => { voiceStop(true); send({ type: 'leave' }); S.fatal = true; S.view = 'home'; try { S.ws.close(); } catch {} history.replaceState(null, '', '/color'); renderHome(); };
   if (S.g && S.g.phase !== 'lobby' && !ending(S.g.phase)) ask('Выйти из идущей игры? Ты выбываешь из партии.', go); else go();
 }
 
@@ -609,7 +721,7 @@ function renderGame() {
   const mineBanner = (g.phase === 'turns' && g.turn?.drawer === g.meId) || (g.phase === 'guess' && g.guessing) || (g.phase === 'kill' && m?.role === 'imp' && m.alive);
   const roleName = g.settings.mode === 'infect' ? (role === 'imp' ? 'Заражённый' : 'Художник') : role === 'imp' ? 'Самозванец' : 'Художник';
   // повтор не перерисовываем, если ничего важного не поменялось
-  const rkey = g.phase === 'replay' ? JSON.stringify([g.replay, g.hostId, S.hist?.game, S.drawer]) : '';
+  const rkey = g.phase === 'replay' ? JSON.stringify([g.replay, g.hostId, S.hist?.game, S.drawer, V.on, V.muted]) : '';
   if (rkey && rkey === lastRender && document.getElementById('rp')) { softUpdate(); return; }
   lastRender = rkey;
   stopReplay();
@@ -617,7 +729,7 @@ function renderGame() {
     <div class="top"><button class="sm ghost" id="back">←</button><span class="t">${ending(g.phase) ? 'Итоги' : `Раунд ${g.round + 1}${g.rounds ? '/' + g.rounds : ''}`}</span>
       ${g.infected ? `<span class="badge">заражённых: ${g.infected}</span>` : ''}
       <div class="grow"></div>${role ? `<span class="badge ${role}">${roleName}</span>` : ''}${m && !m.alive && !ending(g.phase) ? '<span class="badge">выбыл</span>' : ''}
-      <button class="sm" id="chatb">Чат${unread ? ` (${unread})` : ''}</button></div>
+      ${voiceBtnHTML()}<button class="sm" id="chatb">Чат${unread ? ` (${unread})` : ''}</button><button class="sm ghost" id="cfg">⚙</button></div>
     <div class="banner ${mineBanner ? 'mine' : ''}" id="bnr">${bannerText()}</div>
     <div class="players">${playersHTML()}</div>
     <div class="main">${mainHTML()}</div>
@@ -628,13 +740,15 @@ function renderGame() {
 
 function playersHTML() {
   const g = S.g, pk = g.peek?.counts || {};
-  return g.players.filter((p) => !p.left || ending(g.phase)).map((p) => `<div class="pchip ${p.alive ? '' : 'dead'} ${g.turn?.drawer === p.id && g.phase === 'turns' ? 'cur' : ''}">${avHTML(p.id, 18)}${esc(p.name)}${p.role === 'imp' && p.id !== g.meId && !ending(g.phase) ? ' <span class="badge imp">сам.</span>' : ''}${p.sent || p.ready || p.voted ? ' <span class="ok">✓</span>' : ''}${pk[p.id] ? ` <span title="Подсматривал">👁${pk[p.id]}</span>` : ''}${p.online || p.virtual ? '' : ' <span class="muted">офф</span>'}${amHost() && !p.online && !p.virtual && p.id !== g.meId && p.alive && !ending(g.phase) ? ` <button class="sm danger" data-k="${p.id}">✕</button>` : ''}</div>`).join('');
+  return g.players.filter((p) => !p.left || ending(g.phase)).map((p) => `<div class="pchip ${p.alive ? '' : 'dead'} ${g.turn?.drawer === p.id && g.phase === 'turns' ? 'cur' : ''}">${avHTML(p.id, 18)}${esc(p.name)}${p.role === 'imp' && p.id !== g.meId && !ending(g.phase) ? ' <span class="badge imp">сам.</span>' : ''}${p.voice ? ' 🎤' : ''}${p.sent || p.ready || p.voted ? ' <span class="ok">✓</span>' : ''}${pk[p.id] ? ` <span title="Подсматривал">👁${pk[p.id]}</span>` : ''}${p.online || p.virtual ? '' : ' <span class="muted">офф</span>'}${amHost() && !p.online && !p.virtual && p.id !== g.meId && p.alive && !ending(g.phase) ? ` <button class="sm danger" data-k="${p.id}">✕</button>` : ''}</div>`).join('');
 }
 
 function bindGame() {
   const g = S.g, q = (id) => document.getElementById(id), sp = spect();
   q('back').onclick = leave;
   q('chatb').onclick = () => { S.drawer = 'chat'; renderGame(); };
+  q('cfg').onclick = openSettings;
+  if (q('mic')) q('mic').onclick = () => { V.muted = !V.muted; voiceLevels(); lastRender = ''; renderGame(); };
   document.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => ask(`Исключить ${pname(b.dataset.k)}?`, () => send({ type: 'kick', id: b.dataset.k }))));
   if (q('pbar') && ['draw', 'turns', 'vote'].includes(g.phase)) q('pbar').onclick = () => { S.hidePrompt = !S.hidePrompt; renderGame(); };
   if (q('psend')) {
@@ -680,7 +794,7 @@ function bindGame() {
   if (g.phase === 'vote' && me()?.alive) {
     document.querySelectorAll('[data-v]').forEach((el) => {
       const id = el.dataset.v; if (id === g.meId || el.classList.contains('dead')) return;
-      el.onclick = () => { S.voteSel = id; send({ type: 'pick', target: id }); renderGame(); };
+      el.onclick = () => { S.voteSel = id; play('pick'); send({ type: 'pick', target: id }); renderGame(); };
     });
     if (q('skip')) q('skip').onclick = () => { S.voteSel = 'skip'; send({ type: 'pick', target: 'skip' }); renderGame(); };
     if (q('castv')) q('castv').onclick = () => { const t = S.voteSel ?? g.myPick; if (t) send({ type: 'vote', target: t }); };
@@ -900,7 +1014,8 @@ setInterval(() => {
   if (S.view !== 'room' || !S.g || S.g.phase === 'lobby') return;
   const el = document.getElementById('tmr'); const l = sleft();
   if (el && l != null) el.textContent = l;
-}, 500);
+  if (l != null && l <= 5 && l > 0 && ['draw', 'vote', 'turns', 'kill', 'guess'].includes(S.g.phase) && lastTick !== `${S.g.phase}:${S.g.deadline}:${l}`) { lastTick = `${S.g.phase}:${S.g.deadline}:${l}`; play('tick'); }
+}, 250);
 window.addEventListener('resize', () => { if (S.view === 'room' && S.g && S.g.phase !== 'lobby' && S.g.phase !== 'replay' && !S.pen) render(); });
 
 const params = new URLSearchParams(location.search);
