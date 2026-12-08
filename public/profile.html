@@ -21,6 +21,10 @@
   input { display: block; width: 100%; margin-top: 4px; padding: 11px 12px; font: inherit; font-size: 16px; color: #ece6da; background: #121110; border: 1px solid #3a3631; border-radius: 3px; }
   input:focus { outline: none; border-color: #e2b25e; }
   input[hidden] { display: none; }
+  .pw { position: relative; display: block; }
+  .pw input { padding-right: 52px; }
+  .pw .eye { position: absolute; right: 1px; top: 1px; bottom: 1px; min-height: 0; width: 48px; padding: 0; border: 0; background: transparent; font-size: 18px; opacity: .55; }
+  .pw .eye.on { opacity: 1; }
   button { font: inherit; font-size: 15px; padding: 10px 14px; border-radius: 3px; border: 1px solid #3a3631; background: #24211e; color: #ece6da; cursor: pointer; min-height: 44px; }
   button:active { filter: brightness(.9); }
   button.pri { background: #e2b25e; color: #1a1612; border-color: #e2b25e; font-weight: 700; }

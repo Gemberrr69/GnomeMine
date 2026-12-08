@@ -14,6 +14,16 @@ const PALETTE = ['#3d3547', '#9a6b4f', '#a28bc6', '#d7869f', '#cf5c5c', '#e49a65
 const EXTRA = ['#18151c', '#b8b5c2', '#ffffff', '#f5d7bf', '#7cc6e8', '#8fd4a4', '#e03e45', '#ec7c30', '#f3d24b', '#4aa959', '#2e75c9', '#d4509b', '#8f242c', '#6b4128', '#2c633b', '#247c80', '#24417a', '#653b8c'];
 
 let mode = 'login', busy = false;
+// поле пароля с кнопкой «показать»
+const pwField = (label, id, ac, extra = '') => `<label>${label}<span class="pw"><input id="${id}" type="password" autocomplete="${ac}" maxlength="100" ${extra}><button type="button" class="eye" data-eye="${id}" aria-label="Показать пароль">👁</button></span></label>`;
+function bindEyes(root = document) {
+  root.querySelectorAll('[data-eye]').forEach((b) => (b.onclick = () => {
+    const show = document.getElementById(b.dataset.eye).type === 'password';
+    // в форме все поля пароля открываются вместе, чтобы сверить повтор
+    b.closest('form').querySelectorAll('.pw input').forEach((i) => (i.type = show ? 'text' : 'password'));
+    b.closest('form').querySelectorAll('[data-eye]').forEach((x) => { x.classList.toggle('on', show); x.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль'); });
+  }));
+}
 
 function render() {
   const p = profile();
@@ -28,7 +38,8 @@ function guestHTML() {
     <div class="tabs"><button id="tl" class="${reg ? '' : 'on'}">Вход</button><button id="tr" class="${reg ? 'on' : ''}">Регистрация</button></div>
     <form id="f" autocomplete="on">
       <label>Логин<input id="lg" name="username" autocomplete="username" maxlength="20" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
-      <label>Пароль<input id="pw" name="password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" maxlength="100" required></label>
+      ${pwField('Пароль', 'pw', reg ? 'new-password' : 'current-password', 'name="password" required')}
+      ${reg ? pwField('Повтори пароль', 'pw2', 'new-password', 'required') : ''}
       ${reg ? '<label>Ник в играх<input id="nk" maxlength="18" placeholder="Можно потом поменять"></label>' : ''}
       <div class="err" id="er"></div>
       <button class="pri wide" type="submit">${reg ? 'Зарегистрироваться' : 'Войти'}</button>
@@ -38,10 +49,12 @@ function guestHTML() {
 function bindGuest() {
   $('tl').onclick = () => { mode = 'login'; render(); };
   $('tr').onclick = () => { mode = 'reg'; render(); };
+  bindEyes();
   $('f').onsubmit = async (e) => {
     e.preventDefault(); if (busy) return;
     const login = $('lg').value.trim(), pass = $('pw').value;
     if (mode === 'reg' && pass.length < 4) { $('er').textContent = 'Пароль: от 4 символов'; return; }
+    if (mode === 'reg' && pass !== $('pw2').value) { $('er').textContent = 'Пароли не совпадают'; return; }
     busy = true; $('er').textContent = '';
     const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
     try {
@@ -69,8 +82,9 @@ function meHTML(p) {
       <div class="ok" id="nok"></div></div>
     <div class="card"><details><summary>Сменить пароль</summary>
       <form id="pf" style="margin-top:8px"><input type="text" name="username" autocomplete="username" value="${esc(p.login)}" hidden>
-        <label>Старый пароль<input id="po" type="password" autocomplete="current-password"></label>
-        <label>Новый пароль<input id="pn" type="password" autocomplete="new-password"></label>
+        ${pwField('Старый пароль', 'po', 'current-password')}
+        ${pwField('Новый пароль', 'pn', 'new-password')}
+        ${pwField('Повтори новый', 'pn2', 'new-password')}
         <div class="err" id="per"></div><button type="submit" class="wide">Сменить</button></form></details></div>
     <button class="wide" id="out">Выйти</button>
     <p class="muted">После выхода игры запомнят последний ник, можно играть гостем.</p>`;
@@ -92,9 +106,11 @@ function bindMe() {
   if ($('rm')) $('rm').onclick = async () => { if (!confirm('Убрать аватарку?')) return; try { await saveProfile({ avatar: null }); render(); } catch (err) { msg('avok', err.message, true); } };
   $('pf').onsubmit = async (e) => {
     e.preventDefault();
-    try { await api('/api/me/password', { old: $('po').value, password: $('pn').value }); $('per').style.color = '#7bd88f'; $('per').textContent = 'Пароль сменён, на других устройствах нужно войти заново'; $('po').value = $('pn').value = ''; }
+    if ($('pn').value !== $('pn2').value) { $('per').style.color = ''; $('per').textContent = 'Пароли не совпадают'; return; }
+    try { await api('/api/me/password', { old: $('po').value, password: $('pn').value }); $('per').style.color = '#7bd88f'; $('per').textContent = 'Пароль сменён, на других устройствах нужно войти заново'; $('po').value = $('pn').value = $('pn2').value = ''; }
     catch (err) { $('per').style.color = ''; $('per').textContent = err.message; }
   };
+  bindEyes();
   $('out').onclick = async () => { await signOut(); mode = 'login'; render(); };
 }
 

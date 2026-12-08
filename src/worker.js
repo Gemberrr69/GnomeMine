@@ -30,8 +30,11 @@ export default {
     if (acc) {
       const dp = acc[1] ? (acc[1] === 'logout' ? '/logout' : '/' + acc[1]) : acc[3] ? '/avatar/' + acc[3] : acc[2] ? '/password' : '/me';
       if (acc[3] && req.method !== 'GET') return new Response('method', { status: 405 });
-      const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main'));
-      return stub.fetch('https://acc' + dp + url.search, { method: req.method, headers: { Authorization: req.headers.get('Authorization') || '' }, body: req.method === 'POST' ? await req.text() : undefined });
+      if (!env.ACCOUNTS) return Response.json({ error: 'Профили не подключены на сервере (нет привязки ACCOUNTS)' }, { status: 503 });
+      try {
+        const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main'));
+        return await stub.fetch('https://acc' + dp + url.search, { method: req.method, headers: { Authorization: req.headers.get('Authorization') || '' }, body: req.method === 'POST' ? await req.text() : undefined });
+      } catch (e) { return Response.json({ error: 'Ошибка сервера профилей: ' + (e?.message || e) }, { status: 500 }); }
     }
 
     // другие игры: те же адреса под /api/<игра>/ (Monochrome - /api/mono/, Шлюз - /api/otsek/, Colorist - /api/color/, Издатель - /api/izdatel/, Ассоциации - /api/assoc/)
