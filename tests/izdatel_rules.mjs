@@ -276,5 +276,13 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   eq([P(s3, 0).out, s3.turn], [true, 1], 'долг - банкротство');
 }
 
+// ---- долг продлевает таймер хода ----
+{
+  const st = game(); st.turnTime = 60; give(st, [5], 'p0'); P(st, 0).money = 10;
+  st.turnDeadline = Date.now() + 2000;
+  G.roll(st, 0, [1, 3]);
+  eq([st.step, st.turnDeadline - Date.now() > 50000], ['debt', true], 'на долг даётся время');
+}
+
 console.log(fails ? `ОШИБОК: ${fails}` : 'всё ок');
 process.exit(fails ? 1 : 0);

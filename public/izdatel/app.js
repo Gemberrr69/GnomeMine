@@ -1,0 +1,430 @@
+import { BOARD, GROUPS, STORE_RENT, LEVEL_NAME } from './board.js';
+import { gameIcon } from './icons.js';
+
+const $app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = { get: (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const COLORS = ['#e8c547', '#5fc4e8', '#e0795a', '#b48cff', '#7bd88f', '#ff8fc6'];
+const token = () => { let t = ls.get('izd_token'); if (!t) { t = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now(); ls.set('izd_token', t); } return t; };
+const $ = (n) => '$' + n;
+const API = '/api/izdatel';
+
+const S = { name: ls.get('izd_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, retry: 0, fatal: false, off: 0, dlg: null, trade: null, showLog: false, seenChat: 0 };
+
+function toast(text, err) { const el = document.createElement('div'); el.className = 'toast' + (err ? ' err' : ''); el.textContent = text; document.getElementById('toasts').appendChild(el); setTimeout(() => el.remove(), 3400); }
+function modal(html, mount) { const r = document.getElementById('modal'); r.innerHTML = `<div class="ov"><div class="dlg">${html}</div></div>`; mount && mount(r); r.querySelector('.ov').onclick = (e) => { if (e.target.classList.contains('ov') && S.dlg && S.dlg.kind !== 'auction') closeDlg(); }; }
+function closeModal() { document.getElementById('modal').innerHTML = ''; }
+function ask(text, ok) { const prev = S.dlg; S.dlg = { kind: 'ask' }; modal(`<div class="bd"><p>${esc(text)}</p><div class="btnrow"><button class="ghost" id="no">Отмена</button><button class="danger" id="yes">Да</button></div></div>`, (r) => { r.querySelector('#no').onclick = () => { S.dlg = prev; renderDlg(true); }; r.querySelector('#yes').onclick = () => { S.dlg = null; closeModal(); ok(); }; }); }
+
+const RULES = `<ul class="rules">
+  <li>Вы - издатели. Ходите по кругу из 40 клеток, бросая два кубика, и покупаете игры.</li>
+  <li>Попал на чужую игру - платишь владельцу. Собрал весь жанр (одного цвета) - рента x2, и можно выпускать <b>DLC</b> (до трёх) и <b>Ремастер</b>: рента растёт в разы. Обновлять жанр нужно ровно.</li>
+  <li>Не хочешь покупать - клетка уходит на <b>аукцион</b> между всеми.</li>
+  <li><b>Магазины</b> (Steam, EGS, GOG, itch.io) - рента 25/50/100/200 за 1-4 у одного владельца. <b>Сервисы</b> (Discord, Twitch) - кубики x4, оба - x10.</li>
+  <li><b>Сделки:</b> в любой момент меняйся с другими игроками играми, деньгами и карточками «Разбан».</li>
+  <li>Прошёл «Релиз» - +$200. Дубль - ходишь ещё раз, три дубля подряд - бан. Из бана: дубль, $50 или карточка «Разбан».</li>
+  <li>Не хватает на оплату - продай обновления, заложи игры или сторгуйся. Не вышло - банкротство. Последний оставшийся побеждает.</li>
+</ul>`;
+
+// ---------- главная ----------
+let roomsTimer = null;
+async function loadRooms() {
+  try { S.rooms = await (await fetch(API + '/rooms')).json(); } catch { S.rooms = []; }
+  const el = document.getElementById('rooms'); if (!el) return;
+  el.innerHTML = S.rooms.length ? S.rooms.map((r) => `<div class="ritem"><div class="grow"><b>${r.locked ? '🔒 ' : ''}${esc(r.name)}</b><div class="muted" style="font-size:12px">${r.online} в сети · мест ${r.max} · <span class="code" style="letter-spacing:1px">${r.code}</span></div></div>${r.phase === 'lobby' ? `<button class="sm acc" data-c="${r.code}">Войти</button>` : '<span class="muted" style="font-size:12px">идёт игра</span>'}</div>`).join('') : '<div class="muted">Открытых комнат нет. Создай свою.</div>';
+  el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => joinFlow(b.dataset.c)));
+}
+function renderHome() {
+  S.view = 'home'; closeModal(); S.dlg = null;
+  $app.innerHTML = `<div class="page">
+    <a href="/" class="muted" style="text-decoration:none;font-size:14px">← все игры</a>
+    <div class="hero"><h1>ИЗДА<span>ТЕЛЬ</span></h1><p>Скупай игры, собирай жанры, выпускай DLC и торгуйся с друзьями.</p></div>
+    <div class="card"><label class="f">Твоё имя<input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Имя"></label></div>
+    <div class="card col"><h2>Новая комната</h2>
+      <label class="f">Название<input id="rn" maxlength="30" placeholder="Студия ${esc(S.name || '')}"></label>
+      <div class="seg" id="vis"><button data-v="1" class="on">Открытая</button><button data-v="0">Приватная</button></div>
+      <label class="f">Пароль (не обязательно)<input id="rp" maxlength="64"></label>
+      <label class="f">Мест<select id="rm">${[2, 3, 4, 5, 6].map((n) => `<option ${n === 6 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <button class="acc" id="create">Создать</button></div>
+    <div class="card"><h2>Войти по коду</h2><div class="row"><input id="jc" maxlength="5" placeholder="КОД" style="text-transform:uppercase;letter-spacing:3px"><button class="acc" id="join">Войти</button></div></div>
+    <div class="card"><div class="row"><h2 class="grow" style="margin:0">Открытые комнаты</h2><button class="sm" id="rf">↻</button></div><div id="rooms" class="muted">Загрузка…</div></div>
+    <div class="card"><details><summary>Как играть</summary>${RULES}</details></div>
+  </div>`;
+  let pub = true;
+  document.getElementById('nm').oninput = (e) => { S.name = e.target.value.trim(); ls.set('izd_name', S.name); };
+  document.querySelectorAll('#vis button').forEach((b) => (b.onclick = () => { pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); }));
+  document.getElementById('create').onclick = async () => {
+    if (!S.name) return toast('Сначала введи имя', true);
+    const body = { name: document.getElementById('rn').value.trim() || `Студия ${S.name}`, isPublic: pub, password: document.getElementById('rp').value, maxPlayers: +document.getElementById('rm').value };
+    try { const j = await (await fetch(API + '/rooms', { method: 'POST', body: JSON.stringify(body) })).json(); ls.set('izd_key_' + j.code, j.invite); enterRoom(j.code, { key: j.invite }); } catch { toast('Не удалось создать', true); }
+  };
+  document.getElementById('join').onclick = () => joinFlow(document.getElementById('jc').value.trim().toUpperCase());
+  document.getElementById('rf').onclick = loadRooms;
+  loadRooms(); clearInterval(roomsTimer); roomsTimer = setInterval(() => S.view === 'home' && loadRooms(), 5000);
+}
+async function joinFlow(code, opts = {}) {
+  if (!/^[A-Z0-9]{5}$/.test(code || '')) return toast('Код - 5 символов', true);
+  let info; try { info = await (await fetch(API + '/rooms/' + code)).json(); } catch { return toast('Нет связи', true); }
+  if (!info.exists) { toast('Комната не найдена', true); return renderHome(); }
+  const key = opts.key || ls.get('izd_key_' + code);
+  if (!S.name) return nameGate(info, () => joinFlow(code, opts));
+  if (info.locked && !key && !ls.get('izd_in_' + code)) {
+    return modal(`<div class="bd col"><h2>Пароль комнаты</h2><input id="pw" type="password"><div class="btnrow"><button class="ghost" id="c">Отмена</button><button class="acc" id="ok">Войти</button></div></div>`, (r) => {
+      r.querySelector('#c').onclick = () => { closeModal(); renderHome(); };
+      r.querySelector('#ok').onclick = () => { const pw = r.querySelector('#pw').value; closeModal(); enterRoom(code, { password: pw }); };
+    });
+  }
+  enterRoom(code, { key });
+}
+function nameGate(info, then) {
+  $app.innerHTML = `<div class="page"><div class="hero"><h1>ИЗДА<span>ТЕЛЬ</span></h1><p>Тебя зовут в студию «${esc(info.name)}»</p></div>
+    <form class="card col" id="nf"><label class="f">Твоё имя<input id="gn" maxlength="20" autocomplete="nickname"></label><button class="acc" type="submit">Войти</button></form></div>`;
+  document.getElementById('nf').onsubmit = (e) => { e.preventDefault(); const v = document.getElementById('gn').value.trim(); if (!v) return; S.name = v; ls.set('izd_name', v); then(); };
+}
+
+// ---------- соединение ----------
+function enterRoom(code, { key = '', password = '' } = {}) {
+  S.code = code; S.key = key; S.password = password; S.fatal = false; S.g = null; S.view = 'room'; S.dlg = null;
+  if (key) ls.set('izd_key_' + code, key);
+  history.replaceState(null, '', '/izdatel?room=' + code);
+  $app.innerHTML = `<div class="page"><div class="card">Подключение к <span class="code">${code}</span>…</div></div>`;
+  connect();
+}
+function connect() {
+  if (S.ws) { try { S.ws.onclose = null; S.ws.close(); } catch {} }
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API}/rooms/${S.code}/ws`);
+  S.ws = ws;
+  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
+  ws.onmessage = (e) => { if (e.data === 'pong') return; onMsg(JSON.parse(e.data)); };
+  ws.onclose = (e) => { if (S.ws !== ws || S.fatal || S.view !== 'room' || (e.code >= 4001 && e.code <= 4005) || e.code === 4404) return; setTimeout(() => S.view === 'room' && !S.fatal && connect(), Math.min(8000, 500 * 2 ** S.retry++)); };
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'room' && !S.fatal && (!S.ws || S.ws.readyState > 1)) connect(); });
+const send = (o) => (S.ws?.readyState === 1 ? S.ws.send(JSON.stringify(o)) : toast('Нет соединения…', true));
+const amHost = () => S.g && S.g.hostId === S.g.meId;
+
+function onMsg(m) {
+  if (m.type === 'fatal') {
+    S.fatal = true;
+    if (m.code === 'password') { toast('Неверный пароль', true); return joinFlow(S.code); }
+    if (m.code === 'replaced') { $app.innerHTML = `<div class="page"><div class="card col"><h2>Игра открыта в другой вкладке</h2><button class="acc" id="here">Играть здесь</button></div></div>`; document.getElementById('here').onclick = () => { S.fatal = false; connect(); }; return; }
+    toast(m.text, true); history.replaceState(null, '', '/izdatel'); return renderHome();
+  }
+  if (m.type === 'error') return toast(m.text, true);
+  if (m.type === 'react') return;
+  if (m.type === 'state') {
+    ls.set('izd_in_' + S.code, '1');
+    const prev = S.g;
+    S.off = m.now - Date.now();
+    S.g = m;
+    if (prev && prev.phase !== m.phase) { S.dlg = null; S.trade = null; closeModal(); }
+    const me = actorView();
+    if (m.phase === 'playing' && me.mine && !(prev && prev.turn === m.turn && prev.step === m.step)) { try { navigator.vibrate?.(60); } catch {} }
+    render();
+    if (m.phase === 'end' && (!prev || prev.phase !== 'end')) { S.dlg = { kind: 'end' }; renderDlg(true); }
+  }
+}
+const pidx = (id) => S.g.players.findIndex((p) => p.id === id);
+const pname = (id) => S.g?.players.find((p) => p.id === id)?.name || '?';
+const pcolor = (id) => COLORS[Math.max(0, pidx(id)) % COLORS.length];
+
+// тестировщик ходит за виртуального игрока с управлением «я», когда его очередь
+function actorView() {
+  const g = S.g;
+  if (!g || g.phase !== 'playing') return { id: g?.meId, as: undefined, mine: false };
+  const actor = g.debt ? g.debt.pid : g.players[g.turn]?.id;
+  const a = g.players.find((p) => p.id === actor);
+  if (amHost() && g.settings.testMode && a?.virtual && a.ctrl === 'host') return { id: a.id, as: a.id, mine: true };
+  return { id: g.meId, as: undefined, mine: actor === g.meId };
+}
+const act = (o) => send({ ...o, as: actorView().as });
+
+// ---------- комната ----------
+function render() { const g = S.g; if (!g) return; if (g.phase === 'lobby') return renderLobby(); renderGame(); renderDlg(); }
+const link = () => `${location.origin}/izdatel?room=${S.g.room.code}${S.g.room.invite ? '&key=' + S.g.room.invite : ''}`;
+function chatHTML(items) { return items.map((c) => (c.sys ? `<div class="sys">${esc(c.text)}</div>` : `<div><b style="color:${pcolor(c.pid)}">${esc(c.from)}:</b> ${esc(c.text)}</div>`)).join(''); }
+
+function renderLobby() {
+  const g = S.g, host = amHost(), st = g.settings;
+  closeModal(); S.dlg = null;
+  $app.innerHTML = `<div class="page">
+    <div class="row" style="margin-bottom:10px"><button class="sm ghost" id="leave">← Выйти</button><div class="grow"></div><span class="muted">${g.room.isPublic ? 'открытая' : 'приватная'}${g.room.locked ? ' · с паролем' : ''}</span></div>
+    <div class="card col"><h2 style="margin:0">${esc(g.room.name)}</h2>
+      <div class="row"><span class="muted">Код:</span><span class="code" style="font-size:24px">${g.room.code}</span><div class="grow"></div><button class="sm" id="cpc">Копировать</button></div>
+      <div class="muted" style="font-size:12px;word-break:break-all">${esc(link())}</div>
+      <div class="row"><button class="acc grow" id="share">Позвать друзей</button><button id="cpl">Ссылка</button></div></div>
+    <div class="card"><h2>Издатели ${g.players.length}/${g.room.max}</h2>
+      ${g.players.map((p, i) => `<div class="pl"><span class="tok" style="background:${COLORS[i % 6]}">${esc(p.name[0] || '?')}</span><span class="dot ${p.online ? 'on' : ''}"></span>
+        <span class="grow" ${host && p.virtual ? `data-rn="${p.id}" style="cursor:pointer"` : ''}>${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${p.id === g.hostId ? ' ★' : ''}</span>
+        ${host && p.virtual ? `<button class="sm ${p.ctrl === 'bot' ? 'acc' : ''}" data-bc="${p.id}">${p.ctrl === 'bot' ? 'Бот' : 'Хожу я'}</button><button class="sm danger" data-rb="${p.id}">✕</button>` : host && p.id !== g.meId ? `<button class="sm danger" data-k="${p.id}">✕</button>` : ''}</div>`).join('')}
+    </div>
+    <div class="card col"><h2 style="margin:0">Настройки</h2>
+      <label class="f">Стартовые деньги<div class="seg" id="sm">${[1000, 1500, 2000].map((v) => `<button data-v="${v}" class="${st.startMoney === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${$(v)}</button>`).join('')}</div></label>
+      <label class="f">Время на ход<div class="seg" id="tt">${[0, 60, 90, 120].map((v) => `<button data-v="${v}" class="${st.turnTime === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${v ? v + ' с' : 'без'}</button>`).join('')}</div></label>
+      ${host ? `<label class="row" style="font-size:14px"><input type="checkbox" id="tm" style="width:auto" ${st.testMode ? 'checked' : ''}> Режим тестировщика (боты)</label>
+        ${st.testMode ? `<div class="row"><button class="grow" id="ab">+ Добавить бота</button><button id="allb">Все - боты</button><button id="allh">Все - я</button></div>` : ''}
+        <button class="acc" id="start" ${g.players.length < 2 ? 'disabled' : ''}>${g.players.length < 2 ? 'Нужно минимум 2' : 'Начать'}</button>` : '<div class="muted">Ждём, пока создатель начнёт игру…</div>'}
+    </div>
+    <div class="card col"><h2 style="margin:0">Чат</h2><div id="msgs" style="max-height:200px;overflow-y:auto">${chatHTML(g.chat)}</div><div class="row"><input id="ci" maxlength="200" placeholder="Сообщение"><button id="cs">➤</button></div></div>
+    <div class="card"><details><summary>Как играть</summary>${RULES}</details></div>
+  </div>`;
+  const q = (id) => document.getElementById(id);
+  q('leave').onclick = leave;
+  q('cpc').onclick = () => copy(g.room.code); q('cpl').onclick = () => copy(link());
+  q('share').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'Издатель', text: `Заходи играть! Код ${g.room.code}`, url: link() }); } catch {} } else copy(link()); };
+  document.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => send({ type: 'kick', id: b.dataset.k })));
+  document.querySelectorAll('[data-rb]').forEach((b) => (b.onclick = () => send({ type: 'removeBot', id: b.dataset.rb })));
+  document.querySelectorAll('[data-bc]').forEach((b) => (b.onclick = () => { const p = g.players.find((x) => x.id === b.dataset.bc); send({ type: 'botCtrl', id: p.id, ctrl: p.ctrl === 'bot' ? 'host' : 'bot' }); }));
+  document.querySelectorAll('[data-rn]').forEach((b) => (b.onclick = () => modal(`<div class="bd col"><h2>Имя</h2><input id="bn" maxlength="20" value="${esc(pname(b.dataset.rn))}"><div class="btnrow"><button class="ghost" id="c">Отмена</button><button class="acc" id="ok">OK</button></div></div>`, (r) => { r.querySelector('#c').onclick = closeModal; r.querySelector('#ok').onclick = () => { send({ type: 'botName', id: b.dataset.rn, name: r.querySelector('#bn').value }); closeModal(); }; })));
+  if (host) {
+    document.querySelectorAll('#sm button').forEach((b) => (b.onclick = () => send({ type: 'settings', startMoney: +b.dataset.v })));
+    document.querySelectorAll('#tt button').forEach((b) => (b.onclick = () => send({ type: 'settings', turnTime: +b.dataset.v })));
+    q('tm').onchange = (e) => send({ type: 'settings', testMode: e.target.checked });
+    if (q('ab')) { q('ab').onclick = () => send({ type: 'addBot' }); q('allb').onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'bot' }); q('allh').onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'host' }); }
+    q('start').onclick = () => send({ type: 'start' });
+  }
+  bindChat(); const ms = q('msgs'); ms.scrollTop = ms.scrollHeight;
+}
+function bindChat() { const ci = document.getElementById('ci'); if (!ci) return; const go = () => { const t = ci.value.trim(); if (t) { send({ type: 'chat', text: t }); ci.value = ''; } }; document.getElementById('cs').onclick = go; ci.onkeydown = (e) => e.key === 'Enter' && go(); }
+async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Скопировано'); } catch { modal(`<div class="bd col"><input value="${esc(t)}" readonly><button class="acc" id="ok">OK</button></div>`, (r) => (r.querySelector('#ok').onclick = closeModal)); } }
+function leave() {
+  const go = () => { send({ type: 'leave' }); S.fatal = true; S.view = 'home'; try { S.ws.close(); } catch {} history.replaceState(null, '', '/izdatel'); renderHome(); };
+  const me = S.g?.players.find((p) => p.id === S.g.meId);
+  if (S.g && S.g.phase === 'playing' && me && !me.out) ask('Выйти из партии? Ты выбываешь, твои игры уходят в банк.', go); else go();
+}
+
+// ---------- поле ----------
+// место клетки на сетке 11x11 (0 - нижний правый угол, дальше по часовой стрелке... влево)
+function place(i) {
+  if (i <= 10) return { c: 11 - i, r: 11, side: 'bot' };
+  if (i < 20) return { c: 1, r: 21 - i, side: 'lft' };
+  if (i <= 30) return { c: i - 19, r: 1, side: 'topr' };
+  return { c: 11, r: i - 29, side: 'rgt' };
+}
+function cellHTML(i) {
+  const g = S.g, cell = BOARD[i], p = place(i), o = g.own[i];
+  const corner = i % 10 === 0;
+  const toks = g.players.filter((q) => !q.out && q.pos === i).map((q) => `<i style="background:${pcolor(q.id)}"></i>`).join('');
+  const grp = cell.group ? `<span class="strip" style="--g:${GROUPS[cell.group].color}"></span>` : '';
+  const hi = g.players[g.turn]?.pos === i && g.phase === 'playing' ? ' hi' : '';
+  return `<div class="cell ${p.side}${corner ? ' corner' : ''}${o?.mort ? ' mort' : ''}${hi}" data-cell="${i}" style="grid-column:${p.c};grid-row:${p.r}">${grp}${gameIcon(i)}${o ? `<span class="own" style="--o:${pcolor(o.by)}"></span>` : ''}${o?.lvl ? `<span class="lv">${o.lvl === 4 ? 'R' : '+' + o.lvl}</span>` : ''}${toks ? `<span class="toks">${toks}</span>` : ''}</div>`;
+}
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const dieHTML = (n) => `<div class="die">${Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n]?.includes(k) ? 'on' : ''}"></i>`).join('')}</div>`;
+
+function centerHTML() {
+  const g = S.g, av = actorView();
+  const cur = g.players[g.turn];
+  const meP = g.players.find((p) => p.id === av.id);
+  let st = '', acts = '';
+  if (g.phase === 'end') st = g.winner ? `Победа: ${esc(pname(g.winner))}!` : 'Партия окончена';
+  else if (g.debt) {
+    const d = g.debt;
+    st = `${esc(pname(d.pid))} должен ${$(d.amount)}${d.to ? ' игроку ' + esc(pname(d.to)) : ''}`;
+    if (av.mine) acts = `<button class="acc" data-a="props">Продать / заложить</button><button class="danger" data-a="bankrupt">Сдаться</button>`;
+  } else if (g.auction) st = `Аукцион: ${esc(BOARD[g.auction.cell].name)}`;
+  else if (av.mine) {
+    st = `${av.as ? esc(pname(av.id)) + ': ' : ''}твой ход`;
+    if (g.step === 'roll') {
+      acts = `<button class="acc" data-a="roll">${meP.jail ? 'Бросить на дубль' : g.again ? 'Ещё бросок (дубль)' : 'Бросить кубики'}</button>`;
+      if (meP.jail) acts += `<button data-a="payJail" ${meP.money < 50 ? 'disabled' : ''}>Заплатить $50</button>${meP.unjail ? '<button data-a="useUnjail">Разбан</button>' : ''}`;
+    } else if (g.step === 'buy') {
+      const c = BOARD[meP.pos];
+      acts = `<button class="acc" data-a="buy" ${meP.money < c.price ? 'disabled' : ''}>Купить ${esc(c.name)} за ${$(c.price)}</button><button data-a="decline">На аукцион</button>`;
+    } else if (g.step === 'done') acts = `<button class="acc" data-a="endTurn">Закончить ход</button>`;
+  } else st = `Ходит ${esc(cur?.name || '')}`;
+  const dice = g.dice ? `<div class="dice">${dieHTML(g.dice[0])}${dieHTML(g.dice[1])}</div>` : '';
+  const feed = g.log.slice(-3).map((l) => `<div>${esc(l.text)}</div>`).join('');
+  return `<div class="center">${dice}<div class="st ${av.mine && g.phase === 'playing' ? 'mine' : ''}">${st}</div><div class="acts">${acts}</div><div class="feed">${feed}</div></div>`;
+}
+
+function timerText() {
+  const g = S.g;
+  if (!g || g.phase !== 'playing' || !g.turnDeadline || g.auction) return '';
+  const s = Math.max(0, Math.ceil((g.turnDeadline - (Date.now() + S.off)) / 1000));
+  return `<span class="timer ${s <= 10 ? 'low' : ''}">${s} с</span>`;
+}
+
+function renderGame() {
+  const g = S.g;
+  const incoming = Object.entries(g.offers).filter(([, o]) => o.to === g.meId || isPuppet(o.to)).length;
+  const outgoing = g.offers[g.meId] ? 1 : 0;
+  const scroll = window.scrollY;
+  $app.innerHTML = `<div class="gwrap">
+    <div class="top"><button class="sm ghost" id="leave">←</button><span class="t grow">${esc(g.room.name)}</span><span id="timer">${timerText()}</span><span class="code" style="font-size:13px">${g.room.code}</span></div>
+    <div class="board">${BOARD.map((c) => cellHTML(c.i)).join('')}${centerHTML()}</div>
+    <div class="players">${g.players.map((p, i) => `<div class="pchip ${i === g.turn && g.phase === 'playing' ? 'cur' : ''} ${p.out ? 'out' : ''}" data-p="${p.id}"><span class="nm"><span class="tok" style="background:${COLORS[i % 6]}"></span>${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}${p.online ? '' : ' ⚠'}</span><span class="money">${$(p.money)}</span><span class="muted">${p.jail ? 'в бане · ' : ''}${ownedOf(p.id).length} игр${p.unjail ? ' · разбан ' + p.unjail : ''}</span></div>`).join('')}</div>
+    <div class="bar"><button id="bt">Сделка${incoming ? `<span class="n">${incoming}</span>` : outgoing ? ' ⏳' : ''}</button><button id="bp">Имущество</button><button id="bl">${S.showLog ? 'Скрыть' : 'Журнал'}</button></div>
+    ${S.showLog ? `<div class="log"><div class="lines" id="lines">${g.log.slice().reverse().map((l) => `<div class="${l.sys ? 'sys' : ''}">${esc(l.text)}</div>`).join('')}</div><div class="lines" id="msgs" style="margin-top:8px;max-height:140px">${chatHTML(g.chat)}</div><div class="row" style="margin-top:8px"><input id="ci" maxlength="200" placeholder="Сообщение"><button id="cs">➤</button></div></div>` : ''}
+  </div>`;
+  window.scrollTo(0, scroll);
+  document.getElementById('leave').onclick = leave;
+  document.querySelectorAll('[data-cell]').forEach((el) => (el.onclick = () => { S.dlg = { kind: 'cell', cell: +el.dataset.cell }; renderDlg(true); }));
+  document.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => {
+    const a = b.dataset.a;
+    if (a === 'props') { S.dlg = { kind: 'props' }; return renderDlg(true); }
+    if (a === 'bankrupt') return ask('Сдаться? Всё имущество уйдёт кредитору, ты выбываешь.', () => act({ type: 'bankrupt' }));
+    act({ type: a });
+  }));
+  document.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => { if (el.dataset.p !== g.meId && g.phase === 'playing') openTrade(el.dataset.p); }));
+  document.getElementById('bt').onclick = () => { S.dlg = { kind: 'offers' }; renderDlg(true); };
+  document.getElementById('bp').onclick = () => { S.dlg = { kind: 'props' }; renderDlg(true); };
+  document.getElementById('bl').onclick = () => { S.showLog = !S.showLog; renderGame(); };
+  if (S.showLog) { bindChat(); const m = document.getElementById('msgs'); m.scrollTop = m.scrollHeight; }
+}
+const isPuppet = (id) => amHost() && S.g.settings.testMode && S.g.players.find((p) => p.id === id && p.virtual && p.ctrl === 'host');
+const ownedOf = (pid) => Object.keys(S.g.own).map(Number).filter((c) => S.g.own[c].by === pid);
+
+// ---------- окна ----------
+function closeDlg() { S.dlg = null; S.trade = null; closeModal(); }
+// приоритет: аукцион > входящая сделка > то, что открыл игрок
+function renderDlg(force) {
+  const g = S.g; if (!g || S.view !== 'room') return;
+  if (g.phase === 'playing' && g.auction) { S.dlgOpen = 'auction'; return auctionDlg(); }
+  if (S.dlgOpen === 'auction') { S.dlgOpen = null; if (!S.dlg) closeModal(); }
+  const inc = g.phase === 'playing' && Object.entries(g.offers).find(([from, o]) => (o.to === g.meId || isPuppet(o.to)) && !(S.dismissed || {})[from + o.at]);
+  if (inc && (!S.dlg || S.dlg.kind !== 'trade')) { S.dlgOpen = 'incoming'; return incomingDlg(inc[0], inc[1]); }
+  if (S.dlgOpen === 'incoming' && !inc) { S.dlgOpen = null; if (!S.dlg) closeModal(); }
+  if (!S.dlg) return;
+  if (S.dlg.kind === 'trade' && !force && S.dlgOpen === 'trade') return; // не сбивать ввод
+  if (S.dlg.kind === 'ask' && !force) return;
+  S.dlgOpen = S.dlg.kind;
+  ({ cell: cellDlg, props: propsDlg, offers: offersDlg, trade: tradeDlg, end: endDlg }[S.dlg.kind] || (() => {}))();
+}
+
+function rentRows(i) {
+  const g = S.g, c = BOARD[i], o = g.own[i];
+  if (c.kind === 'game') {
+    const full = o && GROUPS[c.group].cells.every((x) => g.own[x]?.by === o.by);
+    const lv = o?.lvl || 0;
+    const rows = [['Рента', c.rent[0], lv === 0 && !full], ['Весь жанр', c.rent[0] * 2, lv === 0 && full], ...[1, 2, 3, 4].map((k) => [LEVEL_NAME[k], c.rent[k], lv === k])];
+    return rows.map(([n, v, on]) => `<tr class="${on && o ? 'on' : ''}"><td>${n}</td><td>${$(v)}</td></tr>`).join('') + `<tr><td class="muted">Обновление</td><td class="muted">${$(c.up)}</td></tr>`;
+  }
+  if (c.kind === 'store') return [1, 2, 3, 4].map((n) => `<tr><td>Магазинов у владельца: ${n}</td><td>${$(STORE_RENT[n])}</td></tr>`).join('');
+  if (c.kind === 'service') return `<tr><td>Один сервис</td><td>кубики x4</td></tr><tr><td>Оба сервиса</td><td>кубики x10</td></tr>`;
+  return '';
+}
+const CELL_TEXT = { start: 'Проходишь - получаешь $200.', chest: 'Тяни карточку «Раздача».', chance: 'Тяни карточку «Патч».', jail: 'Здесь сидят в бане. Если просто попал - ты в гостях.', free: 'Отдых, ничего не происходит.', gotojail: 'Отправляйся в бан.' };
+
+function cellDlg() {
+  const g = S.g, i = S.dlg.cell, c = BOARD[i], o = g.own[i];
+  const av = actorView();
+  const meId = av.as || g.meId, me = g.players.find((p) => p.id === meId);
+  const mine = o && o.by === meId && g.phase === 'playing' && !me.out;
+  const col = c.group ? GROUPS[c.group].color : '#3a3f48';
+  let btns = '';
+  if (mine) {
+    if (c.kind === 'game') btns += `<button class="acc" data-u="1" ${o.lvl >= 4 ? 'disabled' : ''}>${o.lvl >= 3 ? 'Ремастер' : 'Выпустить DLC'} (${$(c.up)})</button><button data-u="-1" ${o.lvl ? '' : 'disabled'}>Продать обновление (+${$(Math.floor(c.up / 2))})</button>`;
+    const upg = c.group && GROUPS[c.group].cells.some((x) => g.own[x]?.lvl > 0);
+    btns += o.mort ? `<button data-m="0" ${me.money < Math.ceil(c.price * 0.55) ? 'disabled' : ''}>Выкупить (${$(Math.ceil(c.price * 0.55))})</button>` : `<button data-m="1" ${upg ? 'disabled title="Сначала продай обновления в жанре"' : ''}>Заложить (+${$(Math.floor(c.price / 2))})</button>`;
+  } else if (o && o.by !== g.meId && g.phase === 'playing') btns += `<button class="acc" data-t="${o.by}">Предложить сделку</button>`;
+  modal(`<div class="ccard"><div class="head" style="--g:${col}">${gameIcon(i, true)}<div class="grow"><h2>${esc(c.name)}</h2><div class="muted">${c.group ? GROUPS[c.group].name : c.kind === 'store' ? 'Магазин' : c.kind === 'service' ? 'Сервис' : ''}${c.price ? ' · ' + $(c.price) : c.tax ? ' · налог ' + $(c.tax) : ''}</div></div></div>
+    <div class="bd">${c.price ? `<table class="rent">${rentRows(i)}</table>
+      <p>${o ? `Владелец: <b style="color:${pcolor(o.by)}">${esc(pname(o.by))}</b>${o.lvl ? ' · ' + LEVEL_NAME[o.lvl] : ''}${o.mort ? ' · <b>в залоге</b>' : ''}` : 'Ничья'} <span class="muted">· залог ${$(Math.floor(c.price / 2))}</span></p>` : `<p>${esc(CELL_TEXT[c.kind] || (c.tax ? `Заплати ${$(c.tax)}.` : ''))}</p>`}
+      <div class="btnrow">${btns}<button class="ghost" id="cl">Закрыть</button></div></div></div>`, (r) => {
+    r.querySelector('#cl').onclick = closeDlg;
+    r.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => send({ type: 'upgrade', cell: i, dir: +b.dataset.u, as: av.as })));
+    r.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => send({ type: 'mortgage', cell: i, on: b.dataset.m === '1', as: av.as })));
+    r.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => openTrade(b.dataset.t, [], [i])));
+  });
+}
+
+function propsDlg() {
+  const g = S.g, av = actorView(), meId = av.as || g.meId;
+  const mine = ownedOf(meId).sort((a, b) => a - b);
+  const me = g.players.find((p) => p.id === meId);
+  modal(`<div class="hd"><h2>Имущество${av.as ? ' ' + esc(pname(meId)) : ''}</h2><div class="muted">Деньги: <span class="money">${$(me.money)}</span>${g.debt?.pid === meId ? ` · долг <b style="color:var(--red)">${$(g.debt.amount)}</b>` : ''}</div></div>
+    <div class="bd">${mine.length ? mine.map((c) => { const o = g.own[c]; const col = BOARD[c].group ? GROUPS[BOARD[c].group].color : '#3a3f48'; return `<div class="tcell" data-c="${c}" style="--g:${col}"><span class="sw"></span>${gameIcon(c)}<span class="grow">${esc(BOARD[c].name)}</span><span class="muted">${o.mort ? 'залог' : o.lvl ? LEVEL_NAME[o.lvl] : ''}</span></div>`; }).join('') : '<div class="muted">Пока ничего нет.</div>'}
+    <div class="btnrow"><button class="ghost" id="cl">Закрыть</button></div></div>`, (r) => {
+    r.querySelector('#cl').onclick = closeDlg;
+    r.querySelectorAll('[data-c]').forEach((el) => (el.onclick = () => { S.dlg = { kind: 'cell', cell: +el.dataset.c }; renderDlg(true); }));
+  });
+}
+
+const sideText = (s) => [...s.cells.map((c) => esc(BOARD[c].name)), s.money ? $(s.money) : '', s.unjail ? `«Разбан» x${s.unjail}` : ''].filter(Boolean).map((x) => `<li>${x}</li>`).join('') || '<li class="muted">ничего</li>';
+function offersDlg() {
+  const g = S.g;
+  const mine = g.offers[g.meId];
+  const others = g.players.filter((p) => p.id !== g.meId && !p.out);
+  modal(`<div class="hd"><h2>Сделки</h2></div><div class="bd">
+    ${mine ? `<div class="offer"><b>Твоё предложение ${esc(pname(mine.to))}</b><div class="row" style="align-items:flex-start"><div class="grow">Отдаёшь:<ul>${sideText(mine.give)}</ul></div><div class="grow">Получаешь:<ul>${sideText(mine.get)}</ul></div></div><button class="sm danger" id="co">Отменить</button></div>` : ''}
+    <div class="muted" style="margin-bottom:6px">Предложить сделку:</div>
+    ${others.map((p) => `<div class="pl" data-to="${p.id}" style="cursor:pointer"><span class="tok" style="background:${pcolor(p.id)}"></span><span class="grow">${esc(p.name)}</span><span class="money">${$(p.money)}</span></div>`).join('') || '<div class="muted">Не с кем.</div>'}
+    <div class="btnrow"><button class="ghost" id="cl">Закрыть</button></div></div>`, (r) => {
+    r.querySelector('#cl').onclick = closeDlg;
+    r.querySelector('#co') && (r.querySelector('#co').onclick = () => { send({ type: 'cancelOffer' }); closeDlg(); });
+    r.querySelectorAll('[data-to]').forEach((el) => (el.onclick = () => openTrade(el.dataset.to)));
+  });
+}
+
+// можно ли отдать клетку (в жанре нет обновлений)
+const tradable = (c) => { const gr = BOARD[c].group; return !gr || GROUPS[gr].cells.every((x) => !(S.g.own[x]?.lvl > 0)); };
+function openTrade(to, give = [], get = []) {
+  S.trade = { to, give: { cells: give, money: 0, unjail: 0 }, get: { cells: get, money: 0, unjail: 0 } };
+  S.dlg = { kind: 'trade' }; renderDlg(true);
+}
+function tradeDlg() {
+  const g = S.g, t = S.trade, me = g.players.find((p) => p.id === g.meId), them = g.players.find((p) => p.id === t.to);
+  if (!them) return closeDlg();
+  const list = (pid, side) => ownedOf(pid).sort((a, b) => a - b).map((c) => { const ok = tradable(c), on = t[side].cells.includes(c); const col = BOARD[c].group ? GROUPS[BOARD[c].group].color : '#3a3f48'; return `<div class="tcell ${on ? 'on' : ''} ${ok ? '' : 'no'}" data-s="${side}" data-c="${c}" style="--g:${col}"><span class="sw"></span>${gameIcon(c)}<span class="grow">${esc(BOARD[c].name)}${g.own[c].mort ? ' <span class="muted">(залог)</span>' : ''}</span></div>`; }).join('') || '<div class="muted">нет игр</div>';
+  modal(`<div class="hd"><h2>Сделка с ${esc(them.name)}</h2><div class="muted">Отметь, что отдаёшь и что хочешь получить.</div></div><div class="bd">
+    <div class="trade"><div><h3>Ты отдаёшь</h3>${list(me.id, 'give')}<label class="f">Деньги (есть ${$(me.money)})<input type="number" min="0" max="${me.money}" step="10" id="gm" value="${t.give.money || ''}" placeholder="0"></label>${me.unjail ? `<label class="row" style="font-size:13px"><input type="checkbox" id="gu" style="width:auto" ${t.give.unjail ? 'checked' : ''}> «Разбан»</label>` : ''}</div>
+    <div><h3>${esc(them.name)} отдаёт</h3>${list(them.id, 'get')}<label class="f">Деньги (есть ${$(them.money)})<input type="number" min="0" max="${them.money}" step="10" id="tm2" value="${t.get.money || ''}" placeholder="0"></label>${them.unjail ? `<label class="row" style="font-size:13px"><input type="checkbox" id="tu" style="width:auto" ${t.get.unjail ? 'checked' : ''}> «Разбан»</label>` : ''}</div></div>
+    <div class="btnrow"><button class="ghost" id="cl">Отмена</button><button class="acc" id="go">Предложить</button></div></div>`, (r) => {
+    r.querySelector('#cl').onclick = closeDlg;
+    r.querySelectorAll('.tcell:not(.no)').forEach((el) => (el.onclick = () => { const s = t[el.dataset.s], c = +el.dataset.c; s.cells = s.cells.includes(c) ? s.cells.filter((x) => x !== c) : [...s.cells, c]; el.classList.toggle('on'); }));
+    r.querySelector('#go').onclick = () => {
+      t.give.money = Math.max(0, +r.querySelector('#gm').value | 0); t.get.money = Math.max(0, +r.querySelector('#tm2').value | 0);
+      t.give.unjail = r.querySelector('#gu')?.checked ? 1 : 0; t.get.unjail = r.querySelector('#tu')?.checked ? 1 : 0;
+      send({ type: 'propose', offer: { to: t.to, give: t.give, get: t.get } });
+      toast('Предложение отправлено'); closeDlg();
+    };
+  });
+}
+
+function incomingDlg(from, o) {
+  const g = S.g, as = o.to !== g.meId ? o.to : undefined;
+  modal(`<div class="hd"><h2>${esc(pname(from))} предлагает сделку${as ? ' (' + esc(pname(as)) + ')' : ''}</h2></div><div class="bd">
+    <div class="row" style="align-items:flex-start"><div class="grow"><b>Ты получаешь</b><ul>${sideText(o.give)}</ul></div><div class="grow"><b>Ты отдаёшь</b><ul>${sideText(o.get)}</ul></div></div>
+    <div class="btnrow"><button class="ghost" id="later">Позже</button><button class="danger" id="no">Отклонить</button><button class="acc" id="yes">Принять</button></div></div>`, (r) => {
+    r.querySelector('#yes').onclick = () => { send({ type: 'answer', from, accept: true, as }); closeModal(); S.dlgOpen = null; };
+    r.querySelector('#no').onclick = () => { send({ type: 'answer', from, accept: false, as }); closeModal(); S.dlgOpen = null; };
+    r.querySelector('#later').onclick = () => { (S.dismissed ||= {})[from + o.at] = 1; closeModal(); S.dlgOpen = null; toast('Сделка ждёт во вкладке «Сделка»'); };
+  });
+}
+
+function auctionDlg() {
+  const g = S.g, a = g.auction, c = BOARD[a.cell], me = g.players.find((p) => p.id === g.meId);
+  const can = me && !me.out && !a.out.includes(me.id);
+  const lead = a.by === g.meId;
+  const step = (n) => a.high + n;
+  const col = c.group ? GROUPS[c.group].color : '#3a3f48';
+  modal(`<div class="ccard auc"><div class="head" style="--g:${col}">${gameIcon(a.cell, true)}<div class="grow"><h2>Аукцион</h2><div>${esc(c.name)} · цена ${$(c.price)}</div></div><div class="timer" id="auct"></div></div>
+    <div class="bd"><div class="big money">${a.high ? $(a.high) : 'нет ставок'}</div><div class="who">${a.by ? 'лидер: ' + esc(pname(a.by)) : 'ставка от $10'}${a.out.length ? ' · пас: ' + a.out.map(pname).map(esc).join(', ') : ''}</div>
+    ${can ? `<div class="btnrow" style="justify-content:center">${[10, 50, 100].map((n) => `<button class="acc" data-b="${step(n)}" ${step(n) > me.money || lead ? 'disabled' : ''}>+${n}</button>`).join('')}<button class="ghost" data-b="0" ${lead ? 'disabled' : ''}>Пас</button></div>` : `<p class="muted" style="text-align:center">${me?.out ? 'Ты выбыл' : 'Ты спасовал'}</p>`}
+    </div></div>`, (r) => {
+    r.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => send({ type: 'bid', amount: +b.dataset.b })));
+  });
+  tickAuction();
+}
+function tickAuction() { const el = document.getElementById('auct'); if (el && S.g?.auction) { const s = Math.max(0, Math.ceil((S.g.auction.endsAt - (Date.now() + S.off)) / 1000)); el.textContent = s + ' с'; el.classList.toggle('low', s <= 5); } }
+
+function endDlg() {
+  const g = S.g;
+  const rows = g.players.slice().sort((a, b) => (a.id === g.winner ? -1 : b.id === g.winner ? 1 : b.money - a.money));
+  modal(`<div class="hd"><h2>${g.winner ? `Победа: ${esc(pname(g.winner))}!` : 'Партия окончена'}</h2></div>
+    <div class="bd"><table class="tbl">${rows.map((p) => `<tr><td><span class="tok" style="background:${pcolor(p.id)}"></span> ${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}</td><td class="money">${$(p.money)}</td><td>${p.id === g.winner ? '★' : p.out ? 'банкрот' : ''}</td></tr>`).join('')}</table>
+    <div class="btnrow">${amHost() ? '<button class="acc" id="again">Ещё партию</button><button id="lob">В лобби</button>' : ''}<button class="ghost" id="cl">Посмотреть поле</button></div></div>`, (r) => {
+    r.querySelector('#cl').onclick = closeDlg;
+    if (r.querySelector('#again')) { r.querySelector('#again').onclick = () => { closeDlg(); send({ type: 'restart' }); }; r.querySelector('#lob').onclick = () => { closeDlg(); send({ type: 'toLobby' }); }; }
+  });
+}
+
+setInterval(() => {
+  if (S.view !== 'room' || !S.g || S.g.phase !== 'playing') return;
+  const t = document.getElementById('timer'); if (t) t.innerHTML = timerText();
+  tickAuction();
+}, 500);
+
+const params = new URLSearchParams(location.search);
+const startCode = (params.get('room') || '').toUpperCase();
+if (startCode) { if (params.get('key')) ls.set('izd_key_' + startCode, params.get('key')); joinFlow(startCode, { key: params.get('key') || '' }); } else renderHome();

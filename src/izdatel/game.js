@@ -83,6 +83,7 @@ function charge(st, p, amount, toId = null) {
   }
   st.debt = { pid: p.id, to: toId, amount };
   st.step = 'debt';
+  if (st.turnTime) st.turnDeadline = Math.max(st.turnDeadline || 0, Date.now() + 60000); // минута на продажу и сделки
   log(st, `${p.name} должен $${amount}, а денег $${p.money}. Нужно продать, заложить или сторговаться.`, { sys: true });
 }
 // закрыть долг сам, как только денег хватает
