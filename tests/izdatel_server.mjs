@@ -21,6 +21,7 @@ while (Date.now() - t0 < 120000 && myTurns < 20) {
   await sleep(120);
   if (!g || g.phase !== 'playing') { if (g?.phase === 'end') break; continue; }
   const mi = g.players.findIndex((p) => p.id === g.meId);
+  if (g.players[mi].out) break;
   const key = `${g.turn}:${g.step}:${g.log.at(-1)?.n}:${g.auction?.high}`;
   if (key === lastAct) continue;
   if (g.auction) { if (!g.auction.out.includes(g.meId) && g.auction.by !== g.meId) { lastAct = key; send({ type: 'bid', amount: 0 }); } continue; }
@@ -31,7 +32,7 @@ while (Date.now() - t0 < 120000 && myTurns < 20) {
   else if (g.step === 'buy') send({ type: Math.random() < 0.6 ? 'buy' : 'decline' });
   else if (g.step === 'done') { send({ type: 'endTurn' }); myTurns++; }
 }
-const ok = states > 5 && listed && (myTurns >= 20 || g?.phase === 'end') && !errs.filter((e) => !/Не хватает денег/.test(e)).length;
+const ok = states > 5 && listed && (myTurns >= 20 || g?.phase === 'end' || g?.players.find((p) => p.id === g.meId)?.out) && !errs.filter((e) => !/Не хватает денег/.test(e)).length;
 console.log(JSON.stringify({ states, listed, myTurns, phase: g?.phase, owned: Object.keys(g?.own || {}).length, money: g?.players.map((p) => p.money), errors: errs }));
 console.log(ok ? 'всё ок' : 'ОШИБКА');
 ws.close();
