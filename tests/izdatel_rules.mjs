@@ -160,5 +160,121 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   eq([v.players.length, v.players[0].money, v.meId, typeof v.board], [3, 1500, 'p0', 'undefined'], 'вид');
 }
 
+
+// ---- аукцион ----
+{
+  const st = game();
+  P(st, 0).pos = 0;
+  G.roll(st, 0, [1, 2]); // Stardew 60
+  ok(G.decline(st, 0), 'отказ');
+  eq([st.step, st.auction?.cell], ['auction', 3], 'аукцион начался');
+  bad(G.bid(st, 1, 5), 'ставка меньше шага');
+  bad(G.bid(st, 1, 5000), 'ставка больше денег');
+  ok(G.bid(st, 1, 10), 'ставка 10');
+  bad(G.bid(st, 2, 15), 'ставка не выше на 10');
+  ok(G.bid(st, 2, 40), 'ставка 40');
+  ok(G.bid(st, 0, 50), 'отказавшийся тоже торгуется');
+  G.auctionTick(st, Date.now() + 1000);
+  eq(st.auction?.high, 50, 'рано закрывать');
+  G.auctionTick(st, st.auction.endsAt + 1);
+  eq([st.auction, st.own[3]?.by, P(st, 0).money, st.step], [null, 'p0', 1450, 'done'], 'клетка лучшему');
+  // без ставок - ничья, после дубля - ещё бросок
+  const s2 = game(); P(s2, 0).pos = 0;
+  G.roll(s2, 0, [3, 3]); // Hades (6)
+  G.decline(s2, 0);
+  G.auctionTick(s2, s2.auction.endsAt + 1);
+  eq([s2.own[6], s2.step], [undefined, 'roll'], 'без ставок ничья, дубль - бросок');
+  // все отказались - закрыт сразу
+  const s3 = game(); P(s3, 0).pos = 0;
+  G.roll(s3, 0, [1, 2]); G.decline(s3, 0);
+  ok(G.bid(s3, 1, 20), 'ставка');
+  ok(G.bid(s3, 0, 0), 'пас');
+  ok(G.bid(s3, 2, 0), 'пас 2');
+  eq([s3.auction, s3.own[3]?.by, P(s3, 1).money], [null, 'p1', 1480], 'все спасовали - продано сразу');
+}
+
+// ---- сделки ----
+{
+  const st = game();
+  give(st, [1, 3], 'p0'); give(st, [6], 'p1');
+  const off = { to: 'p1', give: { cells: [1], money: 100, unjail: 0 }, get: { cells: [6], money: 0, unjail: 0 } };
+  bad(G.propose(st, 0, { ...off, give: { cells: [1], money: 9999, unjail: 0 } }), 'больше денег, чем есть');
+  bad(G.propose(st, 0, { ...off, give: { cells: [6], money: 0, unjail: 0 } }), 'чужая клетка');
+  bad(G.propose(st, 0, { ...off, to: 'p0' }), 'сам с собой');
+  ok(G.propose(st, 0, off), 'предложение');
+  ok(G.propose(st, 0, { ...off, give: { cells: [3], money: 50, unjail: 0 } }), 'второе заменяет');
+  eq(Object.keys(st.offers).length, 1, 'одно исходящее');
+  bad(G.answer(st, 2, 'p0', true), 'отвечает не адресат');
+  ok(G.answer(st, 1, 'p0', true), 'принял');
+  eq([st.own[3].by, st.own[6].by, st.own[1].by, P(st, 0).money, P(st, 1).money, st.offers.p0], ['p1', 'p0', 'p0', 1450, 1550, undefined], 'обмен точный');
+  // клетки жанра с обновлениями не отдать
+  const s2 = game(); give(s2, [1, 3], 'p0'); s2.own[1].lvl = 1;
+  bad(G.propose(s2, 0, { to: 'p1', give: { cells: [3], money: 0, unjail: 0 }, get: { cells: [], money: 10, unjail: 0 } }), 'жанр с обновлениями');
+  // устаревшее предложение
+  const s3 = game(); give(s3, [1, 3], 'p0');
+  ok(G.propose(s3, 1, { to: 'p0', give: { cells: [], money: 200, unjail: 0 }, get: { cells: [1], money: 0, unjail: 0 } }), 'p1 хочет Isaac');
+  ok(G.mortgage(s3, 0, 1, true), 'p0 заложил Isaac');
+  bad(G.answer(s3, 0, 'p1', true), 'имущество изменилось - сделка недействительна');
+  eq(s3.offers.p1, undefined, 'предложение убрано');
+  const s4 = game(); give(s4, [1, 3], 'p0');
+  ok(G.propose(s4, 1, { to: 'p0', give: { cells: [], money: 100, unjail: 0 }, get: { cells: [1], money: 0, unjail: 0 } }), 'p1 хочет Isaac');
+  ok(G.propose(s4, 0, { to: 'p2', give: { cells: [1], money: 0, unjail: 0 }, get: { cells: [], money: 50, unjail: 0 } }), 'p0 продаёт Isaac p2');
+  ok(G.answer(s4, 2, 'p0', true), 'p2 купил');
+  bad(G.answer(s4, 0, 'p1', true), 'клетка ушла другому');
+  ok(G.cancelOffer(s4, 0), 'отмена без предложения не падает');
+  // отказ
+  const s5 = game(); give(s5, [1], 'p0');
+  G.propose(s5, 0, { to: 'p1', give: { cells: [1], money: 0, unjail: 0 }, get: { cells: [], money: 100, unjail: 0 } });
+  ok(G.answer(s5, 1, 'p0', false), 'отказ');
+  eq([s5.offers.p0, s5.own[1].by], [undefined, 'p0'], 'после отказа ничего не меняется');
+  // сделка закрывает долг
+  const s6 = game(); give(s6, [5], 'p0'); P(s6, 0).money = 10;
+  G.roll(s6, 0, [1, 3]);
+  eq(s6.step, 'debt', 'долг');
+  ok(G.propose(s6, 0, { to: 'p1', give: { cells: [5], money: 0, unjail: 0 }, get: { cells: [], money: 300, unjail: 0 } }), 'продаю магазин');
+  ok(G.answer(s6, 1, 'p0', true), 'купили');
+  eq([s6.step, s6.debt, P(s6, 0).money], ['done', null, 110], 'сделка закрыла долг');
+}
+
+// ---- уход игрока ----
+{
+  const st = game();
+  give(st, [1, 3], 'p2');
+  G.propose(st, 2, { to: 'p0', give: { cells: [1], money: 0, unjail: 0 }, get: { cells: [], money: 10, unjail: 0 } });
+  P(st, 0).pos = 4; G.roll(st, 0, [1, 1]); // Hades 6
+  G.decline(st, 0);
+  G.bid(st, 2, 30);
+  G.removePlayer(st, 2);
+  eq([P(st, 2).out, st.offers.p2, st.own[1], st.own[3]], [true, undefined, undefined, undefined], 'ушёл: всё ничьё, предложения убраны');
+  eq(st.auction?.by, null, 'ставка ушедшего снята');
+  ok(G.bid(st, 1, 10), 'аукцион идёт');
+  G.auctionTick(st, st.auction.endsAt + 1);
+  eq(st.own[6]?.by, 'p1', 'аукцион закончился');
+  // ушёл тот, чей ход
+  const s2 = game();
+  G.removePlayer(s2, 0);
+  eq([s2.turn, s2.step], [1, 'roll'], 'ход перешёл');
+  const s3 = game(2); G.removePlayer(s3, 1);
+  eq([s3.phase, s3.winner], ['end', 'p0'], 'остался один - победа');
+}
+
+// ---- таймаут ----
+{
+  const st = game(); give(st, [3], 'p1'); P(st, 0).pos = 0;
+  st.dice = null;
+  G.timeout(st);
+  eq(st.dice !== null && st.step !== 'roll' || st.step === 'roll', true, 'бросок за игрока');
+  const s2 = game(); P(s2, 0).pos = 0; G.roll(s2, 0, [1, 2]);
+  G.timeout(s2);
+  eq(s2.step, 'auction', 'покупка - отказ, аукцион');
+  G.timeout(s2);
+  eq([s2.auction, s2.step], [null, 'done'], 'аукцион закрыт');
+  G.timeout(s2);
+  eq(s2.turn, 1, 'конец хода');
+  const s3 = game(); give(s3, [5], 'p0'); P(s3, 0).money = 10; G.roll(s3, 0, [1, 3]);
+  G.timeout(s3);
+  eq([P(s3, 0).out, s3.turn], [true, 1], 'долг - банкротство');
+}
+
 console.log(fails ? `ОШИБОК: ${fails}` : 'всё ок');
 process.exit(fails ? 1 : 0);

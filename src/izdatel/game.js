@@ -360,3 +360,140 @@ export function viewFor(st, token, connected) {
     winner: st.winner || null, log: (st.log || []).slice(-60), chat: (st.chat || []).slice(-40),
   };
 }
+
+// ---- аукцион ----
+// ставка: amount >= high + 10 (первая от 10) и не больше своих денег; 0 - пас
+export function bid(st, pIdx, amount) {
+  const a = st.auction;
+  if (!a) return 'Аукциона нет';
+  const p = st.players[pIdx];
+  if (!p || p.out) return 'Ты не в игре';
+  if (a.out.includes(p.id)) return 'Ты уже спасовал';
+  amount = Math.floor(Number(amount) || 0);
+  if (amount <= 0) {
+    if (a.by === p.id) return 'Твоя ставка лучшая';
+    a.out.push(p.id);
+    log(st, `${p.name} пасует.`);
+  } else {
+    if (amount < a.high + AUCTION_STEP) return `Ставка от $${a.high + AUCTION_STEP}`;
+    if (amount > p.money) return 'Не хватает денег';
+    a.high = amount; a.by = p.id; a.endsAt = Date.now() + AUCTION_MS;
+    log(st, `${p.name} ставит $${amount}.`);
+  }
+  const left = alive(st).filter((q) => !a.out.includes(q.id) && q.id !== a.by);
+  if (!left.length) closeAuction(st);
+  return null;
+}
+export function auctionTick(st, now = Date.now()) {
+  if (st.auction && now >= st.auction.endsAt) closeAuction(st);
+}
+function closeAuction(st) {
+  const a = st.auction;
+  st.auction = null;
+  const w = a.by && byId(st, a.by);
+  if (w && !w.out && w.money >= a.high) {
+    w.money -= a.high;
+    st.own[a.cell] = { by: w.id, lvl: 0, mort: false };
+    st.rev++;
+    log(st, `${BOARD[a.cell].name} уходит ${w.name} за $${a.high}.`, { cell: a.cell });
+  } else log(st, `${BOARD[a.cell].name} никто не купил.`);
+  st.step = null;
+  const cur = st.players[st.turn];
+  if (cur.out) nextTurn(st); else settle(st);
+}
+
+// ---- сделки ----
+const cellKey = (st, c) => { const o = st.own[c]; return o ? `${o.by}:${o.lvl}:${o.mort ? 1 : 0}` : '-'; };
+function cleanSide(x) {
+  x = x || {};
+  return {
+    cells: [...new Set((Array.isArray(x.cells) ? x.cells : []).map(Number).filter((c) => Number.isInteger(c) && c >= 0 && c < 40))],
+    money: Math.max(0, Math.floor(Number(x.money) || 0)),
+    unjail: Math.max(0, Math.floor(Number(x.unjail) || 0)),
+  };
+}
+// проверить сторону сделки: клетки свои, без обновлений в жанре, денег и карточек хватает
+function sideError(st, p, side) {
+  for (const c of side.cells) {
+    if (st.own[c]?.by !== p.id) return `${BOARD[c].name} не у ${p.name}`;
+    const g = BOARD[c].group;
+    if (g && groupLvls(st, g).some((l) => l > 0)) return `Сначала продай обновления в жанре ${GROUPS[g].name}`;
+  }
+  if (side.money > p.money) return `У ${p.name} нет $${side.money}`;
+  if (side.unjail > p.unjail) return `У ${p.name} нет карточки «Разбан»`;
+  return null;
+}
+export function propose(st, pIdx, offer) {
+  if (st.phase !== 'playing') return 'Игра не идёт';
+  const p = st.players[pIdx];
+  if (!p || p.out) return 'Ты не в игре';
+  const to = byId(st, offer?.to);
+  if (!to || to.out || to === p) return 'Не с кем меняться';
+  const give = cleanSide(offer.give), get = cleanSide(offer.get);
+  if (!give.cells.length && !get.cells.length && !give.unjail && !get.unjail) return 'В сделке нет ни одной игры';
+  const e = sideError(st, p, give) || sideError(st, to, get);
+  if (e) return e;
+  const cells = [...give.cells, ...get.cells];
+  st.offers[p.id] = { to: to.id, give, get, keys: cells.map((c) => cellKey(st, c)), at: Date.now() };
+  log(st, `${p.name} предлагает сделку ${to.name}.`);
+  return null;
+}
+export function cancelOffer(st, pIdx) {
+  const p = st.players[pIdx];
+  if (p && st.offers[p.id]) delete st.offers[p.id];
+  return null;
+}
+export function answer(st, pIdx, fromId, accept) {
+  const me = st.players[pIdx];
+  const o = st.offers?.[fromId];
+  if (!me || !o || o.to !== me.id) return 'Предложения нет';
+  delete st.offers[fromId];
+  const from = byId(st, fromId);
+  if (!accept) { log(st, `${me.name} отказывается от сделки с ${from.name}.`); return null; }
+  if (st.phase !== 'playing' || from.out || me.out) return 'Игра не идёт';
+  const cells = [...o.give.cells, ...o.get.cells];
+  if (cells.some((c, k) => cellKey(st, c) !== o.keys[k])) return 'Имущество изменилось, сделка устарела';
+  const e = sideError(st, from, o.give) || sideError(st, me, o.get);
+  if (e) return e;
+  for (const c of o.give.cells) st.own[c].by = me.id;
+  for (const c of o.get.cells) st.own[c].by = from.id;
+  from.money += o.get.money - o.give.money;
+  me.money += o.give.money - o.get.money;
+  moveUnjail(from, me, o.give.unjail);
+  moveUnjail(me, from, o.get.unjail);
+  st.rev++;
+  log(st, `Сделка: ${from.name} и ${me.name}.`, { sys: true });
+  tryDebt(st);
+  return null;
+}
+function moveUnjail(a, b, n) {
+  for (let k = 0; k < n; k++) { a.unjail--; b.unjail++; const id = (a.unjailFrom || []).pop(); if (id) (b.unjailFrom ||= []).push(id); }
+}
+
+// ---- таймер хода: одно действие за игрока ----
+export function timeout(st) {
+  if (st.phase !== 'playing') return;
+  if (st.auction) { closeAuction(st); return; }
+  const i = st.turn;
+  const p = st.players[i];
+  if (st.debt) { bankrupt(st, st.players.findIndex((q) => q.id === st.debt.pid)); return; }
+  if (st.step === 'roll') roll(st, i);
+  else if (st.step === 'buy') decline(st, i);
+  else if (st.step === 'done') endTurn(st, i);
+  else if (p.out) nextTurn(st);
+}
+
+// ---- игрок ушёл: всё его имущество в банк ----
+export function removePlayer(st, idx) {
+  const p = st.players[idx];
+  if (!p || p.out || st.phase !== 'playing') return;
+  const other = st.debt && st.debt.pid !== p.id ? st.debt : null; // чужой долг остаётся
+  if (other && other.to === p.id) other.to = null; // кредитор ушёл - платить банку
+  const a = st.auction;
+  if (a && a.by === p.id) { a.by = null; a.high = 0; a.endsAt = Date.now() + AUCTION_MS; } // его ставка снята
+  st.debt = { pid: p.id, to: null, amount: 0 }; // банкротство перед банком
+  bankrupt(st, idx);
+  if (st.phase !== 'playing') return;
+  st.debt = other;
+  if (st.auction && !alive(st).some((q) => !st.auction.out.includes(q.id) && q.id !== st.auction.by)) closeAuction(st);
+}
