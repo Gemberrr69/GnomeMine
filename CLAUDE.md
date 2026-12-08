@@ -88,6 +88,7 @@
 
 ## Выкладка
 `CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=84fb39f5fdcfa7aebf57bb6b011ad122 npx wrangler deploy` (основной). Воркер-адрес `ginger-games` менять почти не нужно: `npx wrangler deploy -c ginger/wrangler.jsonc`.
+Локальная копия сайта на компьютере автора (если Cloudflare недоступен, например кончился бесплатный дневной лимит 100 тыс. запросов к Durable Objects, сброс в 00:00 UTC): `powershell -ExecutionPolicy Bypass -File tools\local_site.ps1` - берёт закоммиченный main, порт 8800 (в сети 192.168.0.102:8800), данные в `~/GingerLocal/data`. Не гонять тесты против живого сайта: каждый запрос тратит лимит.
 Токен НЕ хранить в репозитории - попросить у автора (шаблон «Edit Cloudflare Workers»). В облачной сессии Claude нужен ещё `NODE_EXTRA_CA_CERTS=~/.ccr/ca-bundle.crt`.
 
 ## Пожелания автора
