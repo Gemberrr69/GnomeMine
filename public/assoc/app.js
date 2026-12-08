@@ -69,7 +69,7 @@ async function joinFlow(code, opts = {}) {
   if (info.locked && !key && !ls.get('asc_in_' + code)) {
     return modal(`<div class="bd col"><h2>Пароль комнаты</h2><input id="pw" type="password"><div class="btnrow"><button class="ghost" id="c">Отмена</button><button class="pri" id="ok">Войти</button></div></div>`, (r, close) => {
       r.querySelector('#c').onclick = () => { close(); renderHome(); };
-      r.querySelector('#ok').onclick = () => { close(); enterRoom(code, { password: r.querySelector('#pw').value }); };
+      r.querySelector('#ok').onclick = () => { const pw = r.querySelector('#pw').value; close(); enterRoom(code, { password: pw }); };
     });
   }
   enterRoom(code, { key });
@@ -109,13 +109,13 @@ const tok = (id, sz = 18) => `<span class="tok" style="background:${pcolor(id)};
 function onMsg(m) {
   if (m.type === 'fatal') {
     S.fatal = true;
-    if (m.code === 'password') { toast('Неверный пароль', true); return joinFlow(S.code); }
+    if (m.code === 'password') { toast('Неверный пароль', true); try { localStorage.removeItem('asc_in_' + S.code); localStorage.removeItem('asc_key_' + S.code); } catch {} S.key = ''; return joinFlow(S.code); }
     if (m.code === 'replaced') { $app.innerHTML = `<div class="page"><div class="card col"><h2>Игра открыта в другой вкладке</h2><button class="pri" id="here">Играть здесь</button></div></div>`; document.getElementById('here').onclick = () => { S.fatal = false; connect(); }; return; }
     toast(m.text, true); history.replaceState(null, '', '/assoc'); return renderHome();
   }
   if (m.type === 'error') return toast(m.text, true);
   if (m.type !== 'state') return;
-  ls.set('asc_in_' + S.code, '1');
+  ls.set('asc_in_' + S.code, '1'); if (m.room?.invite) ls.set('asc_key_' + S.code, m.room.invite);
   const prev = S.g;
   S.off = m.now - Date.now();
   S.g = m;

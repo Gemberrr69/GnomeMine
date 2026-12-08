@@ -127,7 +127,7 @@ async function joinFlow(code, opts = {}) {
   if (info.locked && !key && !ls.get('clr_in_' + code)) {
     return modal(`<div class="bd col"><h2>Пароль комнаты</h2><input id="pw" type="password"><div class="btnrow"><button class="ghost" id="c">Отмена</button><button class="pri" id="ok">Войти</button></div></div>`, (r, close) => {
       r.querySelector('#c').onclick = () => { close(); renderHome(); };
-      r.querySelector('#ok').onclick = () => { close(); enterRoom(code, { password: r.querySelector('#pw').value }); };
+      r.querySelector('#ok').onclick = () => { const pw = r.querySelector('#pw').value; close(); enterRoom(code, { password: pw }); };
     });
   }
   enterRoom(code, { key });
