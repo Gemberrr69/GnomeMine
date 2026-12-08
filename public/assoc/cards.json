@@ -1,0 +1,1090 @@
+[
+ {
+  "id": 1,
+  "file": "cards/001.webp",
+  "author": "Gustave Doré",
+  "title": "Paul Gustave Dore Raven1",
+  "source": "https://commons.wikimedia.org/wiki/File:Paul_Gustave_Dore_Raven1.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 2,
+  "file": "cards/002.webp",
+  "author": "Hieronymus Bosch",
+  "title": "Hieronymus Bosch 011",
+  "source": "https://commons.wikimedia.org/wiki/File:Hieronymus_Bosch_011.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 3,
+  "file": "cards/003.webp",
+  "author": "Hieronymus Bosch",
+  "title": "Hieronymus Bosch - Adoration of the Magi - left panel - detail",
+  "source": "https://commons.wikimedia.org/wiki/File:Hieronymus_Bosch_-_Adoration_of_the_Magi_-_left_panel_-_detail.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 4,
+  "file": "cards/004.webp",
+  "author": "Pieter Bruegel the Elder",
+  "title": "Pieter Bruegel d. Ä. 035",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_d._%C3%84._035.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 5,
+  "file": "cards/005.webp",
+  "author": "Pieter Bruegel the Elder",
+  "title": "Pieter Bruegel d. Ä. 106",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_d._%C3%84._106.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 6,
+  "file": "cards/006.webp",
+  "author": "Aubrey Beardsley (1872 - 1898)",
+  "title": "Aubrey Beardsley - Edgar Poe 2",
+  "source": "https://commons.wikimedia.org/wiki/File:Aubrey_Beardsley_-_Edgar_Poe_2.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 7,
+  "file": "cards/007.webp",
+  "author": "Aubrey Beardsley",
+  "title": "Aubrey Beardsley - Pierrot 4",
+  "source": "https://commons.wikimedia.org/wiki/File:Aubrey_Beardsley_-_Pierrot_4.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 8,
+  "file": "cards/008.webp",
+  "author": "Viktor Vasnetsov",
+  "title": "Vasnetsov Alenushka",
+  "source": "https://commons.wikimedia.org/wiki/File:Vasnetsov_Alenushka.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 9,
+  "file": "cards/009.webp",
+  "author": "Viktor Vasnetsov",
+  "title": "Vasnetsov Snegurochka",
+  "source": "https://commons.wikimedia.org/wiki/File:Vasnetsov_Snegurochka.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 10,
+  "file": "cards/010.webp",
+  "author": "Gustave Doré",
+  "title": "Dore-munchausen-illustration",
+  "source": "https://commons.wikimedia.org/wiki/File:Dore-munchausen-illustration.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 11,
+  "file": "cards/011.webp",
+  "author": "Katsushika Hokusai",
+  "title": "A woman makes a cursing ritual ceremony",
+  "source": "https://commons.wikimedia.org/wiki/File:A_woman_makes_a_cursing_ritual_ceremony.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 12,
+  "file": "cards/012.webp",
+  "author": "Utagawa Kuniyoshi",
+  "title": "Utagawa-Kuniyoshi, Self-Portrait, Shunga album, 1839",
+  "source": "https://commons.wikimedia.org/wiki/File:Utagawa-Kuniyoshi,_Self-Portrait,_Shunga_album,_1839.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 13,
+  "file": "cards/013.webp",
+  "author": "?",
+  "title": "Kuniyoshi Utagawa, Women 19",
+  "source": "https://commons.wikimedia.org/wiki/File:Kuniyoshi_Utagawa,_Women_19.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 14,
+  "file": "cards/014.webp",
+  "author": "Utagawa Kuniyoshi",
+  "title": "Kuniyoshi Utagawa, For cats in different poses",
+  "source": "https://commons.wikimedia.org/wiki/File:Kuniyoshi_Utagawa,_For_cats_in_different_poses.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 15,
+  "file": "cards/015.webp",
+  "author": "Utagawa Kuniyoshi",
+  "title": "Cats forming the caracters for catfish",
+  "source": "https://commons.wikimedia.org/wiki/File:Cats_forming_the_caracters_for_catfish.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 16,
+  "file": "cards/016.webp",
+  "author": "?",
+  "title": "Kuniyoshi Utagawa, Ochanomizu",
+  "source": "https://commons.wikimedia.org/wiki/File:Kuniyoshi_Utagawa,_Ochanomizu.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 17,
+  "file": "cards/017.webp",
+  "author": "?",
+  "title": "Kuniyoshi Utagawa, moon",
+  "source": "https://commons.wikimedia.org/wiki/File:Kuniyoshi_Utagawa,_moon.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 18,
+  "file": "cards/018.webp",
+  "author": "?",
+  "title": "Kuniyoshi Utagawa, Sceleton",
+  "source": "https://commons.wikimedia.org/wiki/File:Kuniyoshi_Utagawa,_Sceleton.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 19,
+  "file": "cards/019.webp",
+  "author": "Gustave Doré",
+  "title": "GustaveDoreParadiseLostSatanProfile",
+  "source": "https://commons.wikimedia.org/wiki/File:GustaveDoreParadiseLostSatanProfile.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 20,
+  "file": "cards/020.webp",
+  "author": "John Bauer",
+  "title": "Moderskärlek - John Bauer 1917",
+  "source": "https://commons.wikimedia.org/wiki/File:Modersk%C3%A4rlek_-_John_Bauer_1917.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 21,
+  "file": "cards/021.webp",
+  "author": "John Bauer",
+  "title": "Rottrollen - John Bauer 1917",
+  "source": "https://commons.wikimedia.org/wiki/File:Rottrollen_-_John_Bauer_1917.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 22,
+  "file": "cards/022.webp",
+  "author": "Ivan Bilibin",
+  "title": "Bilitower",
+  "source": "https://commons.wikimedia.org/wiki/File:Bilitower.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 23,
+  "file": "cards/023.webp",
+  "author": "Ivan Bilibin",
+  "title": "Redsun",
+  "source": "https://commons.wikimedia.org/wiki/File:Redsun.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 24,
+  "file": "cards/024.webp",
+  "author": "Ernst Haeckel",
+  "title": "Haeckel Actiniae",
+  "source": "https://commons.wikimedia.org/wiki/File:Haeckel_Actiniae.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 25,
+  "file": "cards/025.webp",
+  "author": "Original: Ernst Haeckel. Scan: Ragesoss. Cleanup: Ilmari Karonen.",
+  "title": "Haeckel Discomedusae 8",
+  "source": "https://commons.wikimedia.org/wiki/File:Haeckel_Discomedusae_8.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 26,
+  "file": "cards/026.webp",
+  "author": "Ernst Haeckel",
+  "title": "Haeckel Batrachia",
+  "source": "https://commons.wikimedia.org/wiki/File:Haeckel_Batrachia.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 27,
+  "file": "cards/027.webp",
+  "author": "Ernst Haeckel",
+  "title": "Haeckel Prosobranchia",
+  "source": "https://commons.wikimedia.org/wiki/File:Haeckel_Prosobranchia.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 28,
+  "file": "cards/028.webp",
+  "author": "Ernst Haeckel",
+  "title": "Haeckel Chelonia",
+  "source": "https://commons.wikimedia.org/wiki/File:Haeckel_Chelonia.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 29,
+  "file": "cards/029.webp",
+  "author": "Francisco Goya",
+  "title": "Goya - Caprichos (23)",
+  "source": "https://commons.wikimedia.org/wiki/File:Goya_-_Caprichos_(23).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 30,
+  "file": "cards/030.webp",
+  "author": "Francisco Goya",
+  "title": "Goya - Caprichos (26)",
+  "source": "https://commons.wikimedia.org/wiki/File:Goya_-_Caprichos_(26).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 31,
+  "file": "cards/031.webp",
+  "author": "Francisco Goya",
+  "title": "Goya - Caprichos (63)",
+  "source": "https://commons.wikimedia.org/wiki/File:Goya_-_Caprichos_(63).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 32,
+  "file": "cards/032.webp",
+  "author": "John Tenniel (28 février 1820 – 25 février 1914)",
+  "title": "Alice par John Tenniel 09",
+  "source": "https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_09.png",
+  "license": "Public domain"
+ },
+ {
+  "id": 33,
+  "file": "cards/033.webp",
+  "author": "?",
+  "title": "Alice par John Tenniel 11",
+  "source": "https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_11.png",
+  "license": "Public domain"
+ },
+ {
+  "id": 34,
+  "file": "cards/034.webp",
+  "author": "John Tenniel",
+  "title": "Alice par John Tenniel 25",
+  "source": "https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_25.png",
+  "license": "Public domain"
+ },
+ {
+  "id": 35,
+  "file": "cards/035.webp",
+  "author": "John Tenniel",
+  "title": "Alice par John Tenniel 30",
+  "source": "https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_30.png",
+  "license": "Public domain"
+ },
+ {
+  "id": 36,
+  "file": "cards/036.webp",
+  "author": "Kyosai Kawanabe (河鍋 暁斎)",
+  "title": "Kyosai, Yokai image",
+  "source": "https://commons.wikimedia.org/wiki/File:Kyosai,_Yokai_image.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 37,
+  "file": "cards/037.webp",
+  "author": "Gustave Doré",
+  "title": "Paradise Lost 12",
+  "source": "https://commons.wikimedia.org/wiki/File:Paradise_Lost_12.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 38,
+  "file": "cards/038.webp",
+  "author": "Ernst Haeckel",
+  "title": "Haeckel Chiroptera",
+  "source": "https://commons.wikimedia.org/wiki/File:Haeckel_Chiroptera.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 39,
+  "file": "cards/039.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen, Soria Moria",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen,_Soria_Moria.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 40,
+  "file": "cards/040.webp",
+  "author": "Sir John Tenniel",
+  "title": "Alice 05a-1116x1492",
+  "source": "https://commons.wikimedia.org/wiki/File:Alice_05a-1116x1492.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 41,
+  "file": "cards/041.webp",
+  "author": "Walter Crane",
+  "title": "Princess Belle-Etoile 2 - illustration by Walter Crane - Project Gutenberg eText 18344",
+  "source": "https://commons.wikimedia.org/wiki/File:Princess_Belle-Etoile_2_-_illustration_by_Walter_Crane_-_Project_Gutenberg_eText_18344.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 42,
+  "file": "cards/042.webp",
+  "author": "Ivan Bilibin",
+  "title": "Ivan Bilibin Koshchey",
+  "source": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_Koshchey.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 43,
+  "file": "cards/043.webp",
+  "author": "Viktor Vasnetsov",
+  "title": "Viktor Vasnetsov Kashchey the Immortal",
+  "source": "https://commons.wikimedia.org/wiki/File:Viktor_Vasnetsov_Kashchey_the_Immortal.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 44,
+  "file": "cards/044.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Kittelsen - Nøkken (Nasjonalmuseet)2",
+  "source": "https://commons.wikimedia.org/wiki/File:Kittelsen_-_N%C3%B8kken_(Nasjonalmuseet)2.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 45,
+  "file": "cards/045.webp",
+  "author": "Francisco Goya",
+  "title": "Goya-Capricho-43",
+  "source": "https://commons.wikimedia.org/wiki/File:Goya-Capricho-43.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 46,
+  "file": "cards/046.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen Huldra forsvant",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_Huldra_forsvant.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 47,
+  "file": "cards/047.webp",
+  "author": "Viktor Vasnetsov",
+  "title": "Viktor Vasnetsov - Peasant",
+  "source": "https://commons.wikimedia.org/wiki/File:Viktor_Vasnetsov_-_Peasant.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 48,
+  "file": "cards/048.webp",
+  "author": "Pieter Brueghel the Younger",
+  "title": "Circle of Pieter Bruegel the Elder - Winter Landscape with a Bird Trap",
+  "source": "https://commons.wikimedia.org/wiki/File:Circle_of_Pieter_Bruegel_the_Elder_-_Winter_Landscape_with_a_Bird_Trap.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 49,
+  "file": "cards/049.webp",
+  "author": "Gustave Doré",
+  "title": "Gustave Doré - Dante Alighieri - Inferno - Plate 9 (Canto III - Charon)",
+  "source": "https://commons.wikimedia.org/wiki/File:Gustave_Dor%C3%A9_-_Dante_Alighieri_-_Inferno_-_Plate_9_(Canto_III_-_Charon).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 50,
+  "file": "cards/050.webp",
+  "author": "Gustave Doré / Adam Cuerden",
+  "title": "Gustave Doré - The Holy Bible - Plate I, The Deluge",
+  "source": "https://commons.wikimedia.org/wiki/File:Gustave_Dor%C3%A9_-_The_Holy_Bible_-_Plate_I,_The_Deluge.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 51,
+  "file": "cards/051.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen - Vinjefurua",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_Vinjefurua.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 52,
+  "file": "cards/052.webp",
+  "author": "Kawanabe Kyōsai",
+  "title": "Kawanabe kyosai karasu",
+  "source": "https://commons.wikimedia.org/wiki/File:Kawanabe_kyosai_karasu.JPG",
+  "license": "Public domain"
+ },
+ {
+  "id": 53,
+  "file": "cards/053.webp",
+  "author": "Arnold Böcklin",
+  "title": "Böcklin, Arnold - Astolf reitet mit dem Haupte Orills davon -",
+  "source": "https://commons.wikimedia.org/wiki/File:B%C3%B6cklin,_Arnold_-_Astolf_reitet_mit_dem_Haupte_Orills_davon_-.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 54,
+  "file": "cards/054.webp",
+  "author": "Pieter Bruegel the Elder",
+  "title": "Tretkran (Bruegel)",
+  "source": "https://commons.wikimedia.org/wiki/File:Tretkran_(Bruegel).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 55,
+  "file": "cards/055.webp",
+  "author": "Hieronymus Bosch",
+  "title": "Jheronimus Bosch 011",
+  "source": "https://commons.wikimedia.org/wiki/File:Jheronimus_Bosch_011.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 56,
+  "file": "cards/056.webp",
+  "author": "Louis Wain",
+  "title": "Louis Wain - Katzen2",
+  "source": "https://commons.wikimedia.org/wiki/File:Louis_Wain_-_Katzen2.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 57,
+  "file": "cards/057.webp",
+  "author": "Louis Wain",
+  "title": "Louis Wain - Katzen3",
+  "source": "https://commons.wikimedia.org/wiki/File:Louis_Wain_-_Katzen3.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 58,
+  "file": "cards/058.webp",
+  "author": "Louis Wain",
+  "title": "Louis Wain - Katzenklub",
+  "source": "https://commons.wikimedia.org/wiki/File:Louis_Wain_-_Katzenklub.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 59,
+  "file": "cards/059.webp",
+  "author": "Louis Wain",
+  "title": "Louis Wain - Katzenweihnacht",
+  "source": "https://commons.wikimedia.org/wiki/File:Louis_Wain_-_Katzenweihnacht.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 60,
+  "file": "cards/060.webp",
+  "author": "Arnold Böcklin",
+  "title": "Arnold Böcklin Der Krieg",
+  "source": "https://commons.wikimedia.org/wiki/File:Arnold_B%C3%B6cklin_Der_Krieg.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 61,
+  "file": "cards/061.webp",
+  "author": "Arnold Böcklin",
+  "title": "Arnold Böcklin - Die Pest",
+  "source": "https://commons.wikimedia.org/wiki/File:Arnold_B%C3%B6cklin_-_Die_Pest.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 62,
+  "file": "cards/062.webp",
+  "author": "John Tenniel",
+  "title": "John Tenniel Alice and the Knitting Sheep",
+  "source": "https://commons.wikimedia.org/wiki/File:John_Tenniel_Alice_and_the_Knitting_Sheep.jpeg",
+  "license": "Public domain"
+ },
+ {
+  "id": 63,
+  "file": "cards/063.webp",
+  "author": "John Tenniel",
+  "title": "John Tenniel Alice Rows the Sheep",
+  "source": "https://commons.wikimedia.org/wiki/File:John_Tenniel_Alice_Rows_the_Sheep.jpeg",
+  "license": "Public domain"
+ },
+ {
+  "id": 64,
+  "file": "cards/064.webp",
+  "author": "Hieronymus Bosch",
+  "title": "Hieronymus Bosch 053 detail",
+  "source": "https://commons.wikimedia.org/wiki/File:Hieronymus_Bosch_053_detail.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 65,
+  "file": "cards/065.webp",
+  "author": "Walter Crane",
+  "title": "RRH Walter Crane 1875",
+  "source": "https://commons.wikimedia.org/wiki/File:RRH_Walter_Crane_1875.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 66,
+  "file": "cards/066.webp",
+  "author": "Ivan Bilibin",
+  "title": "Ivan Bilibin 020",
+  "source": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_020.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 67,
+  "file": "cards/067.webp",
+  "author": "Ivan Bilibin",
+  "title": "Ivan Bilibin Koshchey big",
+  "source": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_Koshchey_big.jpeg",
+  "license": "Public domain"
+ },
+ {
+  "id": 68,
+  "file": "cards/068.webp",
+  "author": "Ivan Bilibin",
+  "title": "Ivan Bilibin 067",
+  "source": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_067.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 69,
+  "file": "cards/069.webp",
+  "author": "Ivan Bilibin",
+  "title": "Ivan Bilibin 090",
+  "source": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_090.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 70,
+  "file": "cards/070.webp",
+  "author": "Ivan Bilibin",
+  "title": "Ivan Bilibin 100",
+  "source": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_100.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 71,
+  "file": "cards/071.webp",
+  "author": "Ivan Bilibin",
+  "title": "Ivan Bilibin 111",
+  "source": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_111.gif",
+  "license": "Public domain"
+ },
+ {
+  "id": 72,
+  "file": "cards/072.webp",
+  "author": "Ivan Bilibin",
+  "title": "Ivan Bilibin 112",
+  "source": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_112.gif",
+  "license": "Public domain"
+ },
+ {
+  "id": 73,
+  "file": "cards/073.webp",
+  "author": "After Pieter Bruegel the Elder",
+  "title": "Pieter Bruegel de Oude - De val van Icarus",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_de_Oude_-_De_val_van_Icarus.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 74,
+  "file": "cards/074.webp",
+  "author": "Pieter Bruegel the Elder",
+  "title": "Pieter Brueghel the Elder - The Dutch Proverbs - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Brueghel_the_Elder_-_The_Dutch_Proverbs_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 75,
+  "file": "cards/075.webp",
+  "author": "Daderot",
+  "title": "Daruma, Kawanabe Kyosai - Indianapolis Museum of Art - DSC00773",
+  "source": "https://commons.wikimedia.org/wiki/File:Daruma,_Kawanabe_Kyosai_-_Indianapolis_Museum_of_Art_-_DSC00773.JPG",
+  "license": "Public domain"
+ },
+ {
+  "id": 76,
+  "file": "cards/076.webp",
+  "author": "Walter Crane",
+  "title": "Walter Crane, illustration from Beauty and the Beast, 1875",
+  "source": "https://commons.wikimedia.org/wiki/File:Walter_Crane,_illustration_from_Beauty_and_the_Beast,_1875.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 77,
+  "file": "cards/077.webp",
+  "author": "Arthur Rackham",
+  "title": "Arthur Rackham The Valiant Little Tailor",
+  "source": "https://commons.wikimedia.org/wiki/File:Arthur_Rackham_The_Valiant_Little_Tailor.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 78,
+  "file": "cards/078.webp",
+  "author": "Arthur Rackham",
+  "title": "Arthur Rackham Snow White",
+  "source": "https://commons.wikimedia.org/wiki/File:Arthur_Rackham_Snow_White.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 79,
+  "file": "cards/079.webp",
+  "author": "Hans Tegner",
+  "title": "Page 339 of Fairy tales and stories (Andersen, Tegner)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_339_of_Fairy_tales_and_stories_(Andersen,_Tegner).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 80,
+  "file": "cards/080.webp",
+  "author": "Hans Tegner",
+  "title": "Page 341 of Fairy tales and stories (Andersen, Tegner)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_341_of_Fairy_tales_and_stories_(Andersen,_Tegner).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 81,
+  "file": "cards/081.webp",
+  "author": "Hans Tegner",
+  "title": "Page 343 of Fairy tales and stories (Andersen, Tegner)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_343_of_Fairy_tales_and_stories_(Andersen,_Tegner).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 82,
+  "file": "cards/082.webp",
+  "author": "Hans Tegner",
+  "title": "Page 345 of Fairy tales and stories (Andersen, Tegner)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_345_of_Fairy_tales_and_stories_(Andersen,_Tegner).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 83,
+  "file": "cards/083.webp",
+  "author": "Hans Tegner",
+  "title": "Page 346 of Fairy tales and stories (Andersen, Tegner)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_346_of_Fairy_tales_and_stories_(Andersen,_Tegner).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 84,
+  "file": "cards/084.webp",
+  "author": "Hans Tegner",
+  "title": "Page 523 of Fairy tales and stories (Andersen, Tegner)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_523_of_Fairy_tales_and_stories_(Andersen,_Tegner).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 85,
+  "file": "cards/085.webp",
+  "author": "Hans Tegner",
+  "title": "Page 374 of Fairy tales and stories (Andersen, Tegner)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_374_of_Fairy_tales_and_stories_(Andersen,_Tegner).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 86,
+  "file": "cards/086.webp",
+  "author": "Hans Tegner",
+  "title": "Page 387 of Fairy tales and stories (Andersen, Tegner)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_387_of_Fairy_tales_and_stories_(Andersen,_Tegner).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 87,
+  "file": "cards/087.webp",
+  "author": "Arthur Rackham",
+  "title": "Arthur Rackham Maid Maleen1",
+  "source": "https://commons.wikimedia.org/wiki/File:Arthur_Rackham_Maid_Maleen1.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 88,
+  "file": "cards/088.webp",
+  "author": "Sidney Sime",
+  "title": "Romance Comes Down Out of Hilly Woodlands",
+  "source": "https://commons.wikimedia.org/wiki/File:Romance_Comes_Down_Out_of_Hilly_Woodlands.jpeg",
+  "license": "Public domain"
+ },
+ {
+  "id": 89,
+  "file": "cards/089.webp",
+  "author": "Utagawa Kuniyoshi",
+  "title": "Utagawa-Kuniyoshi-the-night-attack",
+  "source": "https://commons.wikimedia.org/wiki/File:Utagawa-Kuniyoshi-the-night-attack.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 90,
+  "file": "cards/090.webp",
+  "author": "Follower of Hieronymus Bosch",
+  "title": "The Temptation of St Anthony (Bosch)",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Temptation_of_St_Anthony_(Bosch).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 91,
+  "file": "cards/091.webp",
+  "author": "Aubrey Vincent Beardsley (21 August 1872 – 16 March 1898)",
+  "title": "Aubrey Beardsley - Masquerade",
+  "source": "https://commons.wikimedia.org/wiki/File:Aubrey_Beardsley_-_Masquerade.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 92,
+  "file": "cards/092.webp",
+  "author": "Pieter Bruegel the Elder",
+  "title": "Pieter Bruegel the Elder - Big Fish Eat Little Fish, 1556 - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Big_Fish_Eat_Little_Fish,_1556_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 93,
+  "file": "cards/093.webp",
+  "author": "Pieter Bruegel the Elder",
+  "title": "Pieter Bruegel the Elder - The Fall of the Rebel Angels - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_The_Fall_of_the_Rebel_Angels_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 94,
+  "file": "cards/094.webp",
+  "author": "Pieter Bruegel the Elder",
+  "title": "Pieter Bruegel the Elder - The Tower of Babel (Vienna) - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_(Vienna)_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 95,
+  "file": "cards/095.webp",
+  "author": "Arnold Böcklin",
+  "title": "Arnold Böcklin - Quell in einer Felsschlucht - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Arnold_B%C3%B6cklin_-_Quell_in_einer_Felsschlucht_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 96,
+  "file": "cards/096.webp",
+  "author": "Pieter Bruegel the Elder",
+  "title": "Pieter Bruegel the Elder - Hunters in the Snow (Winter) - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_(Winter)_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 97,
+  "file": "cards/097.webp",
+  "author": "John Bauer",
+  "title": "John Bauer - The Princess and the Trolls - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:John_Bauer_-_The_Princess_and_the_Trolls_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 98,
+  "file": "cards/098.webp",
+  "author": "Jacques Callot",
+  "title": "Jacques Callot - Dwarf with mask",
+  "source": "https://commons.wikimedia.org/wiki/File:Jacques_Callot_-_Dwarf_with_mask.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 99,
+  "file": "cards/099.webp",
+  "author": "Jacques Callot",
+  "title": "Jacques Callot - The Hunchback",
+  "source": "https://commons.wikimedia.org/wiki/File:Jacques_Callot_-_The_Hunchback.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 100,
+  "file": "cards/100.webp",
+  "author": "John Bauer",
+  "title": "John Bauer - Princess Tuvstarr gazing down into the dark waters of the forest tarn. - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:John_Bauer_-_Princess_Tuvstarr_gazing_down_into_the_dark_waters_of_the_forest_tarn._-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 101,
+  "file": "cards/101.webp",
+  "author": "Odilon Redon",
+  "title": "Odilon Redon - Buddha - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Odilon_Redon_-_Buddha_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 102,
+  "file": "cards/102.webp",
+  "author": "Gustave Moreau",
+  "title": "Gustave Moreau - Paysage",
+  "source": "https://commons.wikimedia.org/wiki/File:Gustave_Moreau_-_Paysage.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 103,
+  "file": "cards/103.webp",
+  "author": "Pieter Bruegel (I)",
+  "title": "Pieter Bruegel (1565) Fall of the Magician",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_(1565)_Fall_of_the_Magician.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 104,
+  "file": "cards/104.webp",
+  "author": "Albrecht Dürer",
+  "title": "Albrecht Dürer - Melencolia I - Google Art Project ( AGDdr3EHmNGyA)",
+  "source": "https://commons.wikimedia.org/wiki/File:Albrecht_D%C3%BCrer_-_Melencolia_I_-_Google_Art_Project_(_AGDdr3EHmNGyA).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 105,
+  "file": "cards/105.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen - The Ash Lad and the Troll - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_The_Ash_Lad_and_the_Troll_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 106,
+  "file": "cards/106.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen - The Princess picking Lice from the Troll - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_The_Princess_picking_Lice_from_the_Troll_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 107,
+  "file": "cards/107.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen - The twelve Wild Ducks - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_The_twelve_Wild_Ducks_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 108,
+  "file": "cards/108.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen - The Ash Lad poking in the Ashes - Google Art Project",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_The_Ash_Lad_poking_in_the_Ashes_-_Google_Art_Project.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 109,
+  "file": "cards/109.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen - Fossegrimen",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_Fossegrimen.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 110,
+  "file": "cards/110.webp",
+  "author": "Sidney Sime",
+  "title": "The Ship of Yoharneth",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Ship_of_Yoharneth.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 111,
+  "file": "cards/111.webp",
+  "author": "Sidney Sime",
+  "title": "The Soul of Andelsprutz",
+  "source": "https://commons.wikimedia.org/wiki/File:The_Soul_of_Andelsprutz.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 112,
+  "file": "cards/112.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen - Skovtrold (1899)",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_Skovtrold_(1899).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 113,
+  "file": "cards/113.webp",
+  "author": "Odilon Redon",
+  "title": "Odilon Redon - L'oeuf 01",
+  "source": "https://commons.wikimedia.org/wiki/File:Odilon_Redon_-_L%27oeuf_01.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 114,
+  "file": "cards/114.webp",
+  "author": "John Bauer",
+  "title": "Sjoekungen by John Bauer 1911",
+  "source": "https://commons.wikimedia.org/wiki/File:Sjoekungen_by_John_Bauer_1911.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 115,
+  "file": "cards/115.webp",
+  "author": "Theodor Kittelsen",
+  "title": "Theodor Kittelsen - Juletreet",
+  "source": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_Juletreet.jpeg",
+  "license": "Public domain"
+ },
+ {
+  "id": 116,
+  "file": "cards/116.webp",
+  "author": "William Blake, or after him.",
+  "title": "Page 39 illustration in William Blake (Chesterton)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_39_illustration_in_William_Blake_(Chesterton).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 117,
+  "file": "cards/117.webp",
+  "author": "William Blake, or after him.",
+  "title": "Page 169 illustration in William Blake (Chesterton)",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_169_illustration_in_William_Blake_(Chesterton).png",
+  "license": "Public domain"
+ },
+ {
+  "id": 118,
+  "file": "cards/118.webp",
+  "author": "Pieter Bruegel the Elder, (original image edited by ZorróAszter)",
+  "title": "Pieter Bruegel the Elder - Hunters in the Snow (Detail, Chimney Fire)",
+  "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_(Detail,_Chimney_Fire).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 119,
+  "file": "cards/119.webp",
+  "author": "Walter Crane",
+  "title": "Walter Crane - The Mirror",
+  "source": "https://commons.wikimedia.org/wiki/File:Walter_Crane_-_The_Mirror.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 120,
+  "file": "cards/120.webp",
+  "author": "Gustave Doré",
+  "title": "Don Quijote Illustration by Gustave Dore VIIII",
+  "source": "https://commons.wikimedia.org/wiki/File:Don_Quijote_Illustration_by_Gustave_Dore_VIIII.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 121,
+  "file": "cards/121.webp",
+  "author": "Gustave Doré",
+  "title": "Don Quijote Illustration by Gustave Dore VIII",
+  "source": "https://commons.wikimedia.org/wiki/File:Don_Quijote_Illustration_by_Gustave_Dore_VIII.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 122,
+  "file": "cards/122.webp",
+  "author": "Gustave Doré / Héliodore Pisan",
+  "title": "Don Quijote Illustration by Gustave Dore VII",
+  "source": "https://commons.wikimedia.org/wiki/File:Don_Quijote_Illustration_by_Gustave_Dore_VII.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 123,
+  "file": "cards/123.webp",
+  "author": "Gustave Doré",
+  "title": "Don Quijote Illustration by Gustave Dore X",
+  "source": "https://commons.wikimedia.org/wiki/File:Don_Quijote_Illustration_by_Gustave_Dore_X.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 124,
+  "file": "cards/124.webp",
+  "author": "Heinrich Kley (1863-1945)",
+  "title": "Heinrich Kley - Das Gerüst am Verkehrsministerium in München - Jugend 1911",
+  "source": "https://commons.wikimedia.org/wiki/File:Heinrich_Kley_-_Das_Ger%C3%BCst_am_Verkehrsministerium_in_M%C3%BCnchen_-_Jugend_1911.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 125,
+  "file": "cards/125.webp",
+  "author": "Ivan Bilibin",
+  "title": "Conte du petit poisson d'or (Bilibin, 1933, priv.coll)",
+  "source": "https://commons.wikimedia.org/wiki/File:Conte_du_petit_poisson_d%27or_(Bilibin,_1933,_priv.coll).jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 126,
+  "file": "cards/126.webp",
+  "author": "John Bauer",
+  "title": "Brother St. Martin and the Three Trolls (John Bauer) - Nationalmuseum - 24306",
+  "source": "https://commons.wikimedia.org/wiki/File:Brother_St._Martin_and_the_Three_Trolls_(John_Bauer)_-_Nationalmuseum_-_24306.tif",
+  "license": "Public domain"
+ },
+ {
+  "id": 127,
+  "file": "cards/127.webp",
+  "author": "Heinrich Kley",
+  "title": "Kley Heinrich - A Hot Evening Meal",
+  "source": "https://commons.wikimedia.org/wiki/File:Kley_Heinrich_-_A_Hot_Evening_Meal.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 128,
+  "file": "cards/128.webp",
+  "author": "Arthur Rackham",
+  "title": "Arthur Rackham Little Miss Muffet",
+  "source": "https://commons.wikimedia.org/wiki/File:Arthur_Rackham_Little_Miss_Muffet.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 129,
+  "file": "cards/129.webp",
+  "author": "Sidney H. Sime, G. Allen &amp; sons (publishers)",
+  "title": "Page 140--The Sword of Welleran",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_140--The_Sword_of_Welleran.png",
+  "license": "Public domain"
+ },
+ {
+  "id": 130,
+  "file": "cards/130.webp",
+  "author": "Sidney H. Sime, G. Allen &amp; sons (publishers)",
+  "title": "Page 134--The Sword of Welleran",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_134--The_Sword_of_Welleran.png",
+  "license": "Public domain"
+ },
+ {
+  "id": 131,
+  "file": "cards/131.webp",
+  "author": "Sidney H. Sime, G. Allen &amp; sons (publishers)",
+  "title": "Page 112--The Sword of Welleran",
+  "source": "https://commons.wikimedia.org/wiki/File:Page_112--The_Sword_of_Welleran.png",
+  "license": "Public domain"
+ },
+ {
+  "id": 132,
+  "file": "cards/132.webp",
+  "author": "Arthur Rackham",
+  "title": "Arthur Rackham Sleeping Beauty 07",
+  "source": "https://commons.wikimedia.org/wiki/File:Arthur_Rackham_Sleeping_Beauty_07.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 133,
+  "file": "cards/133.webp",
+  "author": "Utagawa Kuniyoshi",
+  "title": "Utagawa Kuniyoshi Nichiren in the snow",
+  "source": "https://commons.wikimedia.org/wiki/File:Utagawa_Kuniyoshi_Nichiren_in_the_snow.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 134,
+  "file": "cards/134.webp",
+  "author": "Arnold Böcklin",
+  "title": "Böcklin Arnold Landschaft@Nieders. Landesmuseum20170622",
+  "source": "https://commons.wikimedia.org/wiki/File:B%C3%B6cklin_Arnold_Landschaft@Nieders._Landesmuseum20170622.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 135,
+  "file": "cards/135.webp",
+  "author": "Sidney Sime (1865 – 1941)",
+  "title": "Sidney herbert sime the apocalypse ii 1-7",
+  "source": "https://commons.wikimedia.org/wiki/File:Sidney_herbert_sime_the_apocalypse_ii_1-7.jpg",
+  "license": "Public domain"
+ },
+ {
+  "id": 136,
+  "file": "cards/136.webp",
+  "author": "Kawanabe Kyōsai",
+  "title": "Eating Kaki Acrobatically, Kawanabe Kyōsai, 1880",
+  "source": "https://commons.wikimedia.org/wiki/File:Eating_Kaki_Acrobatically,_Kawanabe_Ky%C5%8Dsai,_1880.jpg",
+  "license": "Public domain"
+ }
+]
