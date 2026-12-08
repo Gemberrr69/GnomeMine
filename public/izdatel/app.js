@@ -314,7 +314,8 @@ function cellDlg() {
   let btns = '';
   if (mine) {
     if (c.kind === 'game') btns += `<button class="acc" data-u="1" ${o.lvl >= 4 ? 'disabled' : ''}>${o.lvl >= 3 ? 'Ремастер' : 'Выпустить DLC'} (${$(c.up)})</button><button data-u="-1" ${o.lvl ? '' : 'disabled'}>Продать обновление (+${$(Math.floor(c.up / 2))})</button>`;
-    btns += o.mort ? `<button data-m="0">Выкупить (${$(Math.ceil(c.price * 0.55))})</button>` : `<button data-m="1">Заложить (+${$(Math.floor(c.price / 2))})</button>`;
+    const upg = c.group && GROUPS[c.group].cells.some((x) => g.own[x]?.lvl > 0);
+    btns += o.mort ? `<button data-m="0" ${me.money < Math.ceil(c.price * 0.55) ? 'disabled' : ''}>Выкупить (${$(Math.ceil(c.price * 0.55))})</button>` : `<button data-m="1" ${upg ? 'disabled title="Сначала продай обновления в жанре"' : ''}>Заложить (+${$(Math.floor(c.price / 2))})</button>`;
   } else if (o && o.by !== g.meId && g.phase === 'playing') btns += `<button class="acc" data-t="${o.by}">Предложить сделку</button>`;
   modal(`<div class="ccard"><div class="head" style="--g:${col}">${gameIcon(i, true)}<div class="grow"><h2>${esc(c.name)}</h2><div class="muted">${c.group ? GROUPS[c.group].name : c.kind === 'store' ? 'Магазин' : c.kind === 'service' ? 'Сервис' : ''}${c.price ? ' · ' + $(c.price) : c.tax ? ' · налог ' + $(c.tax) : ''}</div></div></div>
     <div class="bd">${c.price ? `<table class="rent">${rentRows(i)}</table>
