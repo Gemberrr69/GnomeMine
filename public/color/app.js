@@ -912,6 +912,12 @@ function bindGame() {
     bindPen(pad, {
       style: (rb) => (S.tool === 'fill' && !rb ? { fill: true } : { c: S.color, w: SIZES[S.size] * (S.tool === 'eraser' || rb ? ERASE_K : 1), e: S.tool === 'eraser' || rb }),
       done: (s, cont) => { S.stash = null; S.mine.strokes.push(s); pushInk(S.mine.strokes.length - 1, [s]); if (cont) renderInto(pad, S.mine.strokes); else if (q('unclear')) renderTools(); },
+      // как в оригинале: незаконченная линия уходит остальным каждые 0,1 с, а не только когда отпускаешь кисть
+      live: (p) => {
+        const now = Date.now(); if (now - (S.liveAt || 0) < 100 || !S.pen) return; S.liveAt = now;
+        const { cv, ...cur } = S.pen;
+        pushInk(S.mine.strokes.length, [{ ...cur, p: p.slice() }], true);
+      },
       fill: (x, y) => { const s = { k: 'f', x, y, c: S.color }; S.stash = null; S.mine.strokes.push(s); floodFill(pad.getContext('2d', { willReadFrequently: true }), x, y, S.color); pushInk(S.mine.strokes.length - 1, [s]); },
     });
   }
@@ -971,10 +977,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 // отправка своего рисунка: start - с какого штриха заменить
-function pushInk(start, tail) {
+function pushInk(start, tail, partial = false) {
   const g = S.g;
-  const msg = { type: 'ink', start, tail, round: g.round, game: g.game };
-  document.querySelectorAll(`.tgrid canvas[data-pid="${g.meId}"]`).forEach((cv) => renderInto(cv, S.mine.strokes));
+  const msg = { type: 'ink', start, tail, round: g.round, game: g.game, ...(partial ? { partial: 1 } : {}) };
+  const shown = partial ? S.mine.strokes.concat(tail) : S.mine.strokes;
+  document.querySelectorAll(`.tgrid canvas[data-pid="${g.meId}"]`).forEach((cv) => renderInto(cv, shown));
   if (S.ws?.readyState === 1) S.ws.send(JSON.stringify(msg)); else S.unsent = true;
 }
 function flushInk() { S.unsent = false; if (S.g?.phase === 'draw') pushInk(0, S.mine.strokes); }

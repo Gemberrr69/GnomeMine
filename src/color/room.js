@@ -270,10 +270,10 @@ export class ColorRoom extends DurableObject {
 
     switch (msg.type) {
       case 'ink': // свой рисунок: сохраняем и сразу показываем остальным (как в оригинале; с «подсмотром» - только подсматривающим и выбывшим)
-        if (this.limited(token + ':i', 2000, 30)) return;
+        if (this.limited(token + ':i', 2000, 60)) return;
         err = ink(s, p, msg);
         if (err) return this.send(ws, { type: 'error', text: err });
-        await this.save();
+        if (!msg.partial) await this.save(); // незаконченную линию не сохраняем, её заменит законченная
         this.relayInk(p, msg.start | 0, ws);
         return;
       case 'live': { // общий холст: штрих в процессе - остальным сразу, без сохранения
