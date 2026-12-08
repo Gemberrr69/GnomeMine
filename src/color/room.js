@@ -190,15 +190,14 @@ export class ColorRoom extends DurableObject {
       if (m.laps !== undefined && [1, 2, 3].includes(m.laps)) { cur.laps = m.laps; cur.lapsAuto = false; }
       set('voteTime', step5('voteTime'));
       set('killTime', step5('killTime'));
-      for (const k of ['impAuto', 'drawAuto', 'lapsAuto', 'lastGuess', 'reveal', 'peek', 'shrink', 'ghost', 'talk', 'voice']) set(k, bool);
+      for (const k of ['impAuto', 'drawAuto', 'lapsAuto', 'lastGuess', 'reveal', 'peek', 'shrink', 'ghost', 'talk']) set(k, bool);
       if (m.cap !== undefined) {
         const v = m.cap | 0;
         if (v < MIN_P || v > MAX_P) return `Лимит от ${MIN_P} до ${MAX_P}`;
         if (v < s.players.length) return 'В группе уже больше игроков';
         cur.cap = v; s.maxPlayers = v;
       }
-      if (bool(m.open) && m.open !== s.isPublic) { s.isPublic = m.open; if (m.open) cur.voice = false; }
-      if (!cur.voice) for (const q of s.players) q.voice = false;
+      if (bool(m.open) && m.open !== s.isPublic) s.isPublic = m.open;
       followGroup(s);
     } else if (Object.keys(m).some((k) => !['type', 'testMode', 'botDelay'].includes(k))) return 'Настройки меняются в лобби';
     if (typeof m.testMode === 'boolean') {
@@ -282,18 +281,6 @@ export class ColorRoom extends DurableObject {
         if (!st) return;
         for (const w of this.sockets(ws)) if (w.deserializeAttachment()?.token) this.send(w, { type: 'live', by: p.id, p: st.p });
         return;
-      }
-      case 'rtc': { // голосовой чат: пересылка сигналов WebRTC другому игроку, без сохранения
-        const t = s.players.find((q) => q.id === msg.to);
-        if (!t || !p.voice || !t.voice || !s.settings.voice || s.isPublic || this.limited(token + ':r', 5000, 60)) return;
-        const data = JSON.stringify(msg.data ?? null); if (data.length > 20000) return;
-        for (const w of this.sockets()) if (w.deserializeAttachment()?.token === t.token) this.send(w, { type: 'rtc', from: p.id, data: msg.data });
-        return;
-      }
-      case 'voice': {
-        if (msg.on && (!s.settings.voice || s.isPublic)) { err = 'Голосовой чат выключен в этой комнате'; break; }
-        p.voice = !!msg.on;
-        break;
       }
       case 'chat': {
         const text = clean(msg.text, 240); if (!text) return;
@@ -412,7 +399,6 @@ export class ColorRoom extends DurableObject {
     const gone = g.deserializeAttachment()?.token;
     g.serializeAttachment({ token: null });
     const c = this.conn(g);
-    for (const q of this.st.players) if (q.token === gone && !c.has(gone)) q.voice = false;
     this.dropOffline(c); this.fixHost(c);
     if (this.humans(g).size === 0) this.st.emptySince = Date.now();
     await this.save(); await this.schedule(); await this.report(false, g); this.broadcast(g);

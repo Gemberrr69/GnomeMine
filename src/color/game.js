@@ -18,7 +18,7 @@ export const MAX_IMP = 3, MIN_P = 3, MAX_P = 12;
 export const defaultSettings = () => ({
   cap: 12, mode: 'classic', src: 'write', pack: 'everyday', hint: 'letters', vote: 'most',
   imp: 1, impAuto: true, drawTime: 60, drawAuto: true, voteTime: 45, killTime: 15, laps: 2, lapsAuto: true,
-  lastGuess: false, reveal: false, peek: false, shrink: false, ghost: false, talk: false, voice: true, testMode: false,
+  lastGuess: false, reveal: false, peek: false, shrink: false, ghost: false, talk: false, testMode: false,
 });
 export const MORE_RULES = ['vote', 'reveal', 'lastGuess', 'hint', 'ghost', 'shrink', 'peek', 'talk', 'laps'];
 export const recImp = (n) => (n <= 7 ? 1 : 2);
@@ -595,7 +595,7 @@ export function viewFor(st, token, connected) {
         if (p === me) role = twins ? null : p.role; // близнец не знает, что он близнец
         else if (me.role === 'imp' && p.role === 'imp' && !twins && alive(me)) role = 'imp';
       }
-      return { id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.virtual ? p.ctrl || 'host' : undefined, alive: alive(p), left: !!p.left, role, avv: p.avv || 0, voice: !!p.voice && !!s.voice && !st.isPublic,
+      return { id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.virtual ? p.ctrl || 'host' : undefined, alive: alive(p), left: !!p.left, role, avv: p.avv || 0,
         sent: ph === 'prompt' ? !!st.subs?.[p.id] : undefined, ready: ph === 'role' ? !!st.ready?.[p.id] : undefined, voted: ph === 'vote' ? st.ballots?.[p.id] != null : undefined };
     }),
     log: (st.log || []).slice(-40),
