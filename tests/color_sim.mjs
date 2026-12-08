@@ -1,5 +1,5 @@
 // Прогон Colorist ботами без сервера: node tests/color_sim.mjs [игроков] [партий] [режим|all]
-import { newGame, submitPrompt, markReady, ink, stroke, vote, pick, suspect, kill, killPick, guess, timeout, viewFor, removePlayer, defaultSettings, drawer, replayControl, MODES } from '../src/color/game.js';
+import { newGame, submitPrompt, markReady, ink, peek, stroke, vote, pick, suspect, kill, killPick, guess, timeout, viewFor, removePlayer, defaultSettings, drawer, replayControl, MODES } from '../src/color/game.js';
 import { scribble, botPrompt, botVote, botKill, botGuess, botSuspect } from '../src/color/bot.js';
 import { buildStory } from '../public/color/story.js';
 
@@ -63,7 +63,13 @@ for (const mode of modes) {
   for (const p of st.players) markReady(st, p);
   timeout(st);
   ink(st, st.players[0], { start: 0, tail: scribble(2), round: 0, game: st.gameNo });
-  if (Object.keys(viewFor(st, st.players[1].token, new Set()).drawings).length !== 1) fail('leak', 'чужие рисунки во время рисования');
+  // как в оригинале: чужие рисунки видны сразу, а с правилом «подсмотр» скрыты, пока не подсматриваешь
+  if (!(viewFor(st, st.players[1].token, new Set()).drawings[st.players[0].id] || []).length) fail('view', 'чужие рисунки не видны во время рисования');
+  st.settings.peek = true;
+  if (Object.keys(viewFor(st, st.players[1].token, new Set()).drawings).length !== 1) fail('leak', 'с подсмотром чужие рисунки видны без подсмотра');
+  peek(st, st.players[1]);
+  if (!(viewFor(st, st.players[1].token, new Set()).drawings[st.players[0].id] || []).length) fail('view', 'подсмотр не показывает рисунки');
+  st.settings.peek = false;
 }
 console.log(errors ? `ОШИБОК: ${errors}` : 'ошибок нет');
 process.exit(errors ? 1 : 0);

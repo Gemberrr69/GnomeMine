@@ -155,3 +155,7 @@ details summary { cursor: pointer; font-family: 'PT Sans Narrow'; font-size: 19p
 .rpc .seg button { min-width: 44px; }
 .localrp { position: fixed; inset: 0; background: var(--bg); z-index: 35; overflow-y: auto; }
 .bthumb { width: 90px; height: 61px; border: 1px solid var(--line); border-radius: 3px; flex: none; }
+.gallery.others { margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.gallery.others .tile .nm { font-size: 12px; }
+.gallery.others.hidden .paper { visibility: hidden; background: transparent; }
+.gallery.others.hidden .zoom { display: none; }

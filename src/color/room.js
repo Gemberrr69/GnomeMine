@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 // Комната Colorist (Durable Object ColorRoom, binding COLOR). Лобби - общий Lobby с именем 'color'.
-import { newGame, submitPrompt, unseal, markReady, ink, peek, stroke, vote, pick, suspect, kill, killPick, guess, timeout, viewFor, removePlayer, defaultSettings, minPlayers, drawer, letterStage, MODES, packValid, liveStroke, replayControl, returnToLobby, followGroup, isEnding, quiet, spectating, TIMER_LIMITS, MAX_IMP, MIN_P, MAX_P } from './game.js';
+import { newGame, submitPrompt, unseal, markReady, ink, peek, stroke, vote, pick, suspect, kill, killPick, guess, timeout, viewFor, removePlayer, defaultSettings, minPlayers, drawer, letterStage, MODES, packValid, liveStroke, seesDrawings, replayControl, returnToLobby, followGroup, isEnding, quiet, spectating, TIMER_LIMITS, MAX_IMP, MIN_P, MAX_P } from './game.js';
 import { scribble, botPrompt, botVote, botKill, botGuess, botSuspect } from './bot.js';
 
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -77,6 +77,15 @@ export class ColorRoom extends DurableObject {
   sendHistory(ws) { const s = this.st; if (!isEnding(s.phase)) return; this.send(ws, { type: 'history', game: s.gameNo, history: s.history }); }
   pushHistory() { const s = this.st; if (!isEnding(s.phase) || this.histSent === s.gameNo) return; this.histSent = s.gameNo; for (const w of this.sockets()) if (w.deserializeAttachment()?.token) this.sendHistory(w); }
   avatars() { return Object.fromEntries(this.st.players.filter((p) => p.av).map((p) => [p.id, p.av])); }
+  relayInk(p, start, from) {
+    const s = this.st, tail = (s.drawings[p.id] || []).slice(start);
+    for (const w of this.sockets()) {
+      if (w === from) continue;
+      const t = w.deserializeAttachment()?.token; if (!t) continue;
+      const v = s.players.find((q) => q.token === t);
+      if (v && v.id !== p.id && seesDrawings(s, v)) this.send(w, { type: 'ink', id: p.id, start, tail, round: s.round });
+    }
+  }
   broadcast(except) {
     this.pushHistory();
     const c = this.conn(except);
@@ -260,11 +269,12 @@ export class ColorRoom extends DurableObject {
     let err = null; const before = s.phase;
 
     switch (msg.type) {
-      case 'ink': // свой рисунок: сохраняем, остальным не рассылаем (рисунки скрыты до голосования)
+      case 'ink': // свой рисунок: сохраняем и сразу показываем остальным (как в оригинале; с «подсмотром» - только подсматривающим и выбывшим)
         if (this.limited(token + ':i', 2000, 30)) return;
         err = ink(s, p, msg);
         if (err) return this.send(ws, { type: 'error', text: err });
         await this.save();
+        this.relayInk(p, msg.start | 0, ws);
         return;
       case 'live': { // общий холст: штрих в процессе - остальным сразу, без сохранения
         if (drawer(s) !== p.id || this.limited(token + ':l', 1000, 20)) return;

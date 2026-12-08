@@ -185,11 +185,13 @@ function pngOf(strokes, name) {
   paintAll(wctx, strokes);
   work.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `colorist-${(name || 'рисунок').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 40)}.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
 }
-function inspect(strokes, caption) {
+function inspect(strokes, caption, pid = null) {
+  S.zoomId = pid;
   modal(`<div class="bd col"><div class="row"><b class="grow">${esc(caption || '')}</b><button class="sm ghost" id="x">✕</button></div><div class="paper"><canvas width="${W}" height="${H}" id="big"></canvas></div><button id="sv">Сохранить картинку</button></div>`, (r, c) => {
     renderInto(r.querySelector('#big'), strokes);
-    r.querySelector('#x').onclick = c; r.querySelector('.ov').onclick = (e) => e.target.classList.contains('ov') && c();
-    r.querySelector('#sv').onclick = () => pngOf(strokes, caption);
+    const close = () => { S.zoomId = null; c(); };
+    r.querySelector('#x').onclick = close; r.querySelector('.ov').onclick = (e) => e.target.classList.contains('ov') && close();
+    r.querySelector('#sv').onclick = () => pngOf(pid && S.g?.drawings?.[pid] || strokes, caption);
   }, 'wide');
 }
 
@@ -413,6 +415,13 @@ function onMsg(m) {
     if (cv && !S.pen) { renderInto(cv, S.g.shared || []); strokeOn(cv.getContext('2d'), { c: S.g.inks?.[m.by] || '#2d2638', w: 9, p: m.p }); }
     return;
   }
+  if (m.type === 'ink') {
+    const g = S.g; if (!g || m.round !== g.round || !g.drawings) return;
+    const d = (g.drawings[m.id] ||= []); d.length = Math.min(d.length, m.start); d.push(...(m.tail || []));
+    if (!hidingOthers()) document.querySelectorAll(`canvas[data-pid="${m.id}"]`).forEach((cv) => renderInto(cv, d));
+    if (S.zoomId === m.id) { const cv = document.getElementById('big'); if (cv) renderInto(cv, d); }
+    return;
+  }
   if (m.type !== 'state') return;
   ls.set('clr_in_' + S.code, '1');
   const prev = S.g;
@@ -621,6 +630,17 @@ function tileHTML(id, opts = {}) {
     <button class="zoom" data-z="${id}" title="Рассмотреть">⤢</button>
     <div class="paper"><canvas data-pid="${id}" width="500" height="340"></canvas></div><div class="nm">${avHTML(id, 18)}${esc(p?.name || '?')}${opts.note || ''}</div></div>`;
 }
+// во время рисования: чужие рисунки вживую под своим холстом (с «подсмотром» - скрыты, пока не подсматриваешь)
+const hidingOthers = () => { const g = S.g; return !!g.peek && g.phase === 'draw' && !!me()?.alive && !(g.peek.until > Date.now() + S.off); };
+function othersHTML() {
+  const g = S.g, hide = hidingOthers(), cnt = g.peek?.counts || {};
+  const others = g.players.filter((p) => p.alive && p.id !== g.meId);
+  if (!others.length) return '';
+  return `<div class="gallery others ${hide ? 'hidden' : ''}">${others.map((p) => {
+    const n = cnt[p.id] || 0, stamp = [hide ? 'скрыто' : '', g.peek && n ? `подсмотрел ${n}×` : ''].filter(Boolean).join(' · ');
+    return tileHTML(p.id, { note: stamp ? ` <span class="muted">${stamp}</span>` : '' });
+  }).join('')}</div>`;
+}
 function paintTiles(drawings, root = document) { root.querySelectorAll('canvas[data-pid]').forEach((cv) => renderInto(cv, drawings?.[cv.dataset.pid] || [])); }
 function ballotsHTML(r) {
   if (!r) return '';
@@ -661,7 +681,7 @@ function mainHTML() {
   if (ph === 'draw') {
     if (sp) return `${promptBar()}<div class="muted" style="text-align:center;font-size:13px">Нажми на рисунок, чтобы тайно отметить подозрение.</div><div class="gallery">${g.players.filter((p) => p.alive).map((p) => tileHTML(p.id)).join('')}</div>`;
     return `${g.infectedNow ? '<div class="bigmsg" style="padding:10px;border-color:var(--red)"><b>Тебя заразили!</b> Теперь ты на стороне нулевого пациента и загадку не видишь.</div>' : ''}${promptBar()}
-      ${m?.alive ? `<div class="paper mine" id="padwrap"><canvas id="pad" width="${W}" height="${H}"></canvas></div>` : ''}`;
+      ${m?.alive ? `<div class="paper mine" id="padwrap"><canvas id="pad" width="${W}" height="${H}"></canvas></div>${othersHTML()}` : ''}`;
   }
   if (ph === 'turns') {
     return `${promptBar()}<div class="paper ${g.turn?.drawer === g.meId ? 'mine' : ''}"><canvas id="shared" width="${W}" height="${H}"></canvas></div>
@@ -778,7 +798,7 @@ function bindGame() {
   if (q('clear')) q('clear').onclick = () => { if (!S.mine.strokes.length) return; S.stash = S.mine.strokes; S.mine.strokes = []; renderInto(q('pad'), []); pushInk(0, []); renderTools(); };
   if (q('unclear')) q('unclear').onclick = () => { if (!S.stash) return; S.mine.strokes = S.stash; S.stash = null; renderInto(q('pad'), S.mine.strokes); pushInk(0, S.mine.strokes); renderTools(); };
   if (q('pk')) q('pk').onclick = () => send({ type: 'peek' });
-  if (g.phase === 'draw' && g.peek && g.peek.until > Date.now() + S.off && me()?.alive) showPeek();
+  if (g.phase === 'draw' && g.peek && g.peek.until > Date.now() + S.off && me()?.alive) { clearTimeout(peekTimer); peekTimer = setTimeout(() => { if (S.g?.phase === 'draw' && !S.pen) renderGame(); }, g.peek.until - (Date.now() + S.off) + 50); }
   // общий холст
   const sh = q('shared');
   if (sh) {
@@ -790,8 +810,9 @@ function bindGame() {
         live: (p) => { if (Date.now() - lastSent > 120) { lastSent = Date.now(); send({ type: 'live', p }); } } });
     }
   }
-  paintTiles(g.drawings);
-  document.querySelectorAll('[data-z]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); inspect(g.drawings?.[b.dataset.z] || [], pname(b.dataset.z)); }));
+  if (!hidingOthers()) paintTiles(g.drawings);
+  document.querySelectorAll('[data-z]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); if (hidingOthers() && b.dataset.z !== g.meId) return; inspect(g.drawings?.[b.dataset.z] || [], pname(b.dataset.z), b.dataset.z); }));
+  if (g.phase === 'draw' && !spect()) document.querySelectorAll('.others .tile[data-v]').forEach((el) => (el.onclick = () => { if (!hidingOthers()) inspect(g.drawings?.[el.dataset.v] || [], pname(el.dataset.v), el.dataset.v); }));
   // голосование и подозрения
   if (g.phase === 'vote' && me()?.alive) {
     document.querySelectorAll('[data-v]').forEach((el) => {

@@ -172,6 +172,11 @@ export function ink(st, p, m) {
   recordInk(st, st.phase === 'draw' ? (now() - st.phaseAt) / 1000 : drawTime(st), p.id, start, clean);
   return null;
 }
+// видит ли игрок чужие рисунки во время рисования
+export function seesDrawings(st, p) {
+  if (!p || !st.settings.peek || !alive(p)) return true;
+  return (st.peeks[p.id]?.until || 0) > now();
+}
 export function peek(st, p) {
   if (st.phase !== 'draw' || !st.settings.peek || !alive(p)) return 'Подсмотреть нельзя';
   const k = st.peeks[p.id] ||= { used: 0, until: 0 };
@@ -623,12 +628,11 @@ export function viewFor(st, token, connected) {
   if (st.guesser && ['reveal', 'guess'].includes(ph)) v.guesser = st.guesser;
   if (ph === 'guessed') v.guessResult = st.guessResult;
   if (s.mode === 'infect' && playing && !ending) { v.infected = Object.keys(st.infected || {}).length; if (st.newInfected === me.id && (ph === 'draw' || (ph === 'intro' && st.next?.phase === 'draw'))) v.infectedNow = true; }
-  // рисунки: во время рисования - только свой (и чужие, пока подсматриваешь, или если выбыл), потом - все
+  // рисунки: как в оригинале, видны все и сразу; с правилом «подсмотр» чужие скрыты, пока не подсматриваешь
   if (ph === 'draw' || (ph === 'intro' && st.next?.phase === 'draw')) {
     const pk = st.peeks[me.id];
     v.peek = s.peek && ph === 'draw' ? { left: PEEKS - (pk?.used || 0), until: pk?.until || 0, counts: Object.fromEntries(Object.entries(st.peeks).map(([id, k]) => [id, k.used])) } : null;
-    const peeking = (pk?.until || 0) > now();
-    v.drawings = spect || peeking ? st.drawings : { [me.id]: st.drawings[me.id] || [] };
+    v.drawings = seesDrawings(st, me) ? st.drawings : { [me.id]: st.drawings[me.id] || [] };
   } else if (playing && !ending) v.drawings = st.drawings;
   if (s.mode === 'canvas' && st.turn && playing && !ending) {
     v.shared = st.shared; v.inks = Object.fromEntries(st.players.map((p) => [p.id, inkOf(st, p.id)]));
