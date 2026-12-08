@@ -13,20 +13,23 @@ export function trackPos(i, target) {
   return [Math.round(x), Math.round(y)];
 }
 
-// неподвижная часть поля (дорожка, клетки, номера)
+// неподвижная часть поля: ночное небо, дорожка из кружков, финиш - луна
 export function boardSVG(target) {
   const pts = Array.from({ length: target + 1 }, (_, i) => trackPos(i, target));
   const path = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
-  const hills = `<path d="M0 520 Q80 470 170 505 T400 480 V700 H0Z" fill="#e7dfcd"/><path d="M0 610 Q120 560 240 600 T400 590 V700 H0Z" fill="#ddd3bd"/>
-    <circle cx="330" cy="90" r="38" fill="#efe6cf"/><path d="M0 250 Q100 210 200 240 T400 220" stroke="#e3dac6" stroke-width="2" fill="none"/>`;
+  let seed = 7; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const stars = Array.from({ length: 70 }, () => `<circle cx="${(r() * BW).toFixed(1)}" cy="${(r() * BH * 0.9).toFixed(1)}" r="${(0.6 + r() * 1.3).toFixed(1)}" fill="${r() < 0.25 ? '#f4d9a8' : '#cfc6ff'}" opacity="${(0.35 + r() * 0.5).toFixed(2)}"/>`).join('');
+  const sky = `<rect width="${BW}" height="${BH}" fill="#1a1633"/>${stars}
+    <path d="M0 600 Q90 555 190 585 T400 565 V700 H0Z" fill="#16122c"/><path d="M0 655 Q130 615 250 645 T400 640 V700 H0Z" fill="#120f25"/>`;
   const cells = pts.map(([x, y], i) => {
+    if (i === target) return `<circle cx="${x}" cy="${y}" r="25" fill="#f6efdf"/><circle cx="${x + 11}" cy="${y - 8}" r="20" fill="#1a1633"/>
+      <text x="${x - 9}" y="${y + 7}" text-anchor="middle" font-family="PT Sans Narrow, sans-serif" font-weight="700" font-size="15" fill="#1a1633">${i}</text>`;
     const big = i % 5 === 0;
-    return `<circle cx="${x}" cy="${y}" r="${big ? 21 : 17}" fill="${i === target ? '#2a2530' : big ? '#fffdf8' : '#f7f3ea'}" stroke="#2a2530" stroke-width="${big ? 2 : 1.2}"/>
-      <text x="${x}" y="${y + 5}" text-anchor="middle" font-family="PT Sans Narrow, sans-serif" font-weight="700" font-size="${big ? 16 : 13}" fill="${i === target ? '#fff' : '#2a2530'}">${i}</text>`;
+    return `<circle cx="${x}" cy="${y}" r="${big ? 20 : 16}" fill="${big ? '#f4b860' : '#2b2552'}" stroke="${big ? '#f4b860' : '#5d548f'}" stroke-width="1.5"/>
+      <text x="${x}" y="${y + 5}" text-anchor="middle" font-family="PT Sans Narrow, sans-serif" font-weight="700" font-size="${big ? 16 : 13}" fill="${big ? '#1a1633' : '#cfc6ff'}">${i}</text>`;
   }).join('');
-  return `<rect width="${BW}" height="${BH}" fill="#f3efe6"/>${hills}
-    <path d="${path}" fill="none" stroke="#c9bfa9" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="${path}" fill="none" stroke="#fffdf8" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>${cells}`;
+  return `${sky}<path d="${path}" fill="none" stroke="#2f2958" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${path}" fill="none" stroke="#f4b860" stroke-opacity=".55" stroke-width="2" stroke-dasharray="1 9" stroke-linecap="round"/>${cells}`;
 }
 
 // фишки: несколько на одной клетке раздвигаются по кругу
@@ -44,7 +47,7 @@ export function tokenSpots(players, target, scoreOf) {
 
 export function tokenSVG(p, idx, x, y) {
   return `<g class="ptok" data-tok="${p.id}" style="transform:translate(${x}px,${y}px)">
-    <ellipse cx="0" cy="13" rx="11" ry="4" fill="rgba(0,0,0,.18)"/>
-    <path d="M-9 12 Q-9 -2 0 -16 Q9 -2 9 12Z" fill="${SEAT[idx % SEAT.length]}" stroke="#fff" stroke-width="2"/>
-    <circle cx="0" cy="-12" r="6" fill="${SEAT[idx % SEAT.length]}" stroke="#fff" stroke-width="2"/></g>`;
+    <ellipse cx="0" cy="13" rx="11" ry="4" fill="rgba(0,0,0,.45)"/>
+    <path d="M-9 12 Q-9 -2 0 -16 Q9 -2 9 12Z" fill="${SEAT[idx % SEAT.length]}" stroke="#f6efdf" stroke-width="2"/>
+    <circle cx="0" cy="-12" r="6" fill="${SEAT[idx % SEAT.length]}" stroke="#f6efdf" stroke-width="2"/></g>`;
 }

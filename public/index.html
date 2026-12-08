@@ -29,7 +29,10 @@
   .color .pic b span:nth-child(7n+1) { color: #d63b3b; } .color .pic b span:nth-child(7n+2) { color: #e8741e; } .color .pic b span:nth-child(7n+3) { color: #c99a08; } .color .pic b span:nth-child(7n+4) { color: #1f9c5b; } .color .pic b span:nth-child(7n+5) { color: #128c8c; } .color .pic b span:nth-child(7n+6) { color: #2563c9; } .color .pic b span:nth-child(7n) { color: #8b42d6; }
   .izdatel .pic { background: #1a2a22; color: #7bd88f; }
   .izdatel .pic b span { color: #ebe8e1; }
-  .assoc .pic { background: #2e3b33 url(/assoc/cards/019.webp) right -10px center / 96px auto no-repeat; color: #f3e9cf; }
+  .assoc .pic { background: #1d1936; color: #f4b860; position: relative; overflow: hidden; }
+  .assoc .fan { position: absolute; right: 14px; top: 14px; width: 104px; height: 90px; }
+  .assoc .fan i { position: absolute; top: 4px; width: 50px; height: 75px; border-radius: 3px; border: 2px solid #f6efdf; background: center / cover; }
+  .assoc .fan i:nth-child(1) { left: 0; transform: rotate(-12deg); } .assoc .fan i:nth-child(2) { left: 27px; top: 0; z-index: 1; } .assoc .fan i:nth-child(3) { left: 54px; transform: rotate(12deg); }
   .info { padding: 10px 14px 12px; background: #1b1917; display: flex; justify-content: space-between; gap: 10px; }
   .info span { color: #a39b8f; }
   .info i { font-style: normal; color: #6f685e; white-space: nowrap; }
@@ -60,7 +63,7 @@
     <div class="info"><span>Скупай игры, собирай жанры и торгуйся с друзьями</span><i>2-6</i></div>
   </a>
   <a class="game assoc" href="/assoc">
-    <div class="pic"><b>Ассоциации</b></div>
+    <div class="pic"><span class="fan"><i style="background-image:url(/assoc/cards/100.webp)"></i><i style="background-image:url(/assoc/cards/056.webp)"></i><i style="background-image:url(/assoc/cards/022.webp)"></i></span><b>Ассоциации</b></div>
     <div class="info"><span>Странные картинки и одна фраза: найди карту ведущего</span><i>3-8</i></div>
   </a>
 </main>

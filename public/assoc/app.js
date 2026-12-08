@@ -36,7 +36,7 @@ function renderHome() {
   S.view = 'home';
   $app.innerHTML = `<div class="page">
     <a href="/" class="muted" style="text-decoration:none;font-size:14px">← все игры</a>
-    <div class="hero"><h1>Ассоциации</h1><p>Странные картинки и одна фраза. Угадай, чья карта.</p></div>
+    <div class="hero"><span class="fan"><i style="background-image:url(/assoc/cards/100.webp)"></i><i style="background-image:url(/assoc/cards/056.webp)"></i><i style="background-image:url(/assoc/cards/022.webp)"></i></span><h1>Ассоциации</h1><p>Странные картинки и одна фраза. Угадай, чья карта.</p></div>
     <div class="card"><label class="f">Твоё имя<input id="nm" maxlength="18" value="${esc(S.name)}" placeholder="Имя"></label></div>
     <div class="card col"><h2>Новая комната</h2>
       <label class="f">Название<input id="rn" maxlength="30" placeholder="Стол ${esc(S.name || '')}"></label>
@@ -75,7 +75,7 @@ async function joinFlow(code, opts = {}) {
   enterRoom(code, { key });
 }
 function nameGate(info, then) {
-  $app.innerHTML = `<div class="page"><div class="hero"><h1>Ассоциации</h1><p>Тебя зовут за стол «${esc(info.name)}»</p></div>
+  $app.innerHTML = `<div class="page"><div class="hero"><span class="fan"><i style="background-image:url(/assoc/cards/100.webp)"></i><i style="background-image:url(/assoc/cards/056.webp)"></i><i style="background-image:url(/assoc/cards/022.webp)"></i></span><h1>Ассоциации</h1><p>Тебя зовут за стол «${esc(info.name)}»</p></div>
     <form class="card col" id="nf"><label class="f">Твоё имя<input id="gn" maxlength="18" autocomplete="nickname"></label><button class="pri" type="submit">Войти</button></form></div>`;
   document.getElementById('nf').onsubmit = (e) => { e.preventDefault(); const v = document.getElementById('gn').value.trim(); if (!v) return; S.name = v; ls.set('asc_name', v); then(); };
 }
