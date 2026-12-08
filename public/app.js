@@ -701,7 +701,7 @@ function bindChatInput() {
   const ci = document.getElementById('ci');
   if (!ci) return;
   const go = () => { const t = ci.value.trim(); if (!t) return; send({ type: 'chat', text: t }); ci.value = ''; };
-  document.getElementById('cs').onclick = go;
+  { const cs = document.getElementById('cs'); cs.onclick = go; cs.onpointerdown = (e) => e.preventDefault(); ci.enterKeyHint = 'send'; }
   ci.onkeydown = (e) => e.key === 'Enter' && go();
 }
 

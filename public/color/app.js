@@ -394,6 +394,8 @@ const sleft = () => (S.g?.deadline ? Math.max(0, Math.ceil((S.g.deadline - (Date
 const ending = (ph) => ['celebrate', 'awards', 'replay', 'end'].includes(ph);
 const spect = () => { const m = me(); return !!m && !m.alive && S.g.phase !== 'lobby' && !ending(S.g.phase); };
 
+// галочка или список после выбора остаются в фокусе, и экран не перерисовывается: снимаем фокус
+document.addEventListener("change", (e) => { if (e.target.matches?.("select, input[type=checkbox], input[type=radio]")) e.target.blur(); });
 function onMsg(m) {
   if (m.type === 'fatal') {
     S.fatal = true;
@@ -583,7 +585,7 @@ function kickDialog(id) {
 function bindChat() {
   const ci = document.getElementById('ci'); if (!ci) return;
   const go = () => { const t = ci.value.trim(); if (t) { send({ type: 'chat', text: t }); ci.value = ''; } };
-  document.getElementById('cs').onclick = go; ci.onkeydown = (e) => e.key === 'Enter' && go();
+  { const cs = document.getElementById('cs'); cs.onclick = go; cs.onpointerdown = (e) => e.preventDefault(); ci.enterKeyHint = 'send'; } ci.onkeydown = (e) => e.key === 'Enter' && go();
 }
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Скопировано'); } catch { modal(`<div class="bd col"><input value="${esc(t)}" readonly><button class="pri" id="ok">OK</button></div>`, (r, c) => (r.querySelector('#ok').onclick = c)); } }
 function leave() {

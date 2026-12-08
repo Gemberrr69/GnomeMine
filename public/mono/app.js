@@ -203,7 +203,7 @@ function chatHtml() {
 function bindChat() {
   const ci = q('#ci');
   const go = () => { if (ci.value.trim()) { send({ type: 'chat', text: ci.value }); ci.value = ''; } };
-  q('#cs').onclick = go;
+  q('#cs').onclick = go; q('#cs').onpointerdown = (e) => e.preventDefault(); ci.enterKeyHint = 'send';
   ci.onkeydown = (e) => { if (e.key === 'Enter') go(); };
   const ch = q('#chat'); ch.scrollTop = ch.scrollHeight;
 }

@@ -202,7 +202,7 @@ function renderLobby() {
   }
   bindChat(); const ms = q('msgs'); ms.scrollTop = ms.scrollHeight;
 }
-function bindChat() { const ci = document.getElementById('ci'); if (!ci) return; const go = () => { const t = ci.value.trim(); if (t) { send({ type: 'chat', text: t }); ci.value = ''; } }; document.getElementById('cs').onclick = go; ci.onkeydown = (e) => e.key === 'Enter' && go(); }
+function bindChat() { const ci = document.getElementById('ci'); if (!ci) return; const go = () => { const t = ci.value.trim(); if (t) { send({ type: 'chat', text: t }); ci.value = ''; } }; { const cs = document.getElementById('cs'); cs.onclick = go; cs.onpointerdown = (e) => e.preventDefault(); ci.enterKeyHint = 'send'; } ci.onkeydown = (e) => e.key === 'Enter' && go(); }
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Скопировано'); } catch { modal(`<div class="bd col"><input value="${esc(t)}" readonly><button class="hz" id="ok">OK</button></div>`, (r, c) => (r.querySelector('#ok').onclick = c)); } }
 function leave() {
   const go = () => { send({ type: 'leave' }); S.fatal = true; S.view = 'home'; try { S.ws.close(); } catch {} history.replaceState(null, '', '/otsek'); renderHome(); };
