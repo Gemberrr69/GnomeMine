@@ -1,4 +1,5 @@
 // Monochrome: клиент. Главная -> лобби -> партия. Сервер: /api/mono/...
+import { nickFor, mountName, onProfile } from '../shared/profile.js';
 import { face, cardName, SKINS } from './skins.js';
 
 const ls = {
@@ -23,7 +24,7 @@ function toast(text, err = false) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 2600);
 }
 
-const S = { name: ls.get('gm_name'), view: 'home', pub: true, g: null, ws: null, code: null, key: '', password: '', retry: 0, pend: null, fatal: false, seenLog: 0, endShown: false };
+const S = { name: nickFor('gm_name'), view: 'home', pub: true, g: null, ws: null, code: null, key: '', password: '', retry: 0, pend: null, fatal: false, seenLog: 0, endShown: false };
 const sname = (id) => cardName(S.g?.skin, id);
 const portraitSvg = (id, cls, crop) => face(S.g?.skin, id, cls, crop);
 const pname = (id) => S.g?.players.find((p) => p.id === id)?.name ?? 'кто-то';
@@ -70,6 +71,7 @@ async function renderHome() {
   </div>`;
   const nm = q('#nm');
   nm.oninput = () => { S.name = nm.value.trim(); ls.set('gm_name', S.name); };
+  mountName(nm);
   document.querySelectorAll('#vis button').forEach((b) => b.onclick = () => { S.pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); });
   q('#create').onclick = createRoom;
   const jc = q('#jc');
@@ -374,3 +376,6 @@ const params = new URLSearchParams(location.search);
 const startCode = (params.get('room') || '').toUpperCase();
 if (startCode && S.name) enterRoom(startCode, { key: params.get('key') || '' });
 else { renderHome(); if (startCode) { const jc = q('#jc'); jc.value = startCode; if (params.get('key')) ls.set('mono_key_' + startCode, params.get('key')); toast('Напиши ник и нажми «Войти»'); } }
+
+// общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
+onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });

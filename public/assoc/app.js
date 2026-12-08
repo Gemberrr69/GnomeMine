@@ -1,3 +1,4 @@
+import { nickFor, mountName, onProfile } from '../shared/profile.js';
 import { BW, BH, SEAT, boardSVG, tokenSpots, tokenSVG } from './board.js';
 
 const $app = document.getElementById('app');
@@ -7,7 +8,7 @@ const token = () => { let t = ls.get('asc_token'); if (!t) { t = crypto.randomUU
 const img = (id) => `/assoc/cards/${String(id).padStart(3, '0')}.webp`;
 const PHRASES = ['Сон', 'Тишина перед бурей', 'Детство', 'Не туда', 'Кто-то смотрит', 'Дом', 'Слишком поздно', 'Тайна', 'Утро понедельника', 'Одиночество'];
 
-const S = { name: ls.get('asc_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, retry: 0, fatal: false, off: 0, seenChat: 0, drawer: null, shown: {}, puppet: null };
+const S = { name: nickFor('asc_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, retry: 0, fatal: false, off: 0, seenChat: 0, drawer: null, shown: {}, puppet: null };
 
 function toast(text, err) { const el = document.createElement('div'); el.className = 'toast' + (err ? ' err' : ''); el.textContent = text; document.getElementById('toasts').appendChild(el); setTimeout(() => el.remove(), 3200); }
 function modal(html, mount) { const r = document.getElementById('modal'); r.innerHTML = `<div class="ov"><div class="dlg">${html}</div></div>`; const close = () => (r.innerHTML = ''); r.querySelector('.ov').onclick = (e) => { if (e.target.classList.contains('ov')) close(); }; mount && mount(r, close); return close; }
@@ -50,6 +51,7 @@ function renderHome() {
   </div>`;
   let pub = true;
   document.getElementById('nm').oninput = (e) => { S.name = e.target.value.trim(); ls.set('asc_name', S.name); };
+  mountName(document.getElementById('nm'));
   document.querySelectorAll('#vis button').forEach((b) => (b.onclick = () => { pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); }));
   document.getElementById('create').onclick = async () => {
     if (!S.name) return toast('Сначала введи имя', true);
@@ -404,3 +406,6 @@ function showResult() {
 // ---------- старт ----------
 const qs = new URLSearchParams(location.search);
 if (qs.get('room')) joinFlow(qs.get('room').toUpperCase(), { key: qs.get('key') || '' }); else renderHome();
+
+// общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
+onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });

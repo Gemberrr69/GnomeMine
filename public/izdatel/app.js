@@ -1,3 +1,4 @@
+import { nickFor, mountName, onProfile } from '../shared/profile.js';
 import { BOARD, GROUPS, STORE_RENT, LEVEL_NAME } from './board.js';
 import { gameIcon } from './icons.js';
 
@@ -9,7 +10,7 @@ const token = () => { let t = ls.get('izd_token'); if (!t) { t = crypto.randomUU
 const $ = (n) => '$' + n;
 const API = '/api/izdatel';
 
-const S = { name: ls.get('izd_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, retry: 0, fatal: false, off: 0, dlg: null, trade: null, showLog: false, seenChat: 0 };
+const S = { name: nickFor('izd_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, retry: 0, fatal: false, off: 0, dlg: null, trade: null, showLog: false, seenChat: 0 };
 
 function toast(text, err) { const el = document.createElement('div'); el.className = 'toast' + (err ? ' err' : ''); el.textContent = text; document.getElementById('toasts').appendChild(el); setTimeout(() => el.remove(), 3400); }
 function modal(html, mount) { const r = document.getElementById('modal'); r.innerHTML = `<div class="ov"><div class="dlg">${html}</div></div>`; mount && mount(r); r.querySelector('.ov').onclick = (e) => { if (e.target.classList.contains('ov') && S.dlg && S.dlg.kind !== 'auction') closeDlg(); }; }
@@ -52,6 +53,7 @@ function renderHome() {
   </div>`;
   let pub = true;
   document.getElementById('nm').oninput = (e) => { S.name = e.target.value.trim(); ls.set('izd_name', S.name); };
+  mountName(document.getElementById('nm'));
   document.querySelectorAll('#vis button').forEach((b) => (b.onclick = () => { pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); }));
   document.getElementById('create').onclick = async () => {
     if (!S.name) return toast('Сначала введи имя', true);
@@ -428,3 +430,6 @@ setInterval(() => {
 const params = new URLSearchParams(location.search);
 const startCode = (params.get('room') || '').toUpperCase();
 if (startCode) { if (params.get('key')) ls.set('izd_key_' + startCode, params.get('key')); joinFlow(startCode, { key: params.get('key') || '' }); } else renderHome();
+
+// общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
+onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });

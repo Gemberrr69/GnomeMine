@@ -6,7 +6,8 @@ import { OtsekRoom } from './otsek/room.js';
 import { ColorRoom } from './color/room.js';
 import { IzdatelRoom } from './izdatel/room.js';
 import { AssocRoom } from './assoc/room.js';
-export { Room, Lobby, Stats, MonoRoom, OtsekRoom, ColorRoom, IzdatelRoom, AssocRoom };
+import { Accounts } from './accounts.js';
+export { Room, Lobby, Stats, MonoRoom, OtsekRoom, ColorRoom, IzdatelRoom, AssocRoom, Accounts };
 
 const OLD_HOST = 'gnome-mine.hurch.workers.dev';
 const NEW_HOST = 'ginger-games.hurch.workers.dev';
@@ -22,6 +23,15 @@ export default {
     if (url.hostname === OLD_HOST && !p.startsWith('/api/') && req.method === 'GET') {
       url.hostname = NEW_HOST;
       return Response.redirect(url.toString(), 302);
+    }
+
+    // общий профиль игрока: /api/auth/register|login|logout, /api/me (GET/POST), /api/me/password, /api/avatar/ID
+    const acc = p.match(/^\/api\/(?:auth\/(register|login|logout)|me(\/password)?|avatar\/([0-9a-f]{16}))$/);
+    if (acc) {
+      const dp = acc[1] ? (acc[1] === 'logout' ? '/logout' : '/' + acc[1]) : acc[3] ? '/avatar/' + acc[3] : acc[2] ? '/password' : '/me';
+      if (acc[3] && req.method !== 'GET') return new Response('method', { status: 405 });
+      const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main'));
+      return stub.fetch('https://acc' + dp + url.search, { method: req.method, headers: { Authorization: req.headers.get('Authorization') || '' }, body: req.method === 'POST' ? await req.text() : undefined });
     }
 
     // другие игры: те же адреса под /api/<игра>/ (Monochrome - /api/mono/, Шлюз - /api/otsek/, Colorist - /api/color/, Издатель - /api/izdatel/, Ассоциации - /api/assoc/)

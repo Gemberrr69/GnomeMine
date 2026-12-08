@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121110">
+<title>Профиль</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&family=PT+Sans+Narrow:wght@700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121110; color: #ece6da; font: 16px/1.4 'PT Sans', system-ui, sans-serif; }
+  main { max-width: 480px; margin: 0 auto; padding: 18px 16px 40px; }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .top a { color: #a39b8f; text-decoration: none; font-size: 15px; padding: 8px 0; }
+  h1 { font: 700 28px/1 'PT Sans Narrow', sans-serif; margin: 0; flex: 1; }
+  h2 { font: 700 18px/1.2 'PT Sans', sans-serif; margin: 0 0 10px; }
+  .card { background: #1b1917; border: 1px solid #2c2925; border-radius: 4px; padding: 14px; margin-bottom: 12px; }
+  label { display: block; font-size: 13px; color: #a39b8f; margin-bottom: 10px; }
+  input { display: block; width: 100%; margin-top: 4px; padding: 11px 12px; font: inherit; font-size: 16px; color: #ece6da; background: #121110; border: 1px solid #3a3631; border-radius: 3px; }
+  input:focus { outline: none; border-color: #e2b25e; }
+  input[hidden] { display: none; }
+  button { font: inherit; font-size: 15px; padding: 10px 14px; border-radius: 3px; border: 1px solid #3a3631; background: #24211e; color: #ece6da; cursor: pointer; min-height: 44px; }
+  button:active { filter: brightness(.9); }
+  button.pri { background: #e2b25e; color: #1a1612; border-color: #e2b25e; font-weight: 700; }
+  button.danger { color: #e07b6b; }
+  button:disabled { opacity: .5; }
+  .wide { width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  .muted { color: #8d867b; font-size: 14px; }
+  .tabs { display: flex; margin-bottom: 14px; border: 1px solid #3a3631; border-radius: 3px; overflow: hidden; }
+  .tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; color: #a39b8f; }
+  .tabs button.on { background: #2c2925; color: #ece6da; font-weight: 700; }
+  .err { color: #e07b6b; font-size: 14px; min-height: 20px; margin: 4px 0 8px; }
+  .me { display: flex; gap: 14px; align-items: center; }
+  .bigav { width: 112px; height: 112px; border-radius: 50%; flex: 0 0 112px; object-fit: cover; background: #8a7f9b; display: flex; align-items: center; justify-content: center; font: 700 52px/1 'PT Sans Narrow', sans-serif; color: #fff; }
+  .avbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .ok { color: #7bd88f; font-size: 14px; min-height: 20px; }
+  details summary { cursor: pointer; color: #a39b8f; padding: 6px 0; }
+  /* рисовалка */
+  .ov { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: flex-start; justify-content: center; overflow: auto; z-index: 10; padding: 10px; }
+  .dlg { background: #1b1917; border: 1px solid #2c2925; border-radius: 4px; padding: 12px; width: 100%; max-width: 440px; }
+  .pad { width: 100%; max-width: 400px; aspect-ratio: 1; margin: 0 auto 8px; border-radius: 50%; overflow: hidden; background: #fff; touch-action: none; }
+  .pad canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .sws { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-bottom: 8px; }
+  .sw { width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 50%; border: 2px solid #3a3631; }
+  .sw.on { border-color: #ece6da; box-shadow: 0 0 0 2px #e2b25e; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .tools button { padding: 6px 10px; min-height: 40px; }
+  .tools button.on { background: #e2b25e; color: #1a1612; }
+  .d { display: inline-block; border-radius: 50%; background: currentColor; vertical-align: middle; }
+  .crop { position: relative; width: 100%; max-width: 360px; aspect-ratio: 1; margin: 0 auto 8px; overflow: hidden; border-radius: 50%; touch-action: none; background: #000; }
+  .crop canvas { width: 100%; height: 100%; display: block; }
+  input[type=range] { padding: 0; margin: 6px 0 10px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script type="module" src="/profile.js"></script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import { nickFor, mountName, onProfile } from './shared/profile.js';
 import { CARDS, TOOLS, TOOL_NAME, validPlacements, parseKey, key, GOAL_POS, goalPos, portalMask as portalMaskAt, CONN_OF, openOf } from './shared/rules.js';
 import { cardSVG, cardTitle } from './cards.js';
 import { icon } from './icons.js';
@@ -98,7 +99,7 @@ function token() {
 }
 
 const S = {
-  name: ls.get('gm_name'),
+  name: nickFor('gm_name'),
   view: 'home',
   createPublic: true,
   rooms: [],
@@ -290,6 +291,7 @@ function renderHome() {
   </div>`;
   const nm = document.getElementById('nm');
   nm.oninput = () => { S.name = nm.value.trim(); ls.set('gm_name', S.name); };
+  mountName(nm);
   document.querySelectorAll('#vis button').forEach((b) => b.onclick = () => {
     S.createPublic = b.dataset.v === '1';
     document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b));
@@ -1765,3 +1767,5 @@ const startCode = (params.get('room') || '').toUpperCase();
 renderHome();
 if (startCode) joinFlow(startCode, { key: params.get('key') || '' });
 
+// общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
+onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });

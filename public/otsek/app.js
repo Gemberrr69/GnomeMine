@@ -1,3 +1,4 @@
+import { nickFor, mountName, onProfile } from '../shared/profile.js';
 import { SIZE, C, ACTIONS, ACT_NAME, DIRS, DIR_NAME, TILES } from './defs.js';
 import { tileSVG, ACT_ICON } from './tiles.js';
 
@@ -7,7 +8,7 @@ const ls = { get: (k, d = '') => { try { return localStorage.getItem(k) ?? d; } 
 const COLORS = ['#e8c547', '#4fb3a6', '#e0795a', '#8fb8ff', '#c99bff', '#9ddb6a', '#ff9fc8', '#f5f5f5'];
 const token = () => { let t = ls.get('o25_token'); if (!t) { t = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now(); ls.set('o25_token', t); } return t; };
 
-const S = { name: ls.get('o25_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, sel: [], drawer: null, asPid: null, pushT: null, visionMode: false, retry: 0, fatal: false, off: 0, seenChat: 0 };
+const S = { name: nickFor('o25_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, sel: [], drawer: null, asPid: null, pushT: null, visionMode: false, retry: 0, fatal: false, off: 0, seenChat: 0 };
 
 function toast(text, err) { const el = document.createElement('div'); el.className = 'toast' + (err ? ' err' : ''); el.textContent = text; document.getElementById('toasts').appendChild(el); setTimeout(() => el.remove(), 3400); }
 function modal(html, mount) { const r = document.getElementById('modal'); r.innerHTML = `<div class="ov"><div class="dlg">${html}</div></div>`; const close = () => (r.innerHTML = ''); mount && mount(r, close); return close; }
@@ -49,6 +50,7 @@ function renderHome() {
   </div>`;
   let pub = true;
   document.getElementById('nm').oninput = (e) => { S.name = e.target.value.trim(); ls.set('o25_name', S.name); };
+  mountName(document.getElementById('nm'));
   document.querySelectorAll('#vis button').forEach((b) => (b.onclick = () => { pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); }));
   document.getElementById('create').onclick = async () => {
     if (!S.name) return toast('Сначала введи имя', true);
@@ -359,3 +361,6 @@ setInterval(() => { if (S.view === 'room' && S.g && S.g.deadline && S.g.phase !=
 const params = new URLSearchParams(location.search);
 const startCode = (params.get('room') || '').toUpperCase();
 if (startCode) { if (params.get('key')) ls.set('o25_key_' + startCode, params.get('key')); joinFlow(startCode, { key: params.get('key') || '' }); } else renderHome();
+
+// общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
+onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });

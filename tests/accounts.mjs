@@ -1,0 +1,79 @@
+// Проверка общего профиля через настоящий сервер: PORT=8794 node tests/accounts.mjs
+const BASE = `http://127.0.0.1:${process.env.PORT || 8790}`;
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
+async function call(path, body, token, method) {
+  const h = { 'Content-Type': 'application/json' };
+  if (token) h.Authorization = 'Bearer ' + token;
+  const r = await fetch(BASE + path, { method: method || (body ? 'POST' : 'GET'), headers: h, body: body ? JSON.stringify(body) : undefined });
+  let d = null; try { d = await r.clone().json(); } catch {}
+  return { s: r.status, d, r };
+}
+const login = 'test' + Math.random().toString(36).slice(2, 8);
+// крошечная PNG 1x1 (с запасом до 50 байт)
+const png = 'data:image/png;base64,' + Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000' + '1f15c4890000000d49444154789c63f8cfc0f01f0005000201a5f3b6d40000000049454e44ae426082', 'hex').toString('base64');
+
+let r = await call('/api/auth/register', { login: 'a b', password: '1234' });
+ok(r.s === 400, 'плохой логин отклонён');
+r = await call('/api/auth/register', { login, password: '12' });
+ok(r.s === 400, 'короткий пароль отклонён');
+r = await call('/api/auth/register', { login, password: 'secret1', nick: '  Гимли <b>  ' });
+ok(r.s === 200 && r.d.token && r.d.profile.nick === 'Гимли b', 'регистрация, ник почищен: ' + r.d?.profile?.nick);
+const t1 = r.d.token, id = r.d.profile.id;
+r = await call('/api/auth/register', { login: login.toUpperCase(), password: 'x1234' });
+ok(r.s === 409, 'логин занят (без учёта регистра)');
+r = await call('/api/me');
+ok(r.s === 401, 'без токена 401');
+r = await call('/api/me', null, t1);
+ok(r.s === 200 && r.d.id === id && r.d.av === 0, 'профиль по токену');
+
+r = await call('/api/auth/login', { login, password: 'wrong' });
+ok(r.s === 401, 'неверный пароль');
+r = await call('/api/auth/login', { login: login.toUpperCase(), password: 'secret1' });
+ok(r.s === 200 && r.d.profile.id === id, 'вход с «другого устройства»');
+const t2 = r.d.token;
+ok(t1 !== t2, 'новый токен');
+
+r = await call('/api/me', { nick: 'Торин' }, t2);
+ok(r.s === 200 && r.d.nick === 'Торин', 'смена ника');
+r = await call('/api/me', null, t1);
+ok(r.d.nick === 'Торин', 'ник виден на первом устройстве');
+
+r = await call('/api/me', { avatar: 'data:image/gif;base64,AAAA' }, t1);
+ok(r.s === 400, 'не та картинка отклонена');
+const strokes = [{ c: '#cf5c5c', w: 20, p: [10, 10, 200, 200, 390, 10] }];
+r = await call('/api/me', { avatar: png, strokes }, t1);
+ok(r.s === 200 && r.d.av === 1, 'аватарка загружена');
+r = await call(`/api/avatar/${id}?v=1`);
+ok(r.s === 200 && r.r.headers.get('content-type') === 'image/png', 'аватарка отдаётся картинкой');
+r = await call('/api/me?strokes=1', null, t2);
+ok(r.d.strokes?.length === 1 && r.d.strokes[0].p.length === 6, 'штрихи рисунка сохранены');
+r = await call('/api/me', { avatar: png, strokes: [{ c: 'x', w: 5, p: Array(7000).fill(1) }] }, t1);
+ok(r.s === 400, 'слишком подробный рисунок отклонён');
+
+r = await call('/api/me/password', { old: 'nope', password: 'newpass' }, t1);
+ok(r.s === 401, 'смена пароля со старым неверным');
+r = await call('/api/me/password', { old: 'secret1', password: 'newpass' }, t1);
+ok(r.s === 200, 'пароль сменён');
+r = await call('/api/me', null, t2);
+ok(r.s === 401, 'другое устройство вышло после смены пароля');
+r = await call('/api/auth/login', { login, password: 'newpass' });
+ok(r.s === 200, 'вход с новым паролем');
+
+r = await call('/api/me', { avatar: null }, t1);
+ok(r.s === 200 && r.d.av === 0, 'аватарка убрана');
+r = await call(`/api/avatar/${id}?v=1`);
+ok(r.s === 404, 'убранной аватарки нет');
+
+r = await call('/api/auth/logout', {}, t1);
+ok(r.s === 200, 'выход');
+r = await call('/api/me', null, t1);
+ok(r.s === 401, 'после выхода токен не работает');
+
+// перебор паролей: после 8 неверных - пауза
+for (let i = 0; i < 8; i++) await call('/api/auth/login', { login, password: 'bad' + i });
+r = await call('/api/auth/login', { login, password: 'newpass' });
+ok(r.s === 429, 'перебор паролей останавливается');
+
+console.log(fails ? `\n${fails} FAIL` : '\nвсё ок');
+process.exit(fails ? 1 : 0);

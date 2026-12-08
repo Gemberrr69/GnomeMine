@@ -36,12 +36,19 @@
   .info { padding: 10px 14px 12px; background: #1b1917; display: flex; justify-content: space-between; gap: 10px; }
   .info span { color: #a39b8f; }
   .info i { font-style: normal; color: #6f685e; white-space: nowrap; }
+  .head { display: flex; align-items: flex-start; gap: 12px; }
+  .head > div { flex: 1; }
+  #me { display: flex; align-items: center; gap: 8px; text-decoration: none; color: #ece6da; border: 1px solid #2c2925; border-radius: 22px; padding: 4px 12px 4px 4px; min-height: 44px; max-width: 46%; white-space: nowrap; }
+  #me.guest { padding: 4px 14px; color: #e2b25e; }
+  #me img, #me .l { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: 0 0 34px; background: #8a7f9b; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  #me b { overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Во что играем?</h1>
-  <p class="sub">Выбери игру, потом создай комнату и кинь друзьям ссылку.</p>
+  <div class="head"><div><h1>Во что играем?</h1>
+  <p class="sub">Выбери игру, потом создай комнату и кинь друзьям ссылку.</p></div>
+  <a id="me" class="guest" href="/profile">Войти</a></div>
   <a class="game mine" href="/mine">
     <div class="pic"><b>Гномья шахта</b></div>
     <div class="info"><span>Копаем к золоту, среди нас вредитель</span><i>3-10</i></div>
@@ -67,5 +74,15 @@
     <div class="info"><span>Странные картинки и одна фраза: найди карту ведущего</span><i>3-8</i></div>
   </a>
 </main>
+<script type="module">
+  import { profile, avatarUrl, onProfile } from '/shared/profile.js';
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function show() {
+    const p = profile(), el = document.getElementById('me');
+    el.className = p ? '' : 'guest';
+    el.innerHTML = p ? (avatarUrl(p) ? `<img src="${avatarUrl(p)}" alt="">` : `<span class="l">${esc((p.nick[0] || '?').toUpperCase())}</span>`) + `<b>${esc(p.nick)}</b>` : 'Войти';
+  }
+  show(); onProfile(show);
+</script>
 </body>
 </html>

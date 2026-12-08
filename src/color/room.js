@@ -210,6 +210,7 @@ export class ColorRoom extends DurableObject {
   }
   // аватарка: штрихи в квадрате AV_SIZE
   cleanAvatar(a) {
+    if (typeof a === 'string') return /^\/api\/avatar\/[0-9a-f]{16}\?v=\d{1,9}$/.test(a) ? a : null; // аватарка общего профиля
     if (!Array.isArray(a) || a.length > AV_STROKES) return null;
     const out = []; let n = 0;
     for (const st of a) {

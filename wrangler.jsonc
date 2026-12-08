@@ -13,9 +13,10 @@
       { "name": "OTSEK", "class_name": "OtsekRoom" },
       { "name": "COLOR", "class_name": "ColorRoom" },
       { "name": "IZDATEL", "class_name": "IzdatelRoom" },
-      { "name": "ASSOC", "class_name": "AssocRoom" }
+      { "name": "ASSOC", "class_name": "AssocRoom" },
+      { "name": "ACCOUNTS", "class_name": "Accounts" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }, { "tag": "v2", "new_sqlite_classes": ["Stats"] }, { "tag": "v3", "new_sqlite_classes": ["MonoRoom"] }, { "tag": "v4", "new_sqlite_classes": ["OtsekRoom"] }, { "tag": "v5", "new_sqlite_classes": ["ColorRoom"] }, { "tag": "v6", "new_sqlite_classes": ["IzdatelRoom"] }, { "tag": "v7", "new_sqlite_classes": ["AssocRoom"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }, { "tag": "v2", "new_sqlite_classes": ["Stats"] }, { "tag": "v3", "new_sqlite_classes": ["MonoRoom"] }, { "tag": "v4", "new_sqlite_classes": ["OtsekRoom"] }, { "tag": "v5", "new_sqlite_classes": ["ColorRoom"] }, { "tag": "v6", "new_sqlite_classes": ["IzdatelRoom"] }, { "tag": "v7", "new_sqlite_classes": ["AssocRoom"] }, { "tag": "v8", "new_sqlite_classes": ["Accounts"] }],
   "observability": { "enabled": true }
 }
