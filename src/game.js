@@ -141,6 +141,9 @@ export function startRound(st) {
   const roles = shuffle([...Array(r.sab).fill('sab'), ...Array(r.dig).fill('dig')]);
   // домашнее правило: хотя бы один вредитель всегда есть (в оригинале при 3-4 игроках его может не быть)
   if (!roles.slice(0, n).includes('sab')) roles[Math.floor(Math.random() * n)] = 'sab';
+  // режим тестировщика: создатель сам назначил вредителей (видит это только он)
+  const forced = st.testMode ? (st.traitors || []).filter((id) => st.players.some((p) => p.id === id)) : [];
+  if (forced.length) st.players.forEach((p, i) => { roles[i] = forced.includes(p.id) ? 'sab' : 'dig'; });
   const deck = shuffle(buildDeck(st.mode));
   st.sabDeck = st.mode === 'deep' ? shuffle(buildSabDeck()) : [];
   st.dark = null; st.steal = null; st.recent = []; st.traps = []; st.falseTrail = null; st.rots = []; st.rust = null; st.draftPending = 0; st.stallPending = 0;
@@ -722,6 +725,7 @@ export function viewFor(st, token, connected) {
     now: Date.now(),
     room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, max: st.maxPlayers, invite: me ? st.inviteKey : null },
     settings: { turnTime: st.turnTime || 0, mode: st.mode || 'classic', testMode: !!st.testMode },
+    traitors: st.testMode && me && me.id === st.hostId ? st.traitors || [] : undefined, // только создателю
     dark: dark ? { left: Math.max(1, (dark.untilCircle || 0) - (st.circle || 0)) } : null,
     recent: st.phase === 'playing' ? st.recent || [] : [],
     sabHand: me && me.role === 'sab' ? me.sab || [] : [],

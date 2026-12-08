@@ -167,6 +167,7 @@ function renderLobby() {
     <div class="card"><h2>Узники ${g.players.length}/${g.room.max}</h2>
       ${g.players.map((p, i) => `<div class="pl"><span class="tok" style="background:${COLORS[i % 8]}">${esc(p.name[0] || '?')}</span><span class="dot ${p.online ? 'on' : ''}"></span>
         <span class="grow" ${host && p.virtual ? `data-rn="${p.id}" style="cursor:pointer"` : ''}>${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${p.id === g.hostId ? ' ★' : ''}</span>
+        ${host && st.testMode && st.mode !== 'coop' ? `<button class="sm ${g.traitors?.includes(p.id) ? 'danger' : 'ghost'}" data-tr="${p.id}" title="Сделать охранником">${g.traitors?.includes(p.id) ? 'Охранник' : 'Узник?'}</button>` : ''}
         ${host && p.virtual ? `<button class="sm ${p.ctrl === 'bot' ? 'hz' : ''}" data-bc="${p.id}">${p.ctrl === 'bot' ? 'Бот' : 'Хожу я'}</button><button class="sm danger" data-rb="${p.id}">✕</button>` : host && p.id !== g.meId ? `<button class="sm danger" data-k="${p.id}">✕</button>` : ''}</div>`).join('')}
     </div>
     <div class="card col"><h2 style="margin:0">Режим</h2>
@@ -175,6 +176,7 @@ function renderLobby() {
       ${host ? `<div class="row"><label class="f grow">Время на действие<select id="at">${[0, 30, 45, 60, 90].map((v) => `<option value="${v}" ${st.actTime === v ? 'selected' : ''}>${v ? v + ' с' : 'без'}</option>`).join('')}</select></label>
         <label class="f grow">На планирование<select id="pt">${[0, 30, 60, 90, 120].map((v) => `<option value="${v}" ${st.progTime === v ? 'selected' : ''}>${v ? v + ' с' : 'без'}</option>`).join('')}</select></label></div>
         <label class="row" style="font-size:14px"><input type="checkbox" id="tm" style="width:auto" ${st.testMode ? 'checked' : ''}> Режим тестировщика (боты)</label>
+        ${st.testMode && st.mode !== 'coop' ? '<div class="muted" style="font-size:13px">Нажми «Узник?» у игрока, чтобы сделать его охранником. Видишь это только ты. Никого не отметил - роли случайные.</div>' : ''}
         ${st.testMode ? `<div class="row"><button class="grow" id="ab">+ Добавить бота</button><button id="allb">Все - боты</button><button id="allh">Все - я</button></div>` : ''}` : ''}
       ${host ? `<button class="hz" id="start" ${g.players.length < min ? 'disabled' : ''}>${g.players.length < min ? `Нужно минимум ${min}` : 'Начать'}</button>` : '<div class="muted">Ждём, пока создатель начнёт игру…</div>'}
     </div>
@@ -187,6 +189,7 @@ function renderLobby() {
   q('share').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'Шлюз', text: `Заходи в комплекс! Код ${g.room.code}`, url: link() }); } catch {} } else copy(link()); };
   document.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => send({ type: 'kick', id: b.dataset.k })));
   document.querySelectorAll('[data-rb]').forEach((b) => (b.onclick = () => send({ type: 'removeBot', id: b.dataset.rb })));
+  document.querySelectorAll('[data-tr]').forEach((b) => (b.onclick = () => send({ type: 'setTraitor', id: b.dataset.tr, on: !g.traitors?.includes(b.dataset.tr) })));
   document.querySelectorAll('[data-bc]').forEach((b) => (b.onclick = () => { const p = g.players.find((x) => x.id === b.dataset.bc); send({ type: 'botCtrl', id: p.id, ctrl: p.ctrl === 'bot' ? 'host' : 'bot' }); }));
   document.querySelectorAll('[data-rn]').forEach((b) => (b.onclick = () => modal(`<div class="bd col"><h2>Имя</h2><input id="bn" maxlength="20" value="${esc(pname(b.dataset.rn))}"><div class="btnrow"><button class="ghost" id="c">Отмена</button><button class="hz" id="ok">OK</button></div></div>`, (r, close) => { r.querySelector('#c').onclick = close; r.querySelector('#ok').onclick = () => { send({ type: 'botName', id: b.dataset.rn, name: r.querySelector('#bn').value }); close(); }; })));
   if (host) {

@@ -300,7 +300,7 @@ export class Room extends DurableObject {
         if (typeof msg.testMode === 'boolean') {
           if (s.phase !== 'lobby' && !msg.testMode) { err = 'Выключить режим тестировщика можно в лобби'; break; }
           s.testMode = msg.testMode;
-          if (!s.testMode) s.players = s.players.filter((q) => !q.virtual);
+          if (!s.testMode) { s.players = s.players.filter((q) => !q.virtual); s.traitors = []; }
         }
         if (msg.mode === 'classic' || msg.mode === 'deep') {
           if (s.phase !== 'lobby') { err = 'Режим меняется только в лобби'; break; }
@@ -317,6 +317,14 @@ export class Room extends DurableObject {
         if (s.players.some((q) => q.name.toLowerCase() === name.toLowerCase())) name = `${name} ${n}`;
         s.players.push({ id: rid(), token: 'bot-' + rid() + rid(), name, gold: 0, virtual: true, ctrl: 'host' });
         if (s.players.length > s.maxPlayers) s.maxPlayers = s.players.length;
+        break;
+      }
+      case 'setTraitor': { // тестировщик: кто будет вредителем со следующего раунда
+        if (!isHost || !s.testMode) { err = 'Только в режиме тестировщика'; break; }
+        if (!s.players.some((q) => q.id === msg.id)) break;
+        const t = new Set(s.traitors || []);
+        if (msg.on) t.add(msg.id); else t.delete(msg.id);
+        s.traitors = [...t].filter((id) => s.players.some((q) => q.id === id));
         break;
       }
       case 'botName': {

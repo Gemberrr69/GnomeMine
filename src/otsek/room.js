@@ -212,7 +212,7 @@ export class OtsekRoom extends DurableObject {
         if (msg.mode === 'suspicion' || msg.mode === 'coop') { if (s.phase !== 'lobby') { err = 'Режим меняется в лобби'; break; } s.mode = msg.mode; }
         if ([0, 30, 45, 60, 90].includes(msg.actTime)) s.actTime = msg.actTime;
         if ([0, 30, 60, 90, 120].includes(msg.progTime)) s.progTime = msg.progTime;
-        if (typeof msg.testMode === 'boolean') { if (!msg.testMode && s.phase !== 'lobby') { err = 'Выключить можно в лобби'; break; } s.testMode = msg.testMode; if (!s.testMode) s.players = s.players.filter((q) => !q.virtual); }
+        if (typeof msg.testMode === 'boolean') { if (!msg.testMode && s.phase !== 'lobby') { err = 'Выключить можно в лобби'; break; } s.testMode = msg.testMode; if (!s.testMode) { s.players = s.players.filter((q) => !q.virtual); s.traitors = []; } }
         if (typeof msg.botDelay === 'number' && s.testMode) s.botDelay = Math.max(30, Math.min(5000, msg.botDelay | 0));
         break;
       case 'addBot': {
@@ -224,6 +224,14 @@ export class OtsekRoom extends DurableObject {
         if (s.players.some((q) => q.name.toLowerCase() === name.toLowerCase())) name = `${name} ${n}`;
         s.players.push({ id: rid(), token: 'bot-' + rid() + rid(), name, virtual: true, ctrl: 'bot' });
         if (s.players.length > s.maxPlayers) s.maxPlayers = s.players.length;
+        break;
+      }
+      case 'setTraitor': { // тестировщик: кто будет охранником в следующей партии
+        if (!isHost || !s.testMode) { err = 'Только в режиме тестировщика'; break; }
+        if (!s.players.some((q) => q.id === msg.id)) break;
+        const t = new Set(s.traitors || []);
+        if (msg.on) t.add(msg.id); else t.delete(msg.id);
+        s.traitors = [...t].filter((id) => s.players.some((q) => q.id === id));
         break;
       }
       case 'botName': {

@@ -619,6 +619,7 @@ function renderLobby() {
           ${p.virtual ? `<span class="vbadge ${p.ctrl}">${p.ctrl === 'bot' ? 'бот' : 'хожу я'}</span>` : ''}
           ${p.id === g.hostId ? `<span class="crown" title="создатель">${I('crown', 16)}</span>` : ''}
           ${p.id === g.meId ? '<span class="you">это ты</span>' : ''}
+          ${host && g.settings?.testMode ? `<button class="kick trait ${g.traitors?.includes(p.id) ? 'on' : ''}" data-trait="${p.id}" title="Сделать вредителем">${g.traitors?.includes(p.id) ? 'вредитель' : 'искатель?'}</button>` : ''}
           ${host && p.virtual ? `<button class="kick ctrl" data-ctrl="${p.id}" data-v="${p.ctrl === 'bot' ? 'host' : 'bot'}">${p.ctrl === 'bot' ? 'хожу я' : 'бот'}</button><button class="kick" data-rmbot="${p.id}">убрать</button>`
             : host && p.id !== g.meId ? `<button class="kick" data-kick="${p.id}">выгнать</button>` : ''}
         </li>`).join('')}</ul>
@@ -639,6 +640,7 @@ function renderLobby() {
       ${host ? `<div class="test-set">
         <label class="tgl"><input type="checkbox" id="tm" ${g.settings?.testMode ? 'checked' : ''}><span>Режим тестировщика</span></label>
         ${g.settings?.testMode ? `<p class="note">Добавь виртуальных игроков: за них можно ходить самому или отдать боту.</p>
+          <p class="note">Нажми «искатель?» у игрока, чтобы сделать его вредителем. Видишь это только ты. Никого не отметил - роли случайные.</p>
           <div class="test-add"><input id="bn" maxlength="20" placeholder="Гном${g.players.filter((p) => p.virtual).length + 1}"><button class="btn ink sm" id="addb" ${n >= g.room.max ? 'disabled' : ''}>+ Добавить игрока</button></div>
           ${g.players.some((p) => p.virtual) ? `<div class="btn-row"><button class="btn ghost sm" id="allbot">Все - боты</button><button class="btn ghost sm" id="allme">Все - я</button></div>` : ''}` : ''}
       </div>` : g.settings?.testMode ? '<p class="note center">Включён режим тестировщика.</p>' : ''}
@@ -682,6 +684,7 @@ function renderLobby() {
   const am = document.getElementById('allme'); if (am) am.onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'host' });
   document.querySelectorAll('[data-ctrl]').forEach((b) => b.onclick = () => send({ type: 'botCtrl', id: b.dataset.ctrl, ctrl: b.dataset.v }));
   document.querySelectorAll('[data-rmbot]').forEach((b) => b.onclick = () => send({ type: 'removeBot', id: b.dataset.rmbot }));
+  document.querySelectorAll('[data-trait]').forEach((b) => b.onclick = () => send({ type: 'setTraitor', id: b.dataset.trait, on: !g.traitors?.includes(b.dataset.trait) }));
   document.querySelectorAll('[data-ren]').forEach((b) => b.onclick = () => renameBot(b.dataset.ren));
   const st = document.getElementById('start'); if (st) st.onclick = () => send({ type: 'start' });
   bindChatInput();

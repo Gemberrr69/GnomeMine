@@ -38,6 +38,9 @@ export function newGame(st) {
     p.role = mode === 'coop' ? 'pris' : deck[i];
     p.alive = true; p.prog = null; p.peeks = {}; p.jailed = false; p.spikesAt = null; p.vision = false; p.diedAt = null;
   });
+  // режим тестировщика: создатель сам назначил охранников (видит это только он)
+  const forced = st.testMode && mode !== 'coop' ? (st.traitors || []).filter((id) => st.players.some((p) => p.id === id)) : [];
+  if (forced.length) for (const p of st.players) p.role = forced.includes(p.id) ? 'guard' : 'pris';
   // отсеки: центр, выход на внешнем кольце, остальное вперемешку
   st.tiles = {};
   const ids = [];
@@ -318,6 +321,7 @@ export function viewFor(st, token, connected) {
     type: 'state', now: Date.now(),
     room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, max: st.maxPlayers, invite: me ? st.inviteKey : null },
     settings: { mode: st.mode || 'suspicion', actTime: st.actTime || 0, progTime: st.progTime || 0, testMode: !!st.testMode },
+    traitors: st.testMode && me && me.id === st.hostId ? st.traitors || [] : undefined, // только создателю
     phase: st.phase, round: st.round || 0, rounds: roundsFor(st.mode), hostId: st.hostId, meId: me ? me.id : null,
     deadline: st.deadline || null, keyOn: !!st.keyOn, deaths: st.deaths || 0, deathLimit: deathLimit(st.players.length, st.mode),
     step: st.step ? { pid: st.step.pid, slot: st.step.slot, a: st.step.a } : null,
