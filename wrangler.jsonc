@@ -11,9 +11,10 @@
       { "name": "STATS", "class_name": "Stats" },
       { "name": "MONO", "class_name": "MonoRoom" },
       { "name": "OTSEK", "class_name": "OtsekRoom" },
-      { "name": "COLOR", "class_name": "ColorRoom" }
+      { "name": "COLOR", "class_name": "ColorRoom" },
+      { "name": "IZDATEL", "class_name": "IzdatelRoom" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }, { "tag": "v2", "new_sqlite_classes": ["Stats"] }, { "tag": "v3", "new_sqlite_classes": ["MonoRoom"] }, { "tag": "v4", "new_sqlite_classes": ["OtsekRoom"] }, { "tag": "v5", "new_sqlite_classes": ["ColorRoom"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }, { "tag": "v2", "new_sqlite_classes": ["Stats"] }, { "tag": "v3", "new_sqlite_classes": ["MonoRoom"] }, { "tag": "v4", "new_sqlite_classes": ["OtsekRoom"] }, { "tag": "v5", "new_sqlite_classes": ["ColorRoom"] }, { "tag": "v6", "new_sqlite_classes": ["IzdatelRoom"] }],
   "observability": { "enabled": true }
 }
