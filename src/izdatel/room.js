@@ -45,7 +45,7 @@ export class IzdatelRoom extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => { this.st = (await ctx.storage.get('st')) || null; });
   }
-  async save() { await this.ctx.storage.put('st', this.st); }
+  async save() { if (this.st) G.autoEnd(this.st); await this.ctx.storage.put('st', this.st); }
   sockets(except) { const ex = except instanceof Set ? except : new Set(except ? [except] : []); return this.ctx.getWebSockets().filter((w) => !ex.has(w)); }
   humans(except) { const s = new Set(); for (const w of this.sockets(except)) { const a = w.deserializeAttachment(); if (a?.token) s.add(a.token); } return s; }
   conn(except) { const s = this.humans(except); for (const p of this.st?.players || []) if (p.virtual) s.add(p.token); return s; }

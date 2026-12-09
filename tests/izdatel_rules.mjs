@@ -391,5 +391,14 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   eq([st.phase, st.winners], ['end', ['p0', 'p2']], 'победа команды');
 }
 
+// ход закрывается сам
+{
+  const st = game();
+  ok(G.roll(st, 0, [1, 3]), 'бросок на налог');
+  eq(st.step, 'done', 'ход сделан');
+  G.autoEnd(st);
+  eq([st.turn, st.step], [1, 'roll'], 'автоматически ходит следующий');
+}
+
 console.log(fails ? `ОШИБОК: ${fails}` : 'всё ок');
 process.exit(fails ? 1 : 0);

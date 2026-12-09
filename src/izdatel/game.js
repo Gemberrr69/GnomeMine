@@ -424,6 +424,11 @@ export function useUnjail(st, pIdx) {
   return null;
 }
 
+// ход закрывается сам, как только делать больше нечего (кнопки «Закончить ход» нет)
+export function autoEnd(st) {
+  if (st.phase === 'playing' && st.step === 'done' && !st.auction && !st.debt) endTurn(st, st.turn);
+}
+
 export function endTurn(st, pIdx) {
   if (!mine(st, pIdx)) return 'Сейчас не твой ход';
   if (st.step !== 'done') return st.step === 'debt' ? 'Сначала закрой долг' : 'Ход ещё не закончен';

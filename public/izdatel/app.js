@@ -214,15 +214,17 @@ function leave() {
 }
 
 // ---------- поле ----------
-// место клетки на сетке 11x11 (0 - нижний правый угол, дальше по часовой стрелке... влево)
+// место клетки на сетке 13x13: «Релиз» в левом верхнем углу, дальше по часовой стрелке.
+// крайние полосы сетки (1 и 13) - ярлыки с ценой снаружи поля
 function place(i) {
-  if (i <= 10) return { c: 11 - i, r: 11, side: 'bot' };
-  if (i < 20) return { c: 1, r: 21 - i, side: 'lft' };
-  if (i <= 30) return { c: i - 19, r: 1, side: 'topr' };
-  return { c: 11, r: i - 29, side: 'rgt' };
+  if (i <= 10) return { c: i + 2, r: 2, side: 'up', tc: i + 2, tr: 1 };
+  if (i < 20) return { c: 12, r: i - 8, side: 'rgt', tc: 13, tr: i - 8 };
+  if (i <= 30) return { c: 32 - i, r: 12, side: 'bot', tc: 32 - i, tr: 13 };
+  return { c: 2, r: 42 - i, side: 'lft', tc: 1, tr: 42 - i };
 }
-const TRACK = [1.35, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.35];
-const mid = (k) => { let s = 0; for (let j = 0; j < k - 1; j++) s += TRACK[j]; return ((s + TRACK[k - 1] / 2) / 11.7) * 100; };
+const TRACK = [0.34, 1.35, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.35, 0.34];
+const TSUM = TRACK.reduce((a, b) => a + b, 0);
+const mid = (k) => { let s = 0; for (let j = 0; j < k - 1; j++) s += TRACK[j]; return ((s + TRACK[k - 1] / 2) / TSUM) * 100; };
 const LOCK = '<svg viewBox="0 0 16 16" class="lk"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 // текущая рента на ярлыке клетки (или цена, если ничья)
 const L = (pos) => (S.g.layout ? S.g.layout[pos] : pos); // какая игра стоит на месте pos («Перестановка»)
@@ -230,7 +232,7 @@ const mortLeft = (o) => (S.g.mortLimit ? Math.max(0, S.g.mortLimit - (S.g.round 
 function tagText(i) {
   const g = S.g, c = BOARD[i], o = g.own[i];
   if (!o) return $(c.price);
-  if (o.mort) return LOCK + (g.mortLimit ? mortLeft(o) : '');
+  if (o.mort) return LOCK;
   if (c.kind === 'game') return $(o.lvl ? c.rent[o.lvl] : GROUPS[c.group].cells.every((x) => g.own[x]?.by === o.by) ? c.rent[0] * 2 : c.rent[0]);
   if (c.kind === 'store') return $(STORE_RENT[ownedOf(o.by).filter((x) => BOARD[x].kind === 'store').length]);
   return [12, 28].every((x) => g.own[x]?.by === o.by) ? 'x10' : 'x4';
@@ -247,10 +249,10 @@ function cellHTML(pos) {
   const corner = pos % 10 === 0;
   const av = actorView(), pickAny = av.mine && g.step === 'pick' && g.pick?.kind === 'any', bus = pickSpots();
   const tagCol = cell.group ? GROUPS[cell.group].color : '#59606e';
-  const tag = cell.price ? `<span class="tag" style="--g:${o?.mort ? '#3a3f48' : tagCol}">${tagText(i)}</span>` : '';
+  const tag = cell.price ? `<div class="tag ${p.side}" data-cell="${i}" data-pos="${pos}" style="grid-column:${p.tc};grid-row:${p.tr};--g:${o?.mort ? '#59606e' : tagCol}"><span>${tagText(i)}</span></div>` : '';
   const hi = (g.players[g.turn]?.pos === pos && g.phase === 'playing' ? ' hi' : '') + (pickAny || bus?.[pos] != null ? ' can' : '');
   const lv = o?.lvl ? `<span class="lv">${o.lvl === 4 ? '<b>★</b>' : '★'.repeat(o.lvl)}</span>` : '';
-  return `<div class="cell ${p.side}${corner ? ' corner' : ''}${o ? ' owned' : ''}${o?.mort ? ' mort' : ''}${hi}" data-cell="${i}" data-pos="${pos}" style="grid-column:${p.c};grid-row:${p.r};${o ? `--o:${pcolor(o.by)}` : ''}">${gameIcon(i)}${tag}${lv}</div>`;
+  return `<div class="cell ${p.side}${corner ? ' corner' : ''}${o ? ' owned' : ''}${o?.mort ? ' mort' : ''}${hi}" data-cell="${i}" data-pos="${pos}" style="grid-column:${p.c};grid-row:${p.r};${o ? `--o:${pcolor(o.by)}` : ''}">${gameIcon(i)}${lv}${o?.mort && g.mortLimit ? `<span class="mb">${LOCK}${mortLeft(o)}</span>` : ''}</div>${tag}`;
 }
 
 // фишки: стоят там, где их показывает S.shown, и шагают по клеткам к настоящей позиции
@@ -260,15 +262,14 @@ function tokenSpots() {
   g.players.forEach((p) => { if (!p.out) (at[S.shown[p.id] ?? p.pos] ||= []).push(p.id); });
   for (const [cell, ids] of Object.entries(at)) {
     const pl = place(+cell);
-    let x = mid(pl.c), y = mid(pl.r);
-    if (+cell % 10) { const sh = 1.3; if (pl.side === 'bot') y -= sh; else if (pl.side === 'topr') y += sh; else if (pl.side === 'lft') x += sh; else x -= sh; }
-    ids.forEach((id, k) => { const d = ids.length > 1 ? TOFF[k % 6] : [0, 0]; out[id] = [x + d[0] * 1.9, y + d[1] * 1.9]; });
+    const x = mid(pl.c), y = mid(pl.r);
+    ids.forEach((id, k) => { const d = ids.length > 1 ? TOFF[k % 6] : [0, 0]; out[id] = [x + d[0] * 2, y + d[1] * 2]; });
   }
   return out;
 }
 function tokensHTML() {
   const g = S.g, sp = tokenSpots(), cur = g.players[g.turn]?.id;
-  return g.players.filter((p) => sp[p.id]).map((p) => `<i class="tk${p.id === cur && g.phase === 'playing' ? ' cur' : ''}" data-tok="${p.id}" style="left:${sp[p.id][0]}%;top:${sp[p.id][1]}%;--c:${pcolor(p.id)}"></i>`).join('');
+  return g.players.filter((p) => sp[p.id]).map((p) => `<i class="tk${p.id === cur && g.phase === 'playing' ? ' cur' : ''}" data-tok="${p.id}" style="left:${sp[p.id][0]}%;top:${sp[p.id][1]}%;--c:${pcolor(p.id)}">${avatar(p)}</i>`).join('');
 }
 function placeTokens() {
   const sp = tokenSpots();
@@ -345,7 +346,7 @@ function promptHTML() {
     } else if (g.step === 'pick' && g.pick) {
       if (g.pick.kind === 'any') { t = `${who}Трипл!`; sub = 'Нажми на любую клетку поля - туда и пойдёшь. Не выберешь - на «Релиз».'; }
       else { t = `${who}Автобус`; sub = 'На сколько клеток идти? Варианты подсвечены на поле.'; acts = g.pick.opts.map((n) => `<button class="${n === Math.max(...g.pick.opts) ? 'acc' : ''}" data-pk="${(meP.pos + n) % 40}" data-n="${n}">На ${n}</button>`).join(''); }
-    } else if (g.step === 'done') { t = `${who}Ход сделан`; acts = `<button class="acc" data-a="endTurn">Закончить ход</button>`; }
+    } else if (g.step === 'done') { t = `${who}Ход сделан`; }
   } else return `<div class="pill" style="--c:${pcolor(cur?.id)}">Ходит ${esc(cur?.name || '')}</div>`;
   if (!t) return '';
   const delay = Math.max(0, (S.busyUntil || 0) - Date.now());
@@ -383,16 +384,15 @@ function playersHTML() {
   return g.players.map((p, i) => {
     const cur = i === g.turn && g.phase === 'playing';
     const notes = [p.jail ? 'в бане' : '', p.unjail ? 'разбан x' + p.unjail : '', p.online || p.virtual ? '' : 'не в сети', p.out ? 'банкрот' : ''].filter(Boolean).join(' · ');
-    return `<div class="pc${cur ? ' cur' : ''}${p.out ? ' out' : ''}" data-p="${p.id}" style="--c:${COLORS[i % 6]}">
-      <div class="av">${avatar(p)}</div>${cur ? `<span class="tbad" id="timer">${timerText()}</span>` : ''}
+    const inc = g.offers[p.id] && (g.offers[p.id].to === g.meId || isPuppet(g.offers[p.id].to));
+    return `<div class="pc${cur ? ' cur' : ''}${p.out ? ' out' : ''}${S.pmenu === p.id ? ' open' : ''}" data-p="${p.id}" style="--c:${COLORS[i % 6]}">
+      <div class="av">${avatar(p)}</div>${inc ? '<span class="ofb" title="Предлагает сделку">сделка</span>' : g.offers[g.meId]?.to === p.id ? '<span class="ofb out">⏳</span>' : ''}${cur ? `<span class="tbad" id="timer">${timerText()}</span>` : ''}
       <div class="tx">${g.settings.teams ? `<div class="team">команда ${(i % 2) + 1}</div>` : ''}<div class="nm">${p.id === g.hostId ? '★ ' : ''}${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}</div><div class="mn">${$(p.money)}</div>${notes ? `<div class="nt">${notes}</div>` : ''}</div></div>`;
   }).join('');
 }
 
 function renderGame() {
   const g = S.g;
-  const incoming = Object.entries(g.offers).filter(([, o]) => o.to === g.meId || isPuppet(o.to)).length;
-  const outgoing = g.offers[g.meId] ? 1 : 0;
   const scroll = window.scrollY;
   // поле ввода чата живёт в центре поля: не терять набранное при перерисовке
   const ci0 = document.getElementById('ci');
@@ -402,8 +402,6 @@ function renderGame() {
     <div class="gmain">
       <div class="pls">${playersHTML()}</div>
       <div class="board">${BOARD.map((c) => cellHTML(c.i)).join('')}${centerHTML()}<div class="tks">${tokensHTML()}</div></div>
-      <div class="bar"><button id="bt">Сделка${incoming ? `<span class="n">${incoming}</span>` : outgoing ? ' ⏳' : ''}</button><button id="bp">Имущество</button><button id="bl">${S.showLog ? 'Скрыть' : 'Журнал'}</button></div>
-      ${S.showLog ? `<div class="log"><div class="lines" id="lines">${g.log.slice().reverse().map((l) => `<div class="${l.sys ? 'sys' : ''}">${esc(l.text)}</div>`).join('')}</div></div>` : ''}
     </div>
   </div>`;
   window.scrollTo(0, scroll);
@@ -422,15 +420,39 @@ function renderGame() {
     if (a === 'bankrupt') return ask('Сдаться? Всё имущество уйдёт кредитору, ты выбываешь.', () => act({ type: 'bankrupt' }));
     act({ type: a });
   }));
-  document.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => { if (el.dataset.p !== g.meId && g.phase === 'playing') openTrade(el.dataset.p); }));
-  document.getElementById('bt').onclick = () => { S.dlg = { kind: 'offers' }; renderDlg(true); };
-  document.getElementById('bp').onclick = () => { S.dlg = { kind: 'props' }; renderDlg(true); };
-  document.getElementById('bl').onclick = () => { S.showLog = !S.showLog; renderGame(); };
+  document.querySelectorAll('[data-p]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); openPMenu(el, el.dataset.p); }));
   bindChat();
   const ci = document.getElementById('ci');
   if (keep) { ci.value = keep.v; if (keep.f) { ci.focus({ preventScroll: true }); try { ci.setSelectionRange(keep.s, keep.s); } catch {} } }
   const feed = document.getElementById('feed'); feed.scrollTop = feed.scrollHeight;
   clearTimeout(S.fxT); if (S.dfx) S.fxT = setTimeout(() => { if (S.view === 'room' && S.g?.phase !== 'lobby') renderGame(); }, Math.max(50, S.dfx.t + 2650 - Date.now()));
+}
+// меню игрока по нажатию на карточку: сделка с ним, ответ на его сделку, «Сдаться» для себя
+function closePMenu() { document.querySelector('.pmenu')?.remove(); document.removeEventListener('click', closePMenu); if (S.pmenu) { S.pmenu = null; document.querySelectorAll('.pc.open').forEach((x) => x.classList.remove('open')); } }
+function openPMenu(el, pid) {
+  const g = S.g, was = S.pmenu === pid;
+  closePMenu();
+  if (was || g.phase !== 'playing') return;
+  const me = g.players.find((p) => p.id === g.meId), p = g.players.find((x) => x.id === pid);
+  if (!me || !p) return;
+  const items = [];
+  if (pid === g.meId) { if (!me.out) items.push(['danger', 'Сдаться', () => ask('Сдаться? Всё имущество уйдёт кредитору, ты выбываешь.', () => act({ type: 'bankrupt' }))]); }
+  else if (!me.out && !p.out) {
+    const inc = g.offers[pid];
+    if (inc && (inc.to === g.meId || isPuppet(inc.to))) items.push(['acc', 'Ответить на сделку', () => { delete (S.dismissed || {})[pid + inc.at]; renderDlg(true); }]);
+    if (g.offers[g.meId]?.to === pid) items.push(['', 'Отменить моё предложение', () => send({ type: 'cancelOffer' })]);
+    else items.push(['', 'Сделка', () => openTrade(pid)]);
+  }
+  if (!items.length) return;
+  const r = el.getBoundingClientRect(), m = document.createElement('div');
+  m.className = 'pmenu';
+  m.style.left = Math.max(4, Math.min(r.left, innerWidth - Math.max(r.width, 170) - 4)) + 'px';
+  m.style.top = r.bottom + 4 + 'px';
+  m.style.width = Math.max(r.width, 170) + 'px';
+  items.forEach(([cls, text, fn]) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.onclick = (e) => { e.stopPropagation(); closePMenu(); fn(); }; m.append(b); });
+  document.body.append(m);
+  S.pmenu = pid; el.classList.add('open');
+  setTimeout(() => document.addEventListener('click', closePMenu), 0);
 }
 const isPuppet = (id) => amHost() && S.g.settings.testMode && S.g.players.find((p) => p.id === id && p.virtual && p.ctrl === 'host');
 const ownedOf = (pid) => Object.keys(S.g.own).map(Number).filter((c) => S.g.own[c].by === pid);
@@ -551,7 +573,7 @@ function incomingDlg(from, o) {
     <div class="btnrow"><button class="ghost" id="later">Позже</button><button class="danger" id="no">Отклонить</button><button class="acc" id="yes">Принять</button></div></div>`, (r) => {
     r.querySelector('#yes').onclick = () => { send({ type: 'answer', from, accept: true, as }); closeModal(); S.dlgOpen = null; };
     r.querySelector('#no').onclick = () => { send({ type: 'answer', from, accept: false, as }); closeModal(); S.dlgOpen = null; };
-    r.querySelector('#later').onclick = () => { (S.dismissed ||= {})[from + o.at] = 1; closeModal(); S.dlgOpen = null; toast('Сделка ждёт во вкладке «Сделка»'); };
+    r.querySelector('#later').onclick = () => { (S.dismissed ||= {})[from + o.at] = 1; closeModal(); S.dlgOpen = null; toast('Чтобы ответить, нажми на игрока'); };
   });
 }
 
