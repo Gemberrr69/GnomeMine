@@ -93,6 +93,8 @@ details summary { cursor: pointer; font-family: 'PT Sans Narrow'; font-size: 19p
 .cell.lft .lv { right: 2px; top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; }
 .cell.rgt .lv { left: 2px; top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; }
 .cell.hi { box-shadow: inset 0 0 0 2px var(--acc); }
+.cell.can { box-shadow: inset 0 0 0 3px var(--gold); }
+.cell.can::after { content: ''; position: absolute; inset: 0; background: rgba(232,197,71,.16); pointer-events: none; }
 
 /* фишки */
 .tks { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
@@ -128,6 +130,12 @@ details summary { cursor: pointer; font-family: 'PT Sans Narrow'; font-size: 19p
 .cube .fc { position: absolute; inset: 0; background: #f4f2ec; border: 1px solid #c9c5bb; border-radius: 16%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 13%; backface-visibility: hidden; }
 .cube .fc i { width: 62%; height: 62%; border-radius: 50%; place-self: center; }
 .cube .fc i.on { background: #17191d; }
+.cube.speed .fc { background: #e0795a; border-color: #b85c41; }
+.cube.speed .fc i.on { background: #fff; }
+.cube .fc .sym { grid-area: 1 / 1 / 4 / 4; width: 100%; height: 100%; color: #fff; }
+.seg.modes { flex-wrap: wrap; }
+.seg.modes button { flex: 1 0 30%; }
+.pc .team { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; opacity: .7; }
 
 .bar { display: flex; gap: 6px; padding: 8px; }
 .bar button { flex: 1; padding: 9px 4px; font-size: 14px; }

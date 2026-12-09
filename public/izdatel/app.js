@@ -25,7 +25,16 @@ const RULES = `<ul class="rules">
   <li><b>Сделки:</b> в любой момент меняйся с другими игроками играми, деньгами и карточками «Разбан».</li>
   <li>Прошёл «Релиз» - +$200. Дубль - ходишь ещё раз, три дубля подряд - бан. Из бана: дубль, $50 или карточка «Разбан».</li>
   <li>Не хватает на оплату - продай обновления, заложи игры или сторгуйся. Не вышло - банкротство. Последний оставшийся побеждает.</li>
+  <li>Заложенную игру банк забирает через 15 раундов (в быстрой и раскладе - через 7), если её не выкупить.</li>
 </ul>`;
+const MODES = [
+  ['classic', 'Обычная', 'Классические правила.'],
+  ['fast', 'Быстрая', 'С 8-го раунда третий кубик: числа, «Автобус» (сам выбираешь шаг), «Хайп» (в конце хода - на свободную игру), трипл - любая клетка. DLC в любом порядке.'],
+  ['deal', 'Расклад', 'Быстрая, но все игры уже раскуплены: денег больше, поле разыграно сразу. Заложенную игру можно выставить на торги, обновления продаются за 75%.'],
+  ['shuffle', 'Перестановка', 'Игры перемешаны по полю, DLC можно выпускать сразу, без полного жанра.'],
+  ['retro', 'Ретро', 'Без аукционов, «Патч» и «Раздача» только дают или отбирают деньги, залог бессрочный и его нельзя отдать в сделке.'],
+];
+const modeName = (m) => (MODES.find((x) => x[0] === m) || MODES[0])[1];
 
 // ---------- главная ----------
 let roomsTimer = null;
@@ -117,7 +126,7 @@ function onMsg(m) {
   if (m.type === 'state') {
     ls.set('izd_in_' + S.code, '1');
     entered('izdatel', S.code);
-    if (m.phase === 'end' && S.g && S.g.phase !== 'end' && m.players?.some((p) => p.id === m.meId)) played('izdatel', m.winner === m.meId);
+    if (m.phase === 'end' && S.g && S.g.phase !== 'end' && m.players?.some((p) => p.id === m.meId)) played('izdatel', (m.winners || []).includes(m.meId));
     const prev = S.g;
     S.off = m.now - Date.now();
     S.g = m;
@@ -164,8 +173,11 @@ function renderLobby() {
         ${host && p.virtual ? `<button class="sm ${p.ctrl === 'bot' ? 'acc' : ''}" data-bc="${p.id}">${p.ctrl === 'bot' ? 'Бот' : 'Хожу я'}</button><button class="sm danger" data-rb="${p.id}">✕</button>` : host && p.id !== g.meId ? `<button class="sm danger" data-k="${p.id}">✕</button>` : ''}</div>`).join('')}
     </div>
     <div class="card col"><h2 style="margin:0">Настройки</h2>
+      <label class="f">Режим<div class="seg modes" id="md">${MODES.map(([k, n]) => `<button data-v="${k}" class="${st.mode === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${n}</button>`).join('')}</div><span class="muted" style="font-size:13px">${MODES.find((x) => x[0] === st.mode)?.[2] || ''}</span></label>
+      <label class="f">Игроки<div class="seg" id="mx">${[2, 3, 4, 5, 6].map((v) => `<button data-v="${v}" class="${!st.teams && g.room.max === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${v}</button>`).join('')}<button data-v="2x2" class="${st.teams ? 'on' : ''}" ${host ? '' : 'disabled'}>2x2</button></div>${st.teams ? '<span class="muted" style="font-size:13px">Команды по местам: 1 и 3 против 2 и 4. Напарнику ренту не платят.</span>' : ''}</label>
       <label class="f">Стартовые деньги<div class="seg" id="sm">${[1000, 1500, 2000].map((v) => `<button data-v="${v}" class="${st.startMoney === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${$(v)}</button>`).join('')}</div></label>
       <label class="f">Время на ход<div class="seg" id="tt">${[0, 60, 90, 120].map((v) => `<button data-v="${v}" class="${st.turnTime === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${v ? v + ' с' : 'без'}</button>`).join('')}</div></label>
+      <label class="row" style="font-size:14px"><input type="checkbox" id="as" style="width:auto" ${st.autostart ? 'checked' : ''} ${host ? '' : 'disabled'}> Автостарт, когда все места заняты</label>
       ${host ? `<label class="row" style="font-size:14px"><input type="checkbox" id="tm" style="width:auto" ${st.testMode ? 'checked' : ''}> Режим тестировщика (боты)</label>
         ${st.testMode ? `<div class="row"><button class="grow" id="ab">+ Добавить бота</button><button id="allb">Все - боты</button><button id="allh">Все - я</button></div>` : ''}
         <button class="acc" id="start" ${g.players.length < 2 ? 'disabled' : ''}>${g.players.length < 2 ? 'Нужно минимум 2' : 'Начать'}</button>` : '<div class="muted">Ждём, пока создатель начнёт игру…</div>'}
@@ -184,6 +196,9 @@ function renderLobby() {
   if (host) {
     document.querySelectorAll('#sm button').forEach((b) => (b.onclick = () => send({ type: 'settings', startMoney: +b.dataset.v })));
     document.querySelectorAll('#tt button').forEach((b) => (b.onclick = () => send({ type: 'settings', turnTime: +b.dataset.v })));
+    document.querySelectorAll('#md button').forEach((b) => (b.onclick = () => send({ type: 'settings', mode: b.dataset.v })));
+    document.querySelectorAll('#mx button').forEach((b) => (b.onclick = () => send(b.dataset.v === '2x2' ? { type: 'settings', teams: true } : { type: 'settings', teams: false, maxPlayers: +b.dataset.v })));
+    q('as').onchange = (e) => send({ type: 'settings', autostart: e.target.checked });
     q('tm').onchange = (e) => send({ type: 'settings', testMode: e.target.checked });
     if (q('ab')) { q('ab').onclick = () => send({ type: 'addBot' }); q('allb').onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'bot' }); q('allh').onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'host' }); }
     q('start').onclick = () => send({ type: 'start' });
@@ -210,22 +225,32 @@ const TRACK = [1.35, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.35];
 const mid = (k) => { let s = 0; for (let j = 0; j < k - 1; j++) s += TRACK[j]; return ((s + TRACK[k - 1] / 2) / 11.7) * 100; };
 const LOCK = '<svg viewBox="0 0 16 16" class="lk"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 // текущая рента на ярлыке клетки (или цена, если ничья)
+const L = (pos) => (S.g.layout ? S.g.layout[pos] : pos); // какая игра стоит на месте pos («Перестановка»)
+const mortLeft = (o) => (S.g.mortLimit ? Math.max(0, S.g.mortLimit - (S.g.round - (o.mortAt || S.g.round))) : 0);
 function tagText(i) {
   const g = S.g, c = BOARD[i], o = g.own[i];
   if (!o) return $(c.price);
-  if (o.mort) return LOCK;
+  if (o.mort) return LOCK + (g.mortLimit ? mortLeft(o) : '');
   if (c.kind === 'game') return $(o.lvl ? c.rent[o.lvl] : GROUPS[c.group].cells.every((x) => g.own[x]?.by === o.by) ? c.rent[0] * 2 : c.rent[0]);
   if (c.kind === 'store') return $(STORE_RENT[ownedOf(o.by).filter((x) => BOARD[x].kind === 'store').length]);
   return [12, 28].every((x) => g.own[x]?.by === o.by) ? 'x10' : 'x4';
 }
-function cellHTML(i) {
-  const g = S.g, cell = BOARD[i], p = place(i), o = g.own[i];
-  const corner = i % 10 === 0;
+// места, куда сейчас можно встать (трипл - любое, автобус - варианты шага)
+function pickSpots() {
+  const g = S.g, av = actorView();
+  if (!av.mine || g.step !== 'pick' || !g.pick) return null;
+  const me = g.players.find((p) => p.id === av.id);
+  return g.pick.kind === 'any' ? null : Object.fromEntries(g.pick.opts.map((n) => [(me.pos + n) % 40, n]));
+}
+function cellHTML(pos) {
+  const g = S.g, i = L(pos), cell = BOARD[i], p = place(pos), o = g.own[i];
+  const corner = pos % 10 === 0;
+  const av = actorView(), pickAny = av.mine && g.step === 'pick' && g.pick?.kind === 'any', bus = pickSpots();
   const tagCol = cell.group ? GROUPS[cell.group].color : '#59606e';
   const tag = cell.price ? `<span class="tag" style="--g:${o?.mort ? '#3a3f48' : tagCol}">${tagText(i)}</span>` : '';
-  const hi = g.players[g.turn]?.pos === i && g.phase === 'playing' ? ' hi' : '';
+  const hi = (g.players[g.turn]?.pos === pos && g.phase === 'playing' ? ' hi' : '') + (pickAny || bus?.[pos] != null ? ' can' : '');
   const lv = o?.lvl ? `<span class="lv">${o.lvl === 4 ? '<b>★</b>' : '★'.repeat(o.lvl)}</span>` : '';
-  return `<div class="cell ${p.side}${corner ? ' corner' : ''}${o ? ' owned' : ''}${o?.mort ? ' mort' : ''}${hi}" data-cell="${i}" style="grid-column:${p.c};grid-row:${p.r};${o ? `--o:${pcolor(o.by)}` : ''}">${gameIcon(i)}${tag}${lv}</div>`;
+  return `<div class="cell ${p.side}${corner ? ' corner' : ''}${o ? ' owned' : ''}${o?.mort ? ' mort' : ''}${hi}" data-cell="${i}" data-pos="${pos}" style="grid-column:${p.c};grid-row:${p.r};${o ? `--o:${pcolor(o.by)}` : ''}">${gameIcon(i)}${tag}${lv}</div>`;
 }
 
 // фишки: стоят там, где их показывает S.shown, и шагают по клеткам к настоящей позиции
@@ -270,7 +295,7 @@ function onMotion(prev) {
   const ld = [...g.log].reverse().find((l) => l.dice);
   let wait = 0;
   if (ld && ld.ts !== S.diceTs) {
-    if (prev && S.diceTs !== undefined) S.dfx = { t: Date.now(), v: ld.dice, rz: [Math.random() * 30 - 15, Math.random() * 30 - 15] };
+    if (prev && S.diceTs !== undefined) S.dfx = { t: Date.now(), v: ld.dice, rz: [0, 0, 0].map(() => Math.random() * 30 - 15) };
     S.diceTs = ld.ts;
   }
   if (S.dfx) wait = Math.max(0, S.dfx.t + THROW_MS - Date.now());
@@ -283,11 +308,15 @@ function onMotion(prev) {
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const FACE = [[1, ''], [6, 'rotateY(180deg)'], [3, 'rotateY(90deg)'], [4, 'rotateY(-90deg)'], [5, 'rotateX(90deg)'], [2, 'rotateX(-90deg)']];
 const TO_FRONT = { 1: [0, 0], 6: [0, 180], 3: [0, -90], 4: [0, 90], 5: [-90, 0], 2: [90, 0] };
-const faceHTML = (n, tr) => `<div class="fc" style="transform:${tr} translateZ(calc(var(--s) / 2))">${Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n].includes(k) ? 'on' : ''}"></i>`).join('')}</div>`;
+const BUS = '<svg viewBox="0 0 24 24" class="sym"><rect x="3" y="4" width="18" height="13" rx="3" fill="currentColor"/><rect x="5.5" y="6.5" width="5.5" height="4.5" rx="1" fill="#f4f2ec"/><rect x="13" y="6.5" width="5.5" height="4.5" rx="1" fill="#f4f2ec"/><circle cx="7.5" cy="18.5" r="2" fill="currentColor"/><circle cx="16.5" cy="18.5" r="2" fill="currentColor"/></svg>';
+const HYPE = '<svg viewBox="0 0 24 24" class="sym"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>';
+// грани быстрого кубика по местам 1..6: 1, 2, 3, автобус, автобус, хайп
+const SPEED_SLOT = { 1: 1, 2: 2, 3: 3, bus: 4, m1: 6 };
+const faceHTML = (n, tr, speed) => `<div class="fc${speed ? ' sp' : ''}" style="transform:${tr} translateZ(calc(var(--s) / 2))">${speed && n > 3 ? (n === 6 ? HYPE : BUS) : Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n].includes(k) ? 'on' : ''}"></i>`).join('')}</div>`;
 function diceFX() {
   const d = S.dfx; if (!d) return '';
   const el = Date.now() - d.t; if (el > 2600) { S.dfx = null; return ''; }
-  return `<div class="dfx" style="--d:-${el}ms">${d.v.map((v, k) => `<div class="cube" style="--rx:${TO_FRONT[v][0]}deg;--ry:${TO_FRONT[v][1]}deg;--rz:${d.rz[k].toFixed(1)}deg;--fx:${k ? 30 : -30}cqw">${FACE.map(([n, tr]) => faceHTML(n, tr)).join('')}</div>`).join('')}</div>`;
+  return `<div class="dfx" style="--d:-${el}ms">${d.v.map((v, k) => { const f = k === 2 ? SPEED_SLOT[v] : v; return `<div class="cube${k === 2 ? ' speed' : ''}" style="--rx:${TO_FRONT[f][0]}deg;--ry:${TO_FRONT[f][1]}deg;--rz:${(d.rz[k] || 0).toFixed(1)}deg;--fx:${[-30, 30, 0][k]}cqw">${FACE.map(([n, tr]) => faceHTML(n, tr, k === 2)).join('')}</div>`; }).join('')}</div>`;
 }
 
 // окно действия в центре поля (как «Ваш ход!» / «Покупаем?»)
@@ -296,7 +325,7 @@ function promptHTML() {
   const cur = g.players[g.turn];
   const meP = g.players.find((p) => p.id === av.id);
   let t = '', sub = '', acts = '';
-  if (g.phase === 'end') { t = g.winner ? `Победа: ${esc(pname(g.winner))}!` : 'Партия окончена'; acts = `<button class="acc" data-a="endDlg">Итоги</button>`; }
+  if (g.phase === 'end') { t = g.winners?.length ? `Победа: ${g.winners.map((id) => esc(pname(id))).join(' и ')}!` : 'Партия окончена'; acts = `<button class="acc" data-a="endDlg">Итоги</button>`; }
   else if (g.debt) {
     const d = g.debt;
     if (!av.mine) return `<div class="pill">${esc(pname(d.pid))} ищет деньги: долг ${$(d.amount)}</div>`;
@@ -310,9 +339,12 @@ function promptHTML() {
       if (meP.jail) { sub = 'Ты в бане. Брось на дубль, заплати $50 или используй «Разбан».'; acts = `<button class="acc" data-a="payJail" ${meP.money < 50 ? 'disabled' : ''}>Заплатить $50</button>${meP.unjail ? '<button data-a="useUnjail">Разбан</button>' : ''}<button data-a="roll">Бросить на дубль</button>`; }
       else acts = `<button class="acc" data-a="roll">Бросить кубики</button>`;
     } else if (g.step === 'buy') {
-      const c = BOARD[meP.pos];
+      const c = BOARD[L(meP.pos)];
       t = `${who}Покупаем?`; sub = `${esc(c.name)}. Если откажешься, игра уйдёт на аукцион.`;
       acts = `<button class="acc" data-a="buy" ${meP.money < c.price ? 'disabled' : ''}>Купить за ${$(c.price)}</button><button data-a="decline">На аукцион</button>`;
+    } else if (g.step === 'pick' && g.pick) {
+      if (g.pick.kind === 'any') { t = `${who}Трипл!`; sub = 'Нажми на любую клетку поля - туда и пойдёшь. Не выберешь - на «Релиз».'; }
+      else { t = `${who}Автобус`; sub = 'На сколько клеток идти? Варианты подсвечены на поле.'; acts = g.pick.opts.map((n) => `<button class="${n === Math.max(...g.pick.opts) ? 'acc' : ''}" data-pk="${(meP.pos + n) % 40}" data-n="${n}">На ${n}</button>`).join(''); }
     } else if (g.step === 'done') { t = `${who}Ход сделан`; acts = `<button class="acc" data-a="endTurn">Закончить ход</button>`; }
   } else return `<div class="pill" style="--c:${pcolor(cur?.id)}">Ходит ${esc(cur?.name || '')}</div>`;
   if (!t) return '';
@@ -353,7 +385,7 @@ function playersHTML() {
     const notes = [p.jail ? 'в бане' : '', p.unjail ? 'разбан x' + p.unjail : '', p.online || p.virtual ? '' : 'не в сети', p.out ? 'банкрот' : ''].filter(Boolean).join(' · ');
     return `<div class="pc${cur ? ' cur' : ''}${p.out ? ' out' : ''}" data-p="${p.id}" style="--c:${COLORS[i % 6]}">
       <div class="av">${avatar(p)}</div>${cur ? `<span class="tbad" id="timer">${timerText()}</span>` : ''}
-      <div class="tx"><div class="nm">${p.id === g.hostId ? '★ ' : ''}${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}</div><div class="mn">${$(p.money)}</div>${notes ? `<div class="nt">${notes}</div>` : ''}</div></div>`;
+      <div class="tx">${g.settings.teams ? `<div class="team">команда ${(i % 2) + 1}</div>` : ''}<div class="nm">${p.id === g.hostId ? '★ ' : ''}${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}</div><div class="mn">${$(p.money)}</div>${notes ? `<div class="nt">${notes}</div>` : ''}</div></div>`;
   }).join('');
 }
 
@@ -366,7 +398,7 @@ function renderGame() {
   const ci0 = document.getElementById('ci');
   const keep = ci0 ? { v: ci0.value, f: document.activeElement === ci0, s: ci0.selectionStart } : null;
   $app.innerHTML = `<div class="gwrap">
-    <div class="top"><button class="sm ghost" id="leave">←</button><span class="t grow">${esc(g.room.name)}</span><span class="code" style="font-size:13px">${g.room.code}</span></div>
+    <div class="top"><button class="sm ghost" id="leave">←</button><span class="t grow">${esc(g.room.name)}</span><span class="muted" style="font-size:13px;white-space:nowrap">${modeName(g.settings.mode)}${g.settings.teams ? ' 2x2' : ''} · раунд ${g.round}${g.speedFrom && g.round <= g.speedFrom ? ` (кубик с ${g.speedFrom + 1})` : ''}</span><span class="code" style="font-size:13px">${g.room.code}</span></div>
     <div class="gmain">
       <div class="pls">${playersHTML()}</div>
       <div class="board">${BOARD.map((c) => cellHTML(c.i)).join('')}${centerHTML()}<div class="tks">${tokensHTML()}</div></div>
@@ -376,7 +408,13 @@ function renderGame() {
   </div>`;
   window.scrollTo(0, scroll);
   document.getElementById('leave').onclick = leave;
-  document.querySelectorAll('[data-cell]').forEach((el) => (el.onclick = () => { S.dlg = { kind: 'cell', cell: +el.dataset.cell }; renderDlg(true); }));
+  document.querySelectorAll('[data-cell]').forEach((el) => (el.onclick = () => {
+    const bus = pickSpots();
+    if (actorView().mine && g.step === 'pick' && g.pick?.kind === 'any') return act({ type: 'pick', cell: +el.dataset.pos });
+    if (bus && bus[+el.dataset.pos] != null) return act({ type: 'pick', cell: bus[+el.dataset.pos] });
+    S.dlg = { kind: 'cell', cell: +el.dataset.cell }; renderDlg(true);
+  }));
+  document.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => act({ type: 'pick', cell: +b.dataset.n })));
   document.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => {
     const a = b.dataset.a;
     if (a === 'props') { S.dlg = { kind: 'props' }; return renderDlg(true); }
@@ -438,15 +476,17 @@ function cellDlg() {
   if (mine) {
     if (c.kind === 'game') btns += `<button class="acc" data-u="1" ${o.lvl >= 4 ? 'disabled' : ''}>${o.lvl >= 3 ? 'Ремастер' : 'Выпустить DLC'} (${$(c.up)})</button><button data-u="-1" ${o.lvl ? '' : 'disabled'}>Продать обновление (+${$(Math.floor(c.up / 2))})</button>`;
     const upg = c.group && GROUPS[c.group].cells.some((x) => g.own[x]?.lvl > 0);
+    if (o.mort && g.settings.mode === 'deal') btns += `<button data-sm="1" ${g.auction ? 'disabled' : ''}>На торги от ${$(c.price - Math.floor(c.price / 2))}</button>`;
     btns += o.mort ? `<button data-m="0" ${me.money < Math.ceil(c.price * 0.55) ? 'disabled' : ''}>Выкупить (${$(Math.ceil(c.price * 0.55))})</button>` : `<button data-m="1" ${upg ? 'disabled title="Сначала продай обновления в жанре"' : ''}>Заложить (+${$(Math.floor(c.price / 2))})</button>`;
   } else if (o && o.by !== g.meId && g.phase === 'playing') btns += `<button class="acc" data-t="${o.by}">Предложить сделку</button>`;
   modal(`<div class="ccard"><div class="head" style="--g:${col}">${gameIcon(i, true)}<div class="grow"><h2>${esc(c.name)}</h2><div class="muted">${c.group ? GROUPS[c.group].name : c.kind === 'store' ? 'Магазин' : c.kind === 'service' ? 'Сервис' : ''}${c.price ? ' · ' + $(c.price) : c.tax ? ' · налог ' + $(c.tax) : ''}</div></div></div>
     <div class="bd">${c.price ? `<table class="rent">${rentRows(i)}</table>
-      <p>${o ? `Владелец: <b style="color:${pcolor(o.by)}">${esc(pname(o.by))}</b>${o.lvl ? ' · ' + LEVEL_NAME[o.lvl] : ''}${o.mort ? ' · <b>в залоге</b>' : ''}` : 'Ничья'} <span class="muted">· залог ${$(Math.floor(c.price / 2))}</span></p>` : `<p>${esc(CELL_TEXT[c.kind] || (c.tax ? `Заплати ${$(c.tax)}.` : ''))}</p>`}
+      <p>${o ? `Владелец: <b style="color:${pcolor(o.by)}">${esc(pname(o.by))}</b>${o.lvl ? ' · ' + LEVEL_NAME[o.lvl] : ''}${o.mort ? ` · <b>в залоге</b>${g.mortLimit ? `, банк заберёт через ${mortLeft(o)} р.` : ''}` : ''}` : 'Ничья'} <span class="muted">· залог ${$(Math.floor(c.price / 2))}</span></p>` : `<p>${esc(CELL_TEXT[c.kind] || (c.tax ? `Заплати ${$(c.tax)}.` : ''))}</p>`}
       <div class="btnrow">${btns}<button class="ghost" id="cl">Закрыть</button></div></div></div>`, (r) => {
     r.querySelector('#cl').onclick = closeDlg;
     r.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => send({ type: 'upgrade', cell: i, dir: +b.dataset.u, as: av.as })));
     r.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => send({ type: 'mortgage', cell: i, on: b.dataset.m === '1', as: av.as })));
+    r.querySelectorAll('[data-sm]').forEach((b) => (b.onclick = () => { closeDlg(); send({ type: 'sellMort', cell: i, as: av.as }); }));
     r.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => openTrade(b.dataset.t, [], [i])));
   });
 }
@@ -522,7 +562,7 @@ function auctionDlg() {
   const step = (n) => a.high + n;
   const col = c.group ? GROUPS[c.group].color : '#3a3f48';
   modal(`<div class="ccard auc"><div class="head" style="--g:${col}">${gameIcon(a.cell, true)}<div class="grow"><h2>Аукцион</h2><div>${esc(c.name)} · цена ${$(c.price)}</div></div><div class="timer" id="auct"></div></div>
-    <div class="bd"><div class="big money">${a.high ? $(a.high) : 'нет ставок'}</div><div class="who">${a.by ? 'лидер: ' + esc(pname(a.by)) : 'ставка от $10'}${a.out.length ? ' · пас: ' + a.out.map(pname).map(esc).join(', ') : ''}</div>
+    <div class="bd"><div class="big money">${a.by ? $(a.high) : 'нет ставок'}</div><div class="who">${a.seller ? `продаёт ${esc(pname(a.seller))} · ` : ''}${a.by ? 'лидер: ' + esc(pname(a.by)) : 'ставка от ' + $(a.high + 10)}${a.out.length ? ' · пас: ' + a.out.map(pname).map(esc).join(', ') : ''}</div>
     ${can ? `<div class="btnrow" style="justify-content:center">${[10, 50, 100].map((n) => `<button class="acc" data-b="${step(n)}" ${step(n) > me.money || lead ? 'disabled' : ''}>+${n}</button>`).join('')}<button class="ghost" data-b="0" ${lead ? 'disabled' : ''}>Пас</button></div>` : `<p class="muted" style="text-align:center">${me?.out ? 'Ты выбыл' : 'Ты спасовал'}</p>`}
     </div></div>`, (r) => {
     r.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => send({ type: 'bid', amount: +b.dataset.b })));
@@ -533,9 +573,10 @@ function tickAuction() { const el = document.getElementById('auct'); if (el && S
 
 function endDlg() {
   const g = S.g;
-  const rows = g.players.slice().sort((a, b) => (a.id === g.winner ? -1 : b.id === g.winner ? 1 : b.money - a.money));
-  modal(`<div class="hd"><h2>${g.winner ? `Победа: ${esc(pname(g.winner))}!` : 'Партия окончена'}</h2></div>
-    <div class="bd"><table class="tbl">${rows.map((p) => `<tr><td><span class="tok" style="background:${pcolor(p.id)}"></span> ${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}</td><td class="money">${$(p.money)}</td><td>${p.id === g.winner ? '★' : p.out ? 'банкрот' : ''}</td></tr>`).join('')}</table>
+  const won = (id) => (g.winners || []).includes(id);
+  const rows = g.players.slice().sort((a, b) => won(b.id) - won(a.id) || b.money - a.money);
+  modal(`<div class="hd"><h2>${g.winners?.length ? `Победа: ${g.winners.map((id) => esc(pname(id))).join(' и ')}!` : 'Партия окончена'}</h2></div>
+    <div class="bd"><table class="tbl">${rows.map((p) => `<tr><td><span class="tok" style="background:${pcolor(p.id)}"></span> ${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}</td><td class="money">${$(p.money)}</td><td>${won(p.id) ? '★' : p.out ? 'банкрот' : ''}</td></tr>`).join('')}</table>
     <div class="btnrow">${amHost() ? '<button class="acc" id="again">Ещё партию</button><button id="lob">В лобби</button>' : ''}<button class="ghost" id="cl">Посмотреть поле</button></div></div>`, (r) => {
     r.querySelector('#cl').onclick = closeDlg;
     if (r.querySelector('#again')) { r.querySelector('#again').onclick = () => { closeDlg(); send({ type: 'restart' }); }; r.querySelector('#lob').onclick = () => { closeDlg(); send({ type: 'toLobby' }); }; }

@@ -8,7 +8,7 @@ const clean = (s, n) => Array.from(String(s || '').replace(new RegExp('[\\u0000-
 const EMPTY_TTL = 30 * 60 * 1000, SWEEP = 30 * 1000, DEAD = 150 * 1000, GRACE = 20 * 1000, OFFLINE_WAIT = 25 * 1000, MAX_FRAME = 4000;
 const MAXP = G.MAX_PLAYERS;
 export const REACTIONS = ['lol', 'ok', 'angry', 'think', 'sad', 'clap', 'money', 'evil'];
-const GAME_MSGS = ['roll', 'buy', 'decline', 'bid', 'upgrade', 'mortgage', 'payJail', 'useUnjail', 'endTurn', 'bankrupt', 'propose', 'answer', 'cancelOffer'];
+const GAME_MSGS = ['roll', 'buy', 'decline', 'bid', 'upgrade', 'mortgage', 'payJail', 'useUnjail', 'endTurn', 'bankrupt', 'propose', 'answer', 'cancelOffer', 'pick', 'sellMort'];
 
 async function hashPw(code, pw) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code + ':' + pw));
@@ -31,6 +31,8 @@ export function apply(s, i, m) {
     case 'propose': return G.propose(s, i, m.offer);
     case 'answer': return G.answer(s, i, String(m.from || ''), !!m.accept);
     case 'cancelOffer': return G.cancelOffer(s, i);
+    case 'pick': return G.pick(s, i, m.cell);
+    case 'sellMort': return G.sellMort(s, i, m.cell | 0);
   }
   return 'Непонятное действие';
 }
@@ -202,6 +204,7 @@ export class IzdatelRoom extends DurableObject {
         p = { id: rid(), token, name };
         s.players.push(p);
         s.chat.push({ ts: Date.now(), sys: true, text: `${name} заходит в студию.` });
+        this.autoStart();
       }
       p.av = typeof msg.av === 'string' && /^\/api\/avatar\/[0-9a-f]{16}\?v=\d{1,9}$/.test(msg.av) ? msg.av : null; // аватарка общего профиля
       for (const o of this.ctx.getWebSockets()) if (o !== ws && o.deserializeAttachment()?.token === token) { this.send(o, { type: 'fatal', code: 'replaced', text: 'Игра открыта в другой вкладке' }); o.serializeAttachment({ token: null }); try { o.close(4004, 'replaced'); } catch {} }
@@ -247,6 +250,14 @@ export class IzdatelRoom extends DurableObject {
         if (G.START_MONEY.includes(msg.startMoney)) { if (s.phase !== 'lobby') { err = 'Деньги меняются в лобби'; break; } s.startMoney = msg.startMoney; }
         if (typeof msg.testMode === 'boolean') { if (!msg.testMode && s.phase !== 'lobby') { err = 'Выключить можно в лобби'; break; } s.testMode = msg.testMode; if (!s.testMode) s.players = s.players.filter((q) => !q.virtual); }
         if (typeof msg.botDelay === 'number' && s.testMode) s.botDelay = Math.max(30, Math.min(5000, msg.botDelay | 0));
+        if (G.MODES.includes(msg.mode) || typeof msg.teams === 'boolean') {
+          if (s.phase !== 'lobby') { err = 'Режим меняется в лобби'; break; }
+          if (G.MODES.includes(msg.mode)) s.mode = msg.mode;
+          if (typeof msg.teams === 'boolean') { s.teams = msg.teams; if (s.teams) s.maxPlayers = 4; }
+        }
+        if (typeof msg.autostart === 'boolean') s.autostart = msg.autostart;
+        if (typeof msg.maxPlayers === 'number' && s.phase === 'lobby') s.maxPlayers = Math.min(MAXP, Math.max(2, msg.maxPlayers | 0, s.players.length));
+        this.autoStart();
         break;
       case 'addBot': {
         if (!isHost || !s.testMode) { err = 'Только в режиме тестировщика'; break; }
@@ -257,6 +268,7 @@ export class IzdatelRoom extends DurableObject {
         if (s.players.some((q) => q.name.toLowerCase() === name.toLowerCase())) name = `${name} ${n}`;
         s.players.push({ id: rid(), token: 'bot-' + rid() + rid(), name, virtual: true, ctrl: 'bot' });
         if (s.players.length > s.maxPlayers) s.maxPlayers = s.players.length;
+        this.autoStart();
         break;
       }
       case 'botName': {
@@ -286,12 +298,13 @@ export class IzdatelRoom extends DurableObject {
         if (msg.type === 'restart') s.players = s.players.filter((q) => c.has(q.token));
         if (s.players.length < G.MIN_PLAYERS) { err = `Нужно минимум ${G.MIN_PLAYERS} игрока`; break; }
         if (s.players.length > MAXP) { err = `Максимум ${MAXP} игроков`; break; }
+        if (s.teams && s.players.length !== 4) { err = 'Для 2x2 нужно ровно 4 игрока'; break; }
         G.newGame(s);
         break;
       }
       case 'toLobby':
         if (!isHost) { err = 'Только создатель комнаты'; break; }
-        s.phase = 'lobby'; s.own = {}; s.offers = {}; s.auction = null; s.debt = null; s.step = null; s.turnDeadline = null; s.winner = null; s.log = [];
+        s.phase = 'lobby'; s.own = {}; s.layout = null; s.pick = null; s.offers = {}; s.auction = null; s.debt = null; s.step = null; s.turnDeadline = null; s.winner = null; s.log = [];
         this.dropOffline(this.conn(), true);
         break;
       case 'kick': {
@@ -319,6 +332,15 @@ export class IzdatelRoom extends DurableObject {
     await this.save(); await this.schedule();
     if (s.phase !== before || ['kick', 'leave', 'toLobby', 'start', 'restart'].includes(msg.type)) await this.report(false, msg.type === 'leave' ? ws : undefined);
     this.broadcast();
+  }
+
+  // автостарт: комната заполнилась - партия начинается сама
+  autoStart() {
+    const s = this.st;
+    if (!s.autostart || s.phase !== 'lobby' || s.players.length < Math.max(G.MIN_PLAYERS, s.maxPlayers)) return;
+    if (s.teams && s.players.length !== 4) return;
+    s.chat.push({ ts: Date.now(), sys: true, text: 'Все в сборе - автостарт.' });
+    G.newGame(s);
   }
 
   async onDisconnect(g) {

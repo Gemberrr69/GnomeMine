@@ -1,6 +1,6 @@
 // Бот «Издателя»: простые правила, видит то же, что игрок (всё поле открыто).
 import { BOARD, GROUPS } from '../../public/izdatel/board.js';
-import { ownedBy, fullGroup, unmortCost, JAIL_FINE } from './game.js';
+import { ownedBy, fullGroup, unmortCost, rentFor, cellAt, JAIL_FINE } from './game.js';
 
 const RESERVE = 150; // сколько бот старается держать на руках
 
@@ -22,8 +22,9 @@ export function botMove(st, i) {
     if (p.jail && p.money > 600 && p.jail < 3) return { type: 'payJail' };
     return { type: 'roll' };
   }
+  if (st.step === 'pick') return { type: 'pick', cell: choosePick(st, p) };
   if (st.step === 'buy') {
-    const c = p.pos, cell = BOARD[c];
+    const c = cellAt(st, p.pos), cell = BOARD[c];
     if (p.money >= cell.price && (p.money - cell.price >= RESERVE || completes(st, c, p.id))) return { type: 'buy' };
     return { type: 'decline' };
   }
@@ -31,22 +32,35 @@ export function botMove(st, i) {
   return null;
 }
 
+// оценка клетки, куда можно встать: своя/ничья - хорошо (ничья лучше, если хватает денег), чужая - минус рента
+function spotScore(st, p, pos) {
+  const c = cellAt(st, pos), cell = BOARD[c], o = st.own[c];
+  if (cell.kind === 'gotojail') return -300;
+  if (cell.kind === 'tax') return -cell.tax;
+  if (!cell.price) return 0;
+  if (!o) return p.money >= cell.price ? 100 + (completes(st, c, p.id) ? 200 : 0) : 10;
+  if (o.by === p.id) return 20;
+  return -rentFor(st, c, 7);
+}
+// трипл - лучшая клетка поля (или «Релиз»), автобус - лучший из вариантов шага
+function choosePick(st, p) {
+  if (st.pick.kind === 'bus') return st.pick.opts.reduce((b, n) => (spotScore(st, p, (p.pos + n) % 40) > spotScore(st, p, (p.pos + b) % 40) ? n : b), st.pick.opts[st.pick.opts.length - 1]);
+  let best = 0, score = 50; // «Релиз» - +200
+  for (let pos = 1; pos < 40; pos++) { const sc = spotScore(st, p, pos); if (sc > score) { score = sc; best = pos; } }
+  return best;
+}
+
 // найти деньги на долг: сначала продать обновления, потом заложить (неполные жанры первыми)
 function raise(st, p) {
   const mine = ownedBy(st, p.id);
   let best = null;
   for (const c of mine) { const l = st.own[c].lvl || 0; if (l > 0 && (!best || l > st.own[best].lvl)) best = c; }
-  if (best != null) {
-    const g = BOARD[best].group;
-    const top = Math.max(...GROUPS[g].cells.map((x) => st.own[x].lvl));
-    const c = GROUPS[g].cells.find((x) => st.own[x].lvl === top);
-    return { type: 'upgrade', cell: c, dir: -1 };
-  }
+  if (best != null) return { type: 'upgrade', cell: best, dir: -1 }; // с самой обновлённой клетки (ремастер первым)
   const free = mine.filter((c) => !st.own[c].mort).sort((a, b) => {
     const fa = BOARD[a].group && fullGroup(st, BOARD[a].group, p.id) ? 1 : 0;
     const fb = BOARD[b].group && fullGroup(st, BOARD[b].group, p.id) ? 1 : 0;
     return fa - fb || BOARD[a].price - BOARD[b].price;
-  });
+  }).filter((c) => { const g = BOARD[c].group; return !g || st.mode === 'shuffle' || GROUPS[g].cells.every((x) => !(st.own[x]?.lvl > 0)); });
   return free.length ? { type: 'mortgage', cell: free[0], on: true } : null;
 }
 
@@ -97,7 +111,7 @@ export function botOffer(st, i) {
     const missing = gr.cells.filter((c) => st.own[c]?.by !== p.id);
     if (missing.length !== 1) continue;
     const c = missing[0], o = st.own[c];
-    if (!o || o.by === p.id) continue;
+    if (!o || o.by === p.id || (o.mort && st.mode === 'retro')) continue;
     if (gr.cells.some((x) => (st.own[x]?.lvl || 0) > 0)) continue;
     const owner = st.players.find((q) => q.id === o.by);
     if (!owner || owner.out) continue;

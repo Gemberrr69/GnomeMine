@@ -8,8 +8,8 @@ const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) fail(`${m
 const ok = (e, m) => { if (e) fail(`${m}: ошибка «${e}»`); };
 const bad = (e, m) => { if (!e) fail(`${m}: прошло, а не должно`); };
 
-function game(n = 3) {
-  const st = { players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, token: 't' + i, name: 'P' + i })), chat: [], startMoney: 1500, turnTime: 0 };
+function game(n = 3, extra = {}) {
+  const st = { players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, token: 't' + i, name: 'P' + i })), chat: [], startMoney: 1500, turnTime: 0, ...extra };
   G.newGame(st);
   st.turn = 0; st.step = 'roll'; st.doubles = 0;
   st.chance = CHANCE.map((c) => c.id); st.chest = CHEST.map((c) => c.id); // предсказуемые колоды
@@ -282,6 +282,113 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   st.turnDeadline = Date.now() + 2000;
   G.roll(st, 0, [1, 3]);
   eq([st.step, st.turnDeadline - Date.now() > 50000], ['debt', true], 'на долг даётся время');
+}
+
+// ---- режимы ----
+// быстрый кубик: числа складываются, трипл - любая клетка, автобус - выбор шага, хайп - на свободную игру
+{
+  const st = game(3, { mode: 'fast' });
+  ok(G.roll(st, 0, [1, 2, 3]), 'бросок с быстрым кубиком');
+  eq(P(st, 0).pos, 6, 'три кубика складываются');
+}
+{
+  const st = game(3, { mode: 'fast' });
+  ok(G.roll(st, 0, [2, 2, 2]), 'трипл');
+  eq([st.step, st.pick?.kind, st.again], ['pick', 'any', false], 'трипл - выбор клетки, не дубль');
+  bad(G.pick(st, 0, 40), 'клетки 40 нет');
+  ok(G.pick(st, 0, 39), 'выбрал Deadlock');
+  eq([P(st, 0).pos, st.step], [39, 'buy'], 'встал на выбранную');
+}
+{
+  const st = game(3, { mode: 'fast' });
+  ok(G.roll(st, 0, [1, 5, 'bus']), 'автобус');
+  eq(st.pick, { kind: 'bus', opts: [1, 5, 6] }, 'варианты автобуса');
+  bad(G.pick(st, 0, 4), 'шаг 4 нельзя');
+  ok(G.pick(st, 0, 1), 'шаг 1');
+  eq([P(st, 0).pos, st.step], [1, 'buy'], 'автобус на 1');
+}
+{
+  const st = game(3, { mode: 'fast' });
+  give(st, [5, 6, 8, 9], 'p1');
+  ok(G.roll(st, 0, [3, 1, 'm1']), 'хайп');
+  eq(P(st, 0).money, 1300, 'сначала обычный ход (налог 200)');
+  eq([P(st, 0).pos, st.step], [11, 'buy'], 'в конце хода - на ближайшую свободную игру');
+}
+{
+  const st = game(3, { mode: 'fast' });
+  ok(G.roll(st, 0, [2, 2, 2]), 'трипл для таймера');
+  G.timeout(st);
+  eq(P(st, 0).pos, 0, 'не выбрал - на «Релиз»');
+}
+// неровная застройка в быстрой, ремастер - после 3 DLC везде
+{
+  const st = game(3, { mode: 'fast' });
+  give(st, [1, 3], 'p0'); P(st, 0).money = 5000;
+  for (let k = 0; k < 3; k++) ok(G.upgrade(st, 0, 1, 1), 'DLC подряд на одну игру ' + k);
+  bad(G.upgrade(st, 0, 1, 1), 'ремастер без 3 DLC на соседней');
+  for (let k = 0; k < 3; k++) ok(G.upgrade(st, 0, 3, 1), 'DLC на вторую ' + k);
+  ok(G.upgrade(st, 0, 1, 1), 'теперь ремастер');
+}
+// залог: банк забирает через 7 раундов в быстрой
+{
+  const st = game(2, { mode: 'fast' });
+  st.firstSeat = 0;
+  give(st, [1], 'p0');
+  ok(G.mortgage(st, 0, 1, true), 'залог');
+  for (let r = 0; r < 7; r++) { st.step = 'done'; G.endTurn(st, st.turn); st.step = 'done'; G.endTurn(st, st.turn); }
+  eq(st.own[1], undefined, 'через 7 раундов залог ушёл банку');
+}
+// ретро: отказ без аукциона, залог не отдать
+{
+  const st = game(3, { mode: 'retro' });
+  ok(G.roll(st, 0, [1, 2]), 'бросок ретро');
+  ok(G.decline(st, 0), 'отказ');
+  eq([st.auction, st.step, st.own[3]], [null, 'done', undefined], 'в ретро нет аукциона');
+  give(st, [6], 'p0', { mort: true }); give(st, [8], 'p1');
+  bad(G.propose(st, 0, { to: 'p1', give: { cells: [6] }, get: { cells: [8] } }), 'залог в сделку нельзя');
+}
+// расклад: всё роздано, торги заложенного
+{
+  const st = game(3, { mode: 'deal' });
+  eq(Object.keys(st.own).length, BOARD.filter((c) => c.price).length, 'все игры розданы');
+  if (st.players.some((p) => p.money < 0)) fail('в раскладе ушли в минус');
+  const c = +Object.keys(st.own).find((x) => st.own[x].by === 'p0');
+  bad(G.sellMort(st, 0, c), 'не заложенную на торги нельзя');
+  ok(G.mortgage(st, 0, c, true), 'заложил');
+  const m0 = P(st, 0).money;
+  ok(G.sellMort(st, 0, c), 'на торги');
+  bad(G.roll(st, 0), 'во время торгов не бросать');
+  const start = BOARD[c].price - G.mortValue(c);
+  bad(G.bid(st, 1, start - 10), 'ставка ниже старта');
+  ok(G.bid(st, 1, start), 'ставка от старта');
+  ok(G.bid(st, 2, 0), 'пас');
+  eq([st.own[c].by, st.own[c].mort, P(st, 0).money, st.step], ['p1', false, m0 + start, 'roll'], 'продано, деньги владельцу, ход вернулся');
+}
+// перестановка: игры на других местах, обновлять без полного жанра
+{
+  const st = game(3, { mode: 'shuffle' });
+  eq(st.layout.slice().sort((a, b) => a - b), BOARD.map((c) => c.i), 'все клетки на месте');
+  eq([0, 10, 20, 30, 2, 7].map((x) => st.layout[x]), [0, 10, 20, 30, 2, 7], 'углы и карточки не двигаются');
+  st.layout = BOARD.map((c) => c.i); st.layout[3] = 39; st.layout[39] = 3;
+  ok(G.roll(st, 0, [1, 2]), 'бросок перестановка');
+  eq(st.step, 'buy', 'на месте 3 - Deadlock');
+  ok(G.buy(st, 0), 'купил');
+  eq(st.own[39]?.by, 'p0', 'владение по игре, а не по месту');
+  P(st, 0).money = 5000;
+  ok(G.upgrade(st, 0, 39, 1), 'DLC без полного жанра');
+}
+// 2x2: напарнику не платят, побеждает команда
+{
+  const st = game(4, { teams: true });
+  eq(G.teamOf(st, 'p2'), 0, 'команда p2');
+  give(st, [3], 'p2');
+  const m = P(st, 0).money;
+  ok(G.roll(st, 0, [1, 2]), 'на клетку напарника');
+  eq(P(st, 0).money, m, 'напарнику не платят');
+  ok(G.bankrupt(st, 1), 'банкрот p1');
+  eq(st.phase, 'playing', 'одна команда ещё жива');
+  ok(G.bankrupt(st, 3), 'банкрот p3');
+  eq([st.phase, st.winners], ['end', ['p0', 'p2']], 'победа команды');
 }
 
 console.log(fails ? `ОШИБОК: ${fails}` : 'всё ок');

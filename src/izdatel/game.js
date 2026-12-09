@@ -10,9 +10,25 @@ export const JAIL_FINE = 50;
 export const PASS_START = 200;
 export const AUCTION_STEP = 10;
 export const AUCTION_MS = 15000;
+// режимы (по мотивам вариантов онлайн-монополии): обычная, быстрая (третий кубик), расклад (всё уже роздано),
+// перестановка (игры перемешаны, обновлять можно без жанра), ретро (без аукционов и сюжетных карточек)
+export const MODES = ['classic', 'fast', 'deal', 'shuffle', 'retro'];
+export const SPEED_FROM = 7; // быстрый кубик - после 7-го раунда
+const MORT_LIMIT = { classic: 15, fast: 7, deal: 7, shuffle: 15, retro: 0 }; // через сколько раундов банк забирает залог
+export const mortLimit = (st) => MORT_LIMIT[st.mode] ?? 15;
+const fastRules = (st) => st.mode === 'fast' || st.mode === 'deal';
+const freeBuild = (st) => st.mode === 'shuffle'; // обновлять можно без полного жанра
+const unevenBuild = (st) => fastRules(st) || st.mode === 'shuffle'; // DLC в любом порядке, ремастер - когда у всех DLC 3
+export const cellAt = (st, pos) => (st.layout ? st.layout[pos] : pos); // какая игра стоит на месте pos
+export const posOf = (st, c) => (st.layout ? st.layout.indexOf(c) : c);
+// команды 2x2: места 0 и 2 против 1 и 3
+export const teamOf = (st, id) => { if (!st.teams) return null; const i = st.players.findIndex((p) => p.id === id); return i < 0 ? null : i % 2; };
+const mates = (st, a, b) => st.teams && a !== b && teamOf(st, a) === teamOf(st, b);
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const CARD = Object.fromEntries([...CHANCE, ...CHEST].map((c) => [c.id, c]));
+const SPEED = [1, 2, 3, 'bus', 'bus', 'm1']; // грани быстрого кубика
+const SPEED_NAME = { bus: 'Автобус', m1: 'Хайп' };
 
 export function log(st, text, extra = {}) {
   st.log.push({ n: (st.logN = (st.logN || 0) + 1), ts: Date.now(), text, ...extra });
@@ -23,13 +39,28 @@ const alive = (st) => st.players.filter((p) => !p.out);
 export const ownedBy = (st, pid) => Object.keys(st.own).map(Number).filter((c) => st.own[c].by === pid);
 export const fullGroup = (st, g, pid) => GROUPS[g].cells.every((c) => st.own[c]?.by === pid);
 const groupLvls = (st, g) => GROUPS[g].cells.map((c) => st.own[c]?.lvl || 0);
+// клетки, которые мешают закладывать/отдавать c: в обычных режимах весь жанр, в перестановке только сама клетка
+const lockCells = (st, c) => (BOARD[c].group && !freeBuild(st) ? GROUPS[BOARD[c].group].cells : [c]);
 export const mortValue = (c) => Math.floor(BOARD[c].price / 2);
 export const unmortCost = (c) => Math.ceil(BOARD[c].price * 0.55);
 
 export function newGame(st) {
   st.startMoney = START_MONEY.includes(st.startMoney) ? st.startMoney : 1500;
-  for (const p of st.players) Object.assign(p, { money: st.startMoney, pos: 0, jail: 0, unjail: 0, out: false });
+  if (!MODES.includes(st.mode)) st.mode = 'classic';
+  st.teams = !!st.teams && st.players.length === 4;
+  // в «Раскладе» денег хватает на свою долю поля, и на руках остаётся ~60% обычного старта
+  const cash = st.mode === 'deal' ? Math.round((BOARD.reduce((a, c) => a + (c.price || 0), 0) / st.players.length + st.startMoney * 0.6) / 10) * 10 : st.startMoney;
+  for (const p of st.players) Object.assign(p, { money: cash, pos: 0, jail: 0, unjail: 0, out: false, unjailFrom: [] });
   st.own = {};
+  st.round = 1;
+  st.pick = null; st.m1 = false; st.winners = null;
+  st.layout = null;
+  if (st.mode === 'shuffle') { // игры, магазины и сервисы меняются местами, углы и карточки на месте
+    const spots = BOARD.filter((c) => c.price).map((c) => c.i);
+    const perm = shuffle(spots.slice());
+    st.layout = BOARD.map((c) => c.i);
+    spots.forEach((pos, k) => (st.layout[pos] = perm[k]));
+  }
   st.offers = {};
   st.auction = null;
   st.debt = null;
@@ -39,13 +70,30 @@ export function newGame(st) {
   st.chest = shuffle(CHEST.map((c) => c.id));
   st.phase = 'playing';
   st.turn = Math.floor(Math.random() * st.players.length);
+  st.firstSeat = st.turn;
   st.rev = (st.rev || 0) + 1; // меняется при каждом изменении имущества (для сделок)
-  log(st, 'Партия началась. Каждому по $' + st.startMoney + '.', { sys: true });
+  log(st, 'Партия началась. Каждому по $' + cash + '.', { sys: true });
+  if (st.mode === 'deal') dealCells(st);
+  if (st.teams) log(st, `Команды: ${st.players[0].name} и ${st.players[2].name} против ${st.players[1].name} и ${st.players[3].name}.`, { sys: true });
   startTurn(st);
+}
+
+// «Расклад»: все клетки сразу раскуплены. Клетки по цене делятся на ярусы, в ярусе каждому по одной случайной,
+// остаток - самым богатым. Платят по цене клетки.
+function dealCells(st) {
+  const n = st.players.length;
+  const cells = BOARD.filter((c) => c.price).sort((a, b) => a.price - b.price).map((c) => c.i);
+  for (let k = 0; k < cells.length; k += n) {
+    const tier = shuffle(cells.slice(k, k + n));
+    const order = tier.length === n ? shuffle(st.players.slice()) : st.players.slice().sort((a, b) => b.money - a.money);
+    tier.forEach((c, j) => { const p = order[j]; st.own[c] = { by: p.id, lvl: 0, mort: false }; p.money -= BOARD[c].price; });
+  }
+  log(st, 'Расклад: все игры уже у издателей, деньги за них списаны.', { sys: true });
 }
 
 export function startTurn(st) {
   st.step = 'roll';
+  st.pick = null; st.m1 = false;
   st.doubles = 0;
   st.again = false;
   st.dice = null;
@@ -58,9 +106,19 @@ function nextTurn(st) {
   const n = st.players.length;
   for (let k = 1; k <= n; k++) {
     const j = (st.turn + k) % n;
+    if (j === (st.firstSeat ?? 0)) newRound(st);
     if (!st.players[j].out) { st.turn = j; break; }
   }
   startTurn(st);
+}
+// новый раунд: банк забирает игры, которые слишком долго в залоге
+function newRound(st) {
+  st.round = (st.round || 1) + 1;
+  const lim = mortLimit(st);
+  if (lim) for (const [c, o] of Object.entries(st.own)) {
+    if (o.mort && st.round - (o.mortAt || st.round) >= lim) { delete st.own[c]; st.rev++; log(st, `${BOARD[c].name} слишком долго в залоге - банк забирает игру.`, { sys: true, cell: +c }); }
+  }
+  if (fastRules(st) && st.round === SPEED_FROM + 1) log(st, 'В игру вступает быстрый кубик.', { sys: true });
 }
 
 // после покупки/аукциона/оплаты: ещё бросок за дубль или можно заканчивать ход
@@ -68,7 +126,24 @@ function settle(st) {
   if (st.phase !== 'playing') return;
   if (st.auction || st.debt || st.step === 'buy') return;
   const p = st.players[st.turn];
+  if (st.m1 && !p.out && !p.jail) { // «Хайп»: в конце хода - на ближайшую свободную игру
+    st.m1 = false;
+    const to = m1Target(st, p);
+    if (to != null) {
+      log(st, `${p.name}: хайп переносит на ${BOARD[cellAt(st, to)].name}.`);
+      st.step = null; moveTo(st, p, to);
+      if (st.step === 'buy' || st.debt || st.auction || st.phase !== 'playing') return;
+    }
+  }
   st.step = st.again && !p.out && !p.jail ? 'roll' : 'done';
+}
+function m1Target(st, p) {
+  for (const want of ['free', 'rival']) for (let k = 1; k < 40; k++) {
+    const pos = (p.pos + k) % 40, c = cellAt(st, pos), o = st.own[c];
+    if (!BOARD[c].price) continue;
+    if (want === 'free' ? !o : o && !o.mort && o.by !== p.id && !mates(st, o.by, p.id)) return pos;
+  }
+  return null;
 }
 
 // ---- деньги и долг ----
@@ -117,7 +192,7 @@ export function rentFor(st, c, diceSum) {
 }
 
 // ---- движение ----
-function moveTo(st, p, to, passStart = true) {
+export function moveTo(st, p, to, passStart = true) {
   if (passStart && to < p.pos) { p.money += PASS_START; log(st, `${p.name} проходит «Релиз»: +$${PASS_START}.`); }
   p.pos = to;
   land(st, p);
@@ -129,13 +204,14 @@ function toJail(st, p) {
 }
 
 function land(st, p) {
-  const cell = BOARD[p.pos];
+  const ci = cellAt(st, p.pos), cell = BOARD[ci];
   const sum = st.dice ? st.dice[0] + st.dice[1] : 7;
   if (cell.price) {
-    const o = st.own[p.pos];
+    const o = st.own[ci];
     if (!o) { st.step = 'buy'; return; }
     if (o.by === p.id) return;
-    const r = rentFor(st, p.pos, sum);
+    if (mates(st, o.by, p.id)) { log(st, `${cell.name} у напарника - бесплатно.`); return; }
+    const r = rentFor(st, ci, sum);
     if (r > 0) { log(st, `${p.name} платит ${byId(st, o.by).name} $${r} за ${cell.name}.`); charge(st, p, r, o.by); }
     else if (o.mort) log(st, `${cell.name} в залоге - бесплатно.`);
     return;
@@ -147,13 +223,15 @@ function land(st, p) {
 
 function drawCard(st, p, kind) {
   const deck = kind === 'chance' ? st.chance : st.chest;
-  const id = deck.shift();
+  let id = deck.shift();
+  if (st.mode === 'retro') { let k = 0; while (CARD[id].do.type !== 'money' && k++ < 40) { deck.push(id); id = deck.shift(); } } // в ретро только деньги
   const card = CARD[id];
+  if (st.mode === 'retro' && card.do.type !== 'money') { deck.push(id); return; }
   if (card.do.type !== 'unjail') deck.push(id); // «Разбан» возвращается в колоду, когда его используют
   log(st, `${p.name}, ${kind === 'chance' ? 'Патч' : 'Раздача'}: ${card.text}`, { card: id });
   const d = card.do;
   if (d.type === 'money') { if (d.amount > 0) p.money += d.amount; else charge(st, p, -d.amount); }
-  else if (d.type === 'move') moveTo(st, p, d.to);
+  else if (d.type === 'move') moveTo(st, p, d.to ? posOf(st, d.to) : 0);
   else if (d.type === 'moveBy') moveTo(st, p, (p.pos + d.n + 40) % 40, false);
   else if (d.type === 'jail') toJail(st, p);
   else if (d.type === 'unjail') { p.unjail++; (p.unjailFrom ||= []).push(id); }
@@ -174,20 +252,29 @@ export function roll(st, pIdx, dice) {
   if (st.step !== 'roll') return 'Сейчас нельзя бросать';
   const p = st.players[pIdx];
   const d = dice || [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+  if (!dice && fastRules(st) && st.round > SPEED_FROM && !p.jail) d.push(SPEED[Math.floor(Math.random() * 6)]);
   st.dice = d;
   const dbl = d[0] === d[1];
-  const sum = d[0] + d[1];
-  log(st, `${p.name} бросает ${d[0]} и ${d[1]}.`, { dice: d });
+  const sp = d[2];
+  const sum = d[0] + d[1] + (typeof sp === 'number' ? sp : 0);
+  log(st, `${p.name} бросает ${d[0]} и ${d[1]}${sp ? ' и ' + (SPEED_NAME[sp] || sp) : ''}.`, { dice: d });
   if (p.jail) {
     if (dbl) { p.jail = 0; st.again = false; log(st, `${p.name} выходит из бана дублем.`); }
     else if (p.jail >= 3) {
       p.jail = 0; st.again = false;
       log(st, `${p.name} отсидел три хода и платит $${JAIL_FINE}.`);
       charge(st, p, JAIL_FINE);
+      if (st.mode === 'retro') { if (!st.debt) st.step = 'done'; return null; } // в ретро после оплаты ещё ход на месте
       if (st.debt) { st.pendingMove = sum; return null; } // сначала долг, потом ход
     } else { p.jail++; st.step = 'done'; return null; }
     moveTo(st, p, (p.pos + sum) % 40);
     settle(st);
+    return null;
+  }
+  if (dbl && sp === d[0]) { // трипл: сам выбираешь любую клетку, это не дубль
+    st.again = false;
+    st.step = 'pick'; st.pick = { kind: 'any' };
+    log(st, `Трипл! ${p.name} выбирает любую клетку.`);
     return null;
   }
   if (dbl) {
@@ -195,7 +282,28 @@ export function roll(st, pIdx, dice) {
     if (st.doubles >= 3) { toJail(st, p); nextTurn(st); return null; }
   }
   st.again = dbl;
+  if (sp === 'bus') {
+    st.step = 'pick'; st.pick = { kind: 'bus', opts: [...new Set([d[0], d[1], d[0] + d[1]])].sort((a, b) => a - b) };
+    log(st, `Автобус: ${p.name} выбирает, на сколько клеток идти.`);
+    return null;
+  }
+  if (sp === 'm1') st.m1 = true;
   moveTo(st, p, (p.pos + sum) % 40);
+  if (p.jail) { st.step = 'done'; return null; }
+  settle(st);
+  return null;
+}
+
+// выбор после трипла (любая клетка, cell - место на поле) или автобуса (cell - на сколько клеток идти)
+export function pick(st, pIdx, v) {
+  if (!mine(st, pIdx) || st.step !== 'pick' || !st.pick) return 'Сейчас нечего выбирать';
+  const p = st.players[pIdx];
+  v = Math.floor(Number(v));
+  let to;
+  if (st.pick.kind === 'any') { if (!(v >= 0 && v < 40)) return 'Такой клетки нет'; to = v; }
+  else { if (!st.pick.opts.includes(v)) return 'Так идти нельзя'; to = (p.pos + v) % 40; }
+  st.pick = null; st.step = null;
+  moveTo(st, p, to);
   if (p.jail) { st.step = 'done'; return null; }
   settle(st);
   return null;
@@ -204,12 +312,12 @@ export function roll(st, pIdx, dice) {
 export function buy(st, pIdx) {
   if (!mine(st, pIdx) || st.step !== 'buy') return 'Сейчас нечего покупать';
   const p = st.players[pIdx];
-  const cell = BOARD[p.pos];
+  const ci = cellAt(st, p.pos), cell = BOARD[ci];
   if (p.money < cell.price) return 'Не хватает денег';
   p.money -= cell.price;
-  st.own[p.pos] = { by: p.id, lvl: 0, mort: false };
+  st.own[ci] = { by: p.id, lvl: 0, mort: false };
   st.rev++;
-  log(st, `${p.name} покупает ${cell.name} за $${cell.price}.`, { cell: p.pos });
+  log(st, `${p.name} покупает ${cell.name} за $${cell.price}.`, { cell: ci });
   st.step = null;
   settle(st);
   return null;
@@ -219,9 +327,26 @@ export function buy(st, pIdx) {
 export function decline(st, pIdx) {
   if (!mine(st, pIdx) || st.step !== 'buy') return 'Сейчас нечего покупать';
   const p = st.players[pIdx];
-  st.auction = { cell: p.pos, high: 0, by: null, endsAt: Date.now() + AUCTION_MS, out: [] };
+  const ci = cellAt(st, p.pos);
+  if (st.mode === 'retro') { log(st, `${p.name} не покупает ${BOARD[ci].name}.`); st.step = null; settle(st); return null; } // в ретро без аукционов
+  st.auction = { cell: ci, high: 0, by: null, endsAt: Date.now() + AUCTION_MS, out: [] };
   st.step = 'auction';
-  log(st, `${BOARD[p.pos].name} уходит с молотка.`, { sys: true, cell: p.pos });
+  log(st, `${BOARD[ci].name} уходит с молотка.`, { sys: true, cell: ci });
+  return null;
+}
+
+// «Расклад»: свою заложенную игру можно выставить на торги. Старт - цена минус залог, деньги получает владелец,
+// не купили - игра уходит банку (становится ничьей)
+export function sellMort(st, pIdx, c) {
+  if (st.phase !== 'playing' || st.mode !== 'deal') return 'Только в «Раскладе»';
+  if (st.auction) return 'Уже идёт аукцион';
+  const p = st.players[pIdx], o = st.own[c];
+  if (!o || o.by !== p.id || p.out) return 'Это не твоё';
+  if (!o.mort) return 'Выставлять можно только заложенную игру';
+  const start = BOARD[c].price - mortValue(c);
+  st.auction = { cell: c, high: start - AUCTION_STEP, by: null, endsAt: Date.now() + AUCTION_MS, out: [p.id], seller: p.id, prevStep: st.step };
+  st.step = 'auction';
+  log(st, `${p.name} выставляет заложенную ${BOARD[c].name} на торги от $${start}.`, { sys: true, cell: c });
   return null;
 }
 
@@ -234,18 +359,21 @@ export function upgrade(st, pIdx, c, dir) {
   if (cell.kind !== 'game') return 'Обновлять можно только игры';
   const g = cell.group;
   const lv = groupLvls(st, g);
+  const mineLv = GROUPS[g].cells.filter((x) => st.own[x]?.by === p.id).map((x) => st.own[x].lvl || 0);
   if (dir === 1) {
-    if (!fullGroup(st, g, p.id)) return 'Сначала собери весь жанр';
-    if (GROUPS[g].cells.some((x) => st.own[x].mort)) return 'В жанре есть заложенная игра';
+    if (!freeBuild(st) && !fullGroup(st, g, p.id)) return 'Сначала собери весь жанр';
+    if (o.mort || (!freeBuild(st) && GROUPS[g].cells.some((x) => st.own[x].mort))) return 'В жанре есть заложенная игра';
     if (o.lvl >= 4) return 'Уже ремастер';
-    if (o.lvl > Math.min(...lv)) return 'Обновляй жанр ровно: сначала остальные игры';
+    if (unevenBuild(st)) { if (o.lvl === 3 && Math.min(...mineLv) < 3) return 'Ремастер - когда на всех играх жанра по 3 DLC'; }
+    else if (o.lvl > Math.min(...lv)) return 'Обновляй жанр ровно: сначала остальные игры';
     if (p.money < cell.up) return 'Не хватает денег';
     p.money -= cell.up; o.lvl++;
     log(st, `${p.name} обновляет ${cell.name}.`, { cell: c });
   } else if (dir === -1) {
     if (o.lvl <= 0) return 'Нечего продавать';
-    if (o.lvl < Math.max(...lv)) return 'Продавай ровно: сначала с остальных игр';
-    o.lvl--; p.money += Math.floor(cell.up / 2);
+    if (!unevenBuild(st) && o.lvl < Math.max(...lv)) return 'Продавай ровно: сначала с остальных игр';
+    if (unevenBuild(st) && o.lvl < 4 && mineLv.includes(4)) return 'Сначала продай ремастер';
+    o.lvl--; p.money += Math.floor(cell.up * (st.mode === 'deal' ? 0.75 : 0.5));
     log(st, `${p.name} продаёт обновление ${cell.name}.`, { cell: c });
   } else return 'Непонятно';
   st.rev++;
@@ -261,13 +389,13 @@ export function mortgage(st, pIdx, c, on) {
   if (!o || o.by !== p.id || p.out) return 'Это не твоё';
   if (on) {
     if (o.mort) return 'Уже в залоге';
-    if (cell.kind === 'game' && groupLvls(st, cell.group).some((l) => l > 0)) return 'Сначала продай обновления в жанре';
-    o.mort = true; p.money += mortValue(c);
+    if (lockCells(st, c).some((x) => (st.own[x]?.lvl || 0) > 0)) return 'Сначала продай обновления в жанре';
+    o.mort = true; o.mortAt = st.round || 1; p.money += mortValue(c);
     log(st, `${p.name} закладывает ${cell.name}: +$${mortValue(c)}.`, { cell: c });
   } else {
     if (!o.mort) return 'Не в залоге';
     if (p.money < unmortCost(c)) return 'Не хватает денег';
-    o.mort = false; p.money -= unmortCost(c);
+    o.mort = false; delete o.mortAt; p.money -= unmortCost(c);
     log(st, `${p.name} выкупает ${cell.name}.`, { cell: c });
   }
   st.rev++;
@@ -325,16 +453,17 @@ export function bankrupt(st, pIdx) {
   if (st.auction) st.auction.out.push(p.id);
   log(st, `${p.name} банкрот${to ? `, всё уходит ${to.name}` : ''}.`, { sys: true });
   const left = alive(st);
-  if (left.length <= 1) { finish(st, left[0]?.id || null); return null; }
+  if (left.length <= 1 || (st.teams && new Set(left.map((q) => teamOf(st, q.id))).size === 1)) { finish(st, left.map((q) => q.id)); return null; }
   if (wasTurn && !st.auction) nextTurn(st);
   return null;
 }
 
-function finish(st, winnerId) {
+function finish(st, ids) {
+  ids = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
   st.phase = 'end';
-  st.winner = winnerId;
-  st.step = null; st.auction = null; st.debt = null; st.turnDeadline = null;
-  log(st, winnerId ? `Победа: ${byId(st, winnerId).name}!` : 'Партия окончена.', { sys: true });
+  st.winner = ids[0] || null; st.winners = ids;
+  st.step = null; st.auction = null; st.debt = null; st.turnDeadline = null; st.pick = null;
+  log(st, ids.length ? `Победа: ${ids.map((id) => byId(st, id).name).join(' и ')}!` : 'Партия окончена.', { sys: true });
 }
 
 export function dropOffers(st, pid) {
@@ -349,7 +478,7 @@ export function viewFor(st, token, connected) {
   return {
     type: 'state', game: 'izdatel', now: Date.now(),
     room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, invite: me ? st.inviteKey : null, max: st.maxPlayers },
-    settings: { turnTime: st.turnTime || 0, startMoney: st.startMoney || 1500, testMode: !!st.testMode },
+    settings: { turnTime: st.turnTime || 0, startMoney: st.startMoney || 1500, testMode: !!st.testMode, mode: st.mode || 'classic', teams: !!st.teams, autostart: !!st.autostart },
     phase: st.phase, hostId: st.hostId, meId: me?.id || null,
     players: st.players.map((p) => ({
       id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.ctrl || null,
@@ -358,7 +487,8 @@ export function viewFor(st, token, connected) {
     own: st.own || {}, turn: st.turn ?? 0, step: st.step || null, dice: st.dice || null, again: !!st.again,
     debt: st.debt || null, auction: st.auction || null, offers, rev: st.rev || 0,
     turnDeadline: st.phase === 'playing' ? st.turnDeadline || null : null,
-    winner: st.winner || null, log: (st.log || []).slice(-60), chat: (st.chat || []).slice(-40),
+    round: st.round || 1, layout: st.layout || null, pick: st.pick || null, mortLimit: mortLimit(st), speedFrom: fastRules(st) ? SPEED_FROM : 0,
+    winners: st.winners || (st.winner ? [st.winner] : []), log: (st.log || []).slice(-60), chat: (st.chat || []).slice(-40),
   };
 }
 
@@ -392,12 +522,16 @@ function closeAuction(st) {
   const a = st.auction;
   st.auction = null;
   const w = a.by && byId(st, a.by);
+  const seller = a.seller && byId(st, a.seller);
   if (w && !w.out && w.money >= a.high) {
     w.money -= a.high;
+    if (seller) seller.money += a.high;
     st.own[a.cell] = { by: w.id, lvl: 0, mort: false };
     st.rev++;
     log(st, `${BOARD[a.cell].name} уходит ${w.name} за $${a.high}.`, { cell: a.cell });
-  } else log(st, `${BOARD[a.cell].name} никто не купил.`);
+  } else if (seller) { delete st.own[a.cell]; st.rev++; log(st, `${BOARD[a.cell].name} никто не купил - игра уходит банку.`, { cell: a.cell }); }
+  else log(st, `${BOARD[a.cell].name} никто не купил.`);
+  if (seller) { st.step = a.prevStep; tryDebt(st); return; } // торги заложенной игры не трогают ход
   st.step = null;
   const cur = st.players[st.turn];
   if (cur.out) nextTurn(st); else settle(st);
@@ -418,7 +552,8 @@ function sideError(st, p, side) {
   for (const c of side.cells) {
     if (st.own[c]?.by !== p.id) return `${BOARD[c].name} не у ${p.name}`;
     const g = BOARD[c].group;
-    if (g && groupLvls(st, g).some((l) => l > 0)) return `Сначала продай обновления в жанре ${GROUPS[g].name}`;
+    if (lockCells(st, c).some((x) => (st.own[x]?.lvl || 0) > 0)) return `Сначала продай обновления в жанре ${GROUPS[g].name}`;
+    if (st.mode === 'retro' && st.own[c].mort) return `${BOARD[c].name} в залоге: в ретро её нельзя отдать`;
   }
   if (side.money > p.money) return `У ${p.name} нет $${side.money}`;
   if (side.unjail > p.unjail) return `У ${p.name} нет карточки «Разбан»`;
@@ -479,6 +614,7 @@ export function timeout(st) {
   const p = st.players[i];
   if (st.debt) { bankrupt(st, st.players.findIndex((q) => q.id === st.debt.pid)); return; }
   if (st.step === 'roll') roll(st, i);
+  else if (st.step === 'pick') pick(st, i, st.pick.kind === 'any' ? 0 : Math.max(...st.pick.opts));
   else if (st.step === 'buy') decline(st, i);
   else if (st.step === 'done') endTurn(st, i);
   else if (p.out) nextTurn(st);
