@@ -8,7 +8,7 @@ const IMG_MAX = 120000; // байт картинки аватарки (её ум
 const GIF_MAX = 1000000; // GIF-аватарка идёт как есть
 const MEDIA_MAX = 1900000; // фон и картинка витрины (строка SQLite в DO - до 2 МБ)
 export const SHOW_MAX = 6; // мест в витрине
-const MEDIA_SLOTS = ['bg', ...Array.from({ length: SHOW_MAX }, (_, i) => 's' + i)];
+const MEDIA_SLOTS = ['bg', 'banner', ...Array.from({ length: SHOW_MAX }, (_, i) => 's' + i)];
 const MIMES = ['image/gif', 'image/webp', 'image/jpeg', 'image/png'];
 // тип картинки по первым байтам (не верим заголовку)
 function sniff(b) {
@@ -67,15 +67,19 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS acts (uid TEXT, day TEXT, game TEXT, rooms INTEGER DEFAULT 0, games INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, PRIMARY KEY (uid, day, game))`);
     // фон профиля (slot 'bg') и витрина ('s0'..'s5'): картинки и GIF
     this.sql.exec(`CREATE TABLE IF NOT EXISTS media (uid TEXT, slot TEXT, mime TEXT, data BLOB, v INTEGER, PRIMARY KEY (uid, slot))`);
+    // друзья: строка a -> b, ok = 0 - заявка от a, ok = 1 - дружат (тогда есть и b -> a)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a TEXT, b TEXT, ok INTEGER, at INTEGER, PRIMARY KEY (a, b))`);
+    // комнаты «только для друзей»: друзья видят их в списке вместе с ключом приглашения
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS frooms (uid TEXT, game TEXT, code TEXT, invite TEXT, name TEXT, at INTEGER, PRIMARY KEY (uid, game, code))`);
     this.fails = new Map(); // логин -> {n, until}
     this.regs = [];
   }
 
   pub(u) {
     const media = this.sql.exec('SELECT slot, v FROM media WHERE uid = ?', u.id).toArray();
-    const bg = media.find((m) => m.slot === 'bg');
-    const show = media.filter((m) => m.slot !== 'bg').sort((a, b) => a.slot.localeCompare(b.slot)).map((m) => [m.slot, m.v]);
-    return { id: u.id, login: u.login, nick: u.nick, av: u.av || 0, since: u.created || 0, bg: bg ? bg.v : 0, show };
+    const bg = media.find((m) => m.slot === 'bg'), banner = media.find((m) => m.slot === 'banner');
+    const show = media.filter((m) => m.slot[0] === 's').sort((a, b) => a.slot.localeCompare(b.slot)).map((m) => [m.slot, m.v]);
+    return { id: u.id, login: u.login, nick: u.nick, av: u.av || 0, since: u.created || 0, bg: bg ? bg.v : 0, banner: banner ? banner.v : 0, show };
   }
   stats(uid) {
     // за последние 400 дней: [день, игра, комнат, партий, побед]
@@ -83,6 +87,18 @@ export class Accounts extends DurableObject {
     const rows = this.sql.exec('SELECT day, game, rooms, games, wins FROM acts WHERE uid = ? AND day >= ? ORDER BY day', uid, from).toArray().map((r) => [r.day, r.game, r.rooms, r.games, r.wins]);
     const tot = this.sql.exec('SELECT game, SUM(rooms) AS rooms, SUM(games) AS games, SUM(wins) AS wins, COUNT(DISTINCT day) AS days FROM acts WHERE uid = ? GROUP BY game', uid).toArray();
     return { rows, total: Object.fromEntries(tot.map((r) => [r.game, { rooms: r.rooms, games: r.games, wins: r.wins, days: r.days }])) };
+  }
+  mini(u) { return { id: u.id, nick: u.nick, av: u.av || 0 }; }
+  friendsOf(uid) {
+    return this.sql.exec('SELECT u.id, u.nick, u.av FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.ok = 1 ORDER BY u.nick', uid).toArray().map((u) => this.mini(u));
+  }
+  relation(me, id) {
+    if (me === id) return 'me';
+    const r = this.sql.exec('SELECT a, ok FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', me, id, id, me).toArray();
+    if (r.some((x) => x.ok)) return 'friend';
+    if (r.some((x) => x.a === me)) return 'out';
+    if (r.length) return 'in';
+    return 'none';
   }
   user(id) { return this.sql.exec('SELECT * FROM users WHERE id = ?', id).toArray()[0] || null; }
   async session(req) {
@@ -142,7 +158,8 @@ export class Accounts extends DurableObject {
       const u = this.user(p.slice(6));
       if (!u) return fail('Такого игрока нет', 404);
       const { login, ...pubInfo } = this.pub(u);
-      return json({ profile: pubInfo, stats: this.stats(u.id) });
+      const me = await this.session(req);
+      return json({ profile: pubInfo, stats: this.stats(u.id), friends: this.friendsOf(u.id), rel: me ? this.relation(me.u.id, u.id) : null });
     }
 
     let b = {};
@@ -220,6 +237,48 @@ export class Accounts extends DurableObject {
       this.sql.exec(`INSERT INTO acts (uid, day, game, rooms, games, wins) VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT (uid, day, game) DO UPDATE SET rooms = rooms + excluded.rooms, games = games + excluded.games, wins = wins + excluded.wins`,
       u.id, day, game, kind === 'room' ? 1 : 0, kind === 'game' ? 1 : 0, won);
+      return json({ ok: true });
+    }
+    // друзья: список, заявки, комнаты друзей (живы ли комнаты, проверяет worker)
+    if (p === '/friends' && method === 'GET') {
+      const now = Date.now();
+      this.sql.exec('DELETE FROM frooms WHERE at < ?', now - 6 * 3600e3);
+      const friends = this.friendsOf(u.id);
+      const incoming = this.sql.exec('SELECT u.id, u.nick, u.av FROM friends f JOIN users u ON u.id = f.a WHERE f.b = ? AND f.ok = 0 ORDER BY f.at DESC', u.id).toArray().map((x) => this.mini(x));
+      const outgoing = this.sql.exec('SELECT u.id, u.nick, u.av FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? AND f.ok = 0 ORDER BY f.at DESC', u.id).toArray().map((x) => this.mini(x));
+      const rooms = this.sql.exec(`SELECT r.uid, u.nick, u.av, r.game, r.code, r.invite, r.name, r.at FROM frooms r JOIN users u ON u.id = r.uid
+        WHERE r.uid = ? OR r.uid IN (SELECT b FROM friends WHERE a = ? AND ok = 1) ORDER BY r.at DESC LIMIT 40`, u.id, u.id).toArray();
+      return json({ friends, incoming, outgoing, rooms });
+    }
+    if (p === '/friends' && method === 'POST') {
+      const id = String(b.id || ''), other = this.user(id);
+      if (!other || id === u.id) return fail('Такого игрока нет', 404);
+      if (b.op === 'remove') {
+        this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', u.id, id, id, u.id);
+      } else {
+        const rel = this.relation(u.id, id), now = Date.now();
+        if (rel === 'in') { // встречная заявка - дружим
+          this.sql.exec('UPDATE friends SET ok = 1 WHERE a = ? AND b = ?', id, u.id);
+          this.sql.exec('INSERT OR REPLACE INTO friends (a, b, ok, at) VALUES (?, ?, 1, ?)', u.id, id, now);
+        } else if (rel === 'none') {
+          const n = this.sql.exec('SELECT COUNT(*) AS n FROM friends WHERE a = ? AND ok = 0', u.id).one().n;
+          if (n >= 50) return fail('Слишком много заявок, подожди ответа');
+          this.sql.exec('INSERT INTO friends (a, b, ok, at) VALUES (?, ?, 0, ?)', u.id, id, now);
+        }
+      }
+      return json({ rel: this.relation(u.id, id) });
+    }
+    if (p === '/find' && method === 'GET') {
+      const q = cleanNick(url.searchParams.get('q') || '');
+      if (!q) return json([]);
+      const like = q.replace(/[!%_]/g, '!$&') + '%';
+      const list = this.sql.exec(`SELECT id, nick, av FROM users WHERE id != ? AND (nick LIKE ? ESCAPE '!' OR login = ?) ORDER BY nick LIMIT 12`, u.id, like, q.toLowerCase()).toArray();
+      return json(list.map((x) => ({ ...this.mini(x), rel: this.relation(u.id, x.id) })));
+    }
+    if (p === '/froom' && method === 'POST') {
+      const game = String(b.game || ''), code = String(b.code || ''), invite = String(b.invite || '').slice(0, 64);
+      if (!GAMES.includes(game) || !/^[A-Z0-9]{5}$/.test(code)) return fail('bad room');
+      this.sql.exec('INSERT OR REPLACE INTO frooms (uid, game, code, invite, name, at) VALUES (?, ?, ?, ?, ?, ?)', u.id, game, code, invite, String(b.name || '').slice(0, 40), Date.now());
       return json({ ok: true });
     }
     if (p === '/stats' && method === 'GET') return json({ since: u.created || 0, ...this.stats(u.id) });

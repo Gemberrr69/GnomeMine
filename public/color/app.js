@@ -1,6 +1,6 @@
 import { PACK_ORDER, PACK_NAMES, CATEGORIES } from './prompts.js';
 import { play, getVolume, setVolume } from './sfx.js';
-import { profile as gProfile, nickFor, mountName, onProfile, avatarUrl, api as gApi, saveProfile, entered, played } from '../shared/profile.js';
+import { profile as gProfile, nickFor, mountName, onProfile, avatarUrl, api as gApi, saveProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
 import { buildStory, locate, roundStart, replayPos, startingSpeed, SPEEDS, DRAW_SPEED, PROMPT_HOLD, FINAL_HOLD } from './story.js';
 
 const W = 1000, H = 680, AV = 400;
@@ -282,10 +282,11 @@ function renderHome() {
   document.getElementById('book').onclick = renderBook;
   document.getElementById('cfg').onclick = openSettings;
   document.querySelectorAll('#vis button').forEach((b) => (b.onclick = () => { pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); }));
+  friendsToggle(document.getElementById('create'));
   document.getElementById('create').onclick = async () => {
     if (!S.name) return toast('Сначала введи имя', true);
     const body = { name: document.getElementById('rn').value.trim() || `Мастерская ${S.name}`, isPublic: pub, password: document.getElementById('rp').value, maxPlayers: +document.getElementById('rm').value };
-    try { const j = await (await fetch('/api/color/rooms', { method: 'POST', body: JSON.stringify(body) })).json(); ls.set('clr_key_' + j.code, j.invite); enterRoom(j.code, { key: j.invite }); } catch { toast('Не удалось создать', true); }
+    try { const j = await (await fetch('/api/color/rooms', { method: 'POST', headers: authHeaders(), body: JSON.stringify(withFriends(body)) })).json(); ls.set('clr_key_' + j.code, j.invite); enterRoom(j.code, { key: j.invite }); } catch { toast('Не удалось создать', true); }
   };
   document.getElementById('join').onclick = () => joinFlow(document.getElementById('jc').value.trim().toUpperCase());
   document.getElementById('rf').onclick = loadRooms;

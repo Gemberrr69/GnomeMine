@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#121110">
-<title>Игры</title>
+<title>Ginger - игры с друзьями</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
 <script>
   // старые ссылки-приглашения шахты: /?room=CODE
   if (new URLSearchParams(location.search).get('room')) location.replace('/mine' + location.search);
@@ -15,7 +16,19 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #121110; color: #ece6da; font: 16px/1.4 'PT Sans', system-ui, sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: 28px 16px 40px; }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 40px; }
+  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .games .game { margin: 0; }
+  .fr { margin-bottom: 18px; }
+  .fr h2 { font: 700 20px/1 'PT Sans Narrow', sans-serif; margin: 0 0 10px; }
+  .frl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  .fri { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #1b1917; border: 1px solid #2c2925; border-radius: 4px; text-decoration: none; color: inherit; }
+  .fri img, .fri .l { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #8a7f9b; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+  .fri div { flex: 1; min-width: 0; }
+  .fri b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fri small { color: #8d867b; }
+  .fri em { font-style: normal; color: #f09a55; white-space: nowrap; }
+  @media (max-width: 640px) { .games { grid-template-columns: 1fr; } main { padding-top: 18px; } }
   h1 { font: 700 30px/1 'PT Sans Narrow', sans-serif; margin: 0 0 4px; }
   .sub { color: #8d867b; margin: 0 0 22px; }
   .game { display: block; text-decoration: none; color: inherit; margin-bottom: 12px; border: 1px solid #2c2925; border-radius: 2px; overflow: hidden; }
@@ -36,19 +49,14 @@
   .info { padding: 10px 14px 12px; background: #1b1917; display: flex; justify-content: space-between; gap: 10px; }
   .info span { color: #a39b8f; }
   .info i { font-style: normal; color: #6f685e; white-space: nowrap; }
-  .head { display: flex; align-items: flex-start; gap: 12px; }
-  .head > div { flex: 1; }
-  #me { display: flex; align-items: center; gap: 8px; text-decoration: none; color: #ece6da; border: 1px solid #2c2925; border-radius: 22px; padding: 4px 12px 4px 4px; min-height: 44px; max-width: 46%; white-space: nowrap; }
-  #me.guest { padding: 4px 14px; color: #e2b25e; }
-  #me img, #me .l { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: 0 0 34px; background: #8a7f9b; display: flex; align-items: center; justify-content: center; font-weight: 700; }
-  #me b { overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
 </style>
 </head>
 <body>
 <main>
-  <div class="head"><div><h1>Во что играем?</h1>
-  <p class="sub">Выбери игру, потом создай комнату и кинь друзьям ссылку.</p></div>
-  <a id="me" class="guest" href="/profile">Войти</a></div>
+  <h1>Во что играем?</h1>
+  <p class="sub">Выбери игру, потом создай комнату и кинь друзьям ссылку.</p>
+  <div class="fr" id="fr" hidden></div>
+  <div class="games">
   <a class="game mine" href="/mine">
     <div class="pic"><b>Гномья шахта</b></div>
     <div class="info"><span>Копаем к золоту, среди нас вредитель</span><i>3-10</i></div>
@@ -73,16 +81,28 @@
     <div class="pic"><span class="fan"><i style="background-image:url(/assoc/cards/100.webp)"></i><i style="background-image:url(/assoc/cards/056.webp)"></i><i style="background-image:url(/assoc/cards/022.webp)"></i></span><b>Ассоциации</b></div>
     <div class="info"><span>Странные картинки и одна фраза: найди карту ведущего</span><i>3-8</i></div>
   </a>
+  </div>
 </main>
 <script type="module">
-  import { profile, avatarUrl, onProfile } from '/shared/profile.js';
+  import { profile, avatarUrl, api } from '/shared/profile.js';
+  import { mountHeader } from '/shared/header.js';
+  mountHeader();
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  function show() {
-    const p = profile(), el = document.getElementById('me');
-    el.className = p ? '' : 'guest';
-    el.innerHTML = p ? (avatarUrl(p) ? `<img src="${avatarUrl(p)}" alt="">` : `<span class="l">${esc((p.nick[0] || '?').toUpperCase())}</span>`) + `<b>${esc(p.nick)}</b>` : 'Войти';
+  const GAME = { mine: 'Гномья шахта', mono: 'Monochrome', otsek: 'Шлюз', color: 'Colorist', izdatel: 'Издатель', assoc: 'Ассоциации' };
+  // комнаты друзей «только для друзей»
+  async function friendsRooms() {
+    if (!profile()) return;
+    let d; try { d = await api('/api/me/friends'); } catch { return; }
+    dispatchEvent(new CustomEvent('gg-friends', { detail: d }));
+    const me = profile().id, rooms = d.rooms.filter((r) => r.uid !== me), el = document.getElementById('fr');
+    if (!rooms.length) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = '<h2>Друзья играют</h2><div class="frl">' + rooms.map((r) => {
+      const av = r.av ? `<img src="/api/avatar/${r.uid}?v=${r.av}" alt="">` : `<span class="l">${esc((r.nick[0] || '?').toUpperCase())}</span>`;
+      return `<a class="fri" href="/${r.game}?room=${r.code}&key=${encodeURIComponent(r.invite)}">${av}<div><b>${esc(r.name || r.nick)}</b><small>${esc(r.nick)} · ${GAME[r.game]} · ${r.online}/${r.max}</small></div><em>${r.phase === 'lobby' ? 'Войти' : 'идёт'}</em></a>`;
+    }).join('') + '</div>';
   }
-  show(); onProfile(show);
+  friendsRooms(); setInterval(() => !document.hidden && friendsRooms(), 20000);
 </script>
 </body>
 </html>

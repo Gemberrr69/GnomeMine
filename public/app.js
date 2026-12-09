@@ -1,4 +1,4 @@
-import { nickFor, mountName, onProfile, entered, played } from './shared/profile.js';
+import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from './shared/profile.js';
 import { CARDS, TOOLS, TOOL_NAME, validPlacements, parseKey, key, GOAL_POS, goalPos, portalMask as portalMaskAt, CONN_OF, openOf } from './shared/rules.js';
 import { cardSVG, cardTitle } from './cards.js';
 import { icon } from './icons.js';
@@ -297,6 +297,7 @@ function renderHome() {
     document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b));
     b.closest('section').querySelector('.note').textContent = S.createPublic ? 'Видна всем в списке.' : 'Зайти можно только по коду или ссылке.';
   });
+  friendsToggle(document.getElementById('create'));
   document.getElementById('create').onclick = createRoom;
   const jc = document.getElementById('jc');
   jc.oninput = () => { jc.value = jc.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
@@ -341,7 +342,7 @@ async function createRoom() {
   const btn = document.getElementById('create');
   btn.disabled = true;
   try {
-    const r = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch('/api/rooms', { method: 'POST', headers: authHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(withFriends(body)) });
     if (!r.ok) throw new Error(await r.text());
     const j = await r.json();
     enterRoom(j.code, { key: j.invite, password: body.password });

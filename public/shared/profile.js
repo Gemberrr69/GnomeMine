@@ -123,3 +123,22 @@ export function played(game, won) { act(game, 'game', won); }
 // при загрузке страницы игры: тихо обновить профиль с сервера; если ник поменялся - сообщить через событие
 export function onProfile(fn) { addEventListener('gg-profile', (e) => fn(e.detail)); }
 refresh();
+
+// ---------- комнаты «только для друзей» ----------
+// перед кнопкой «Создать» ставит галочку (только вошедшим); withFriends добавляет флаг в тело запроса
+export function friendsToggle(beforeEl) {
+  if (!beforeEl || document.getElementById('gg-fr')) return;
+  const box = document.createElement('label');
+  box.className = 'gg-fr';
+  box.style.cssText = 'display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer;font-size:15px';
+  const draw = () => {
+    const p = profile();
+    box.innerHTML = p ? '<input type="checkbox" id="gg-fr" style="width:20px;height:20px;margin:0;flex:none"> 👥 Только для друзей <span style="opacity:.6;font-size:13px">(видна только друзьям)</span>'
+      : '<span style="opacity:.6;font-size:13px">👥 Комнаты только для друзей - <a href="' + profileHref() + '" style="color:inherit">войди в профиль</a></span>';
+  };
+  draw(); onProfile(draw);
+  beforeEl.parentNode.insertBefore(box, beforeEl);
+}
+export const friendsOnly = () => !!document.getElementById('gg-fr')?.checked && !!profile();
+export function withFriends(body) { return friendsOnly() ? { ...body, friends: true, isPublic: false } : body; }
+export function authHeaders(h = {}) { return token() ? { ...h, Authorization: 'Bearer ' + token() } : h; }

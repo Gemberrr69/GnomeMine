@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121110">
+<title>Друзья - Ginger</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&family=PT+Sans+Narrow:wght@700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121110; color: #ece6da; font: 16px/1.4 'PT Sans', system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 22px 16px 40px; }
+  h1 { font: 700 30px/1 'PT Sans Narrow', sans-serif; margin: 0 0 16px; }
+  h2 { font: 700 18px/1.2 'PT Sans', sans-serif; margin: 0 0 10px; }
+  .cols { display: grid; gap: 12px; }
+  @media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } }
+  .card { background: #1b1917; border: 1px solid #2c2925; border-radius: 6px; padding: 14px; margin-bottom: 12px; }
+  input { width: 100%; padding: 11px 12px; font: inherit; color: #ece6da; background: #121110; border: 1px solid #3a3631; border-radius: 3px; }
+  input:focus { outline: none; border-color: #e2b25e; }
+  button { font: inherit; font-size: 14px; padding: 8px 12px; border-radius: 3px; border: 1px solid #3a3631; background: #24211e; color: #ece6da; cursor: pointer; min-height: 40px; white-space: nowrap; }
+  button.pri { background: #e2b25e; color: #1a1612; border-color: #e2b25e; font-weight: 700; }
+  button.danger { color: #e07b6b; }
+  .muted { color: #8d867b; font-size: 14px; }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .it { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .it a.who { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; text-decoration: none; color: inherit; }
+  .it a.who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .it small { color: #8d867b; display: block; }
+  .av { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #8a7f9b; display: flex; align-items: center; justify-content: center; font: 700 20px/1 'PT Sans Narrow', sans-serif; color: #fff; flex: none; }
+  .tag { font-size: 12px; color: #1a1612; background: #e2b25e; border-radius: 8px; padding: 0 6px; margin-left: 6px; vertical-align: 2px; }
+  a.btn { color: #1a1612; background: #e2b25e; border-radius: 3px; padding: 8px 12px; text-decoration: none; font-weight: 700; font-size: 14px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script type="module" src="/friends.js"></script>
+</body>
+</html>

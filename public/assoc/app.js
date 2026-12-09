@@ -1,4 +1,4 @@
-import { nickFor, mountName, onProfile, entered, played } from '../shared/profile.js';
+import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
 import { BW, BH, SEAT, boardSVG, tokenSpots, tokenSVG } from './board.js';
 
 const $app = document.getElementById('app');
@@ -53,10 +53,11 @@ function renderHome() {
   document.getElementById('nm').oninput = (e) => { S.name = e.target.value.trim(); ls.set('asc_name', S.name); };
   mountName(document.getElementById('nm'));
   document.querySelectorAll('#vis button').forEach((b) => (b.onclick = () => { pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); }));
+  friendsToggle(document.getElementById('create'));
   document.getElementById('create').onclick = async () => {
     if (!S.name) return toast('Сначала введи имя', true);
     const body = { name: document.getElementById('rn').value.trim() || `Стол ${S.name}`, isPublic: pub, password: document.getElementById('rp').value, maxPlayers: +document.getElementById('rm').value };
-    try { const j = await (await fetch('/api/assoc/rooms', { method: 'POST', body: JSON.stringify(body) })).json(); ls.set('asc_key_' + j.code, j.invite); enterRoom(j.code, { key: j.invite }); } catch { toast('Не удалось создать', true); }
+    try { const j = await (await fetch('/api/assoc/rooms', { method: 'POST', headers: authHeaders(), body: JSON.stringify(withFriends(body)) })).json(); ls.set('asc_key_' + j.code, j.invite); enterRoom(j.code, { key: j.invite }); } catch { toast('Не удалось создать', true); }
   };
   document.getElementById('join').onclick = () => joinFlow(document.getElementById('jc').value.trim().toUpperCase());
   document.getElementById('rf').onclick = loadRooms;

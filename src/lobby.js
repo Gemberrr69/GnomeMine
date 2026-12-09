@@ -20,7 +20,7 @@ export class Lobby extends DurableObject {
     for (const [k, r] of Object.entries(rooms)) {
       if (now - r.updatedAt < 60000) continue;
       try {
-        const ns = { mono: this.env.MONO, otsek: this.env.OTSEK, color: this.env.COLOR, izdatel: this.env.IZDATEL }[r.game] || this.env.ROOM;
+        const ns = { mono: this.env.MONO, otsek: this.env.OTSEK, color: this.env.COLOR, izdatel: this.env.IZDATEL, assoc: this.env.ASSOC }[r.game] || this.env.ROOM;
         const info = await (await ns.get(ns.idFromName(k)).fetch('https://room/info')).json();
         if (!info.exists || !info.humans) { delete rooms[k]; changed = true; }
         else { r.updatedAt = now; r.online = info.humans; changed = true; }

@@ -114,5 +114,46 @@ for (let i = 0; i < 8; i++) await call('/api/auth/login', { login, password: 'ba
 r = await call('/api/auth/login', { login, password: 'newpass' });
 ok(r.s === 429, 'перебор паролей останавливается');
 
+// друзья и комнаты только для друзей
+async function reg(nick) {
+  const res = await call('/api/auth/register', { login: 'f' + Math.random().toString(36).slice(2, 9), password: 'pass1234', nick });
+  return { t: res.d.token, id: res.d.profile.id };
+}
+const sfx = String(Date.now() % 1000);
+const A = await reg('Альфа' + sfx), B = await reg('Бета' + sfx), C = await reg('Гамма' + sfx);
+r = await call('/api/me/find?q=' + encodeURIComponent('Бета' + sfx), null, A.t);
+ok(r.s === 200 && r.d.some((x) => x.id === B.id && x.rel === 'none'), 'поиск по нику');
+r = await call('/api/me/friends', { id: B.id }, A.t);
+ok(r.d.rel === 'out', 'заявка отправлена');
+r = await call('/api/me/friends', null, B.t);
+ok(r.d.incoming.some((x) => x.id === A.id), 'заявка видна другу');
+r = await call(`/api/user/${A.id}`, null, B.t);
+ok(r.d.rel === 'in', 'в чужом профиле видно встречную заявку');
+r = await call('/api/me/friends', { id: A.id }, B.t);
+ok(r.d.rel === 'friend', 'заявка принята');
+r = await call('/api/me/friends', null, A.t);
+ok(r.d.friends.some((x) => x.id === B.id) && !r.d.outgoing.length, 'дружат');
+r = await call(`/api/user/${A.id}`);
+ok(r.d.friends.length === 1 && r.d.rel === null, 'друзья видны в профиле');
+// комната для друзей: приватная, друг видит её с ключом, чужой нет
+const cr = await fetch(`${BASE}/api/assoc/rooms`, { method: 'POST', headers: { Authorization: 'Bearer ' + A.t }, body: JSON.stringify({ name: 'Для своих', isPublic: true, friends: true, maxPlayers: 6 }) });
+const room = await cr.json();
+ok(cr.status === 200 && room.code && room.invite, 'комната для друзей создана');
+r = await call('/api/assoc/rooms/' + room.code);
+ok(r.d.exists && r.d.isPublic === false, 'она приватная');
+// список показывает только комнаты с живыми людьми: зайдём по WebSocket
+const ws = new WebSocket(`${BASE.replace('http', 'ws')}/api/assoc/rooms/${room.code}/ws`);
+await new Promise((res) => { ws.onopen = () => { ws.send(JSON.stringify({ type: 'join', name: 'Альфа', key: room.invite, token: 'tok' + Date.now() })); setTimeout(res, 700); }; ws.onerror = res; });
+r = await call('/api/me/friends', null, B.t);
+const fr = r.d.rooms.find((x) => x.code === room.code);
+ok(fr && fr.invite === room.invite && fr.game === 'assoc', 'друг видит комнату с ключом');
+r = await call('/api/me/friends', null, C.t);
+ok(!r.d.rooms.some((x) => x.code === room.code), 'чужой не видит');
+ws.close();
+r = await call('/api/me/friends', { id: A.id, op: 'remove' }, B.t);
+ok(r.d.rel === 'none', 'убрал из друзей');
+r = await fetch(`${BASE}/api/me/media?slot=banner`, { method: 'POST', headers: { Authorization: 'Bearer ' + A.t }, body: gif });
+ok(r.status === 200 && (await r.json()).banner === 1, 'баннер загружен');
+
 console.log(fails ? `\n${fails} FAIL` : '\nвсё ок');
 process.exit(fails ? 1 : 0);

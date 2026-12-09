@@ -14,6 +14,22 @@ const NEW_HOST = 'ginger-games.hurch.workers.dev';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const genCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
 
+const roomNs = (env, game) => ({ mine: env.ROOM, mono: env.MONO, otsek: env.OTSEK, color: env.COLOR, izdatel: env.IZDATEL, assoc: env.ASSOC }[game]);
+// друзья + их комнаты «для друзей», только живые (есть люди внутри)
+async function friendsWithRooms(env, stub, req) {
+  const res = await stub.fetch('https://acc/friends', { headers: { Authorization: req.headers.get('Authorization') || '' } });
+  if (!res.ok) return res;
+  const d = await res.json();
+  d.rooms = (await Promise.all(d.rooms.map(async (r) => {
+    try {
+      const ns = roomNs(env, r.game);
+      const info = await (await ns.get(ns.idFromName(r.code)).fetch('https://room/info')).json();
+      return info.exists && info.humans ? { ...r, phase: info.phase, online: info.humans, max: info.max } : null;
+    } catch { return null; }
+  }))).filter(Boolean);
+  return Response.json(d);
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -27,13 +43,14 @@ export default {
 
     // общий профиль игрока: /api/auth/register|login|logout, /api/me (GET/POST), /api/me/password, /api/avatar/ID
     // /api/me/media (фон и витрина, тело - байты), /api/media/ID/SLOT, /api/user/ID (чужой профиль)
-    const acc = p.match(/^\/api\/(?:auth\/(register|login|logout)|me(\/(?:password|act|stats|media))?|avatar\/([0-9a-f]{16})|(media\/[0-9a-f]{16}\/(?:bg|s[0-5])|user\/[0-9a-f]{16}))$/);
+    const acc = p.match(/^\/api\/(?:auth\/(register|login|logout)|me(\/(?:password|act|stats|media|friends|find))?|avatar\/([0-9a-f]{16})|(media\/[0-9a-f]{16}\/(?:bg|banner|s[0-5])|user\/[0-9a-f]{16}))$/);
     if (acc) {
       const dp = acc[1] ? (acc[1] === 'logout' ? '/logout' : '/' + acc[1]) : acc[3] ? '/avatar/' + acc[3] : acc[4] ? '/' + acc[4] : acc[2] ? acc[2] : '/me';
       if ((acc[3] || acc[4]) && req.method !== 'GET') return new Response('method', { status: 405 });
       if (!env.ACCOUNTS) return Response.json({ error: 'Профили не подключены на сервере (нет привязки ACCOUNTS)' }, { status: 503 });
       try {
         const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main'));
+        if (acc[2] === '/friends' && req.method === 'GET') return await friendsWithRooms(env, stub, req);
         return await stub.fetch('https://acc' + dp + url.search, { method: req.method, headers: { Authorization: req.headers.get('Authorization') || '' }, body: req.method === 'POST' ? (acc[2] === '/media' ? await req.arrayBuffer() : await req.text()) : undefined });
       } catch (e) { return Response.json({ error: 'Ошибка сервера профилей: ' + (e?.message || e) }, { status: 500 }); }
     }
@@ -62,10 +79,16 @@ export default {
         const stub = ns.get(ns.idFromName(code));
         const res = await stub.fetch('https://room/init', {
           method: 'POST',
-          body: JSON.stringify({ code, name: b.name, isPublic: !!b.isPublic, password: String(b.password || '').slice(0, 64), maxPlayers: b.maxPlayers }),
+          body: JSON.stringify({ code, name: b.name, isPublic: !!b.isPublic && !b.friends, password: String(b.password || '').slice(0, 64), maxPlayers: b.maxPlayers }),
         });
         if (res.status === 409) continue;
-        return res;
+        if (!b.friends || !env.ACCOUNTS || !res.ok) return res;
+        // «только для друзей»: комната приватная, друзья видят её в списке вместе с ключом
+        const j = await res.json();
+        try {
+          await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main')).fetch('https://acc/froom', { method: 'POST', headers: { Authorization: req.headers.get('Authorization') || '' }, body: JSON.stringify({ game: sub || 'mine', code: j.code, invite: j.invite, name: b.name }) });
+        } catch {}
+        return Response.json(j);
       }
       return new Response('try again', { status: 503 });
     }

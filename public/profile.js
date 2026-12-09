@@ -1,3 +1,4 @@
+import { mountHeader } from './shared/header.js';
 import { profile, signIn, signOut, saveProfile, saveMedia, mediaUrl, api, avatarUrl, onProfile } from './shared/profile.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,18 +39,19 @@ function setBg(p) {
 }
 function render() {
   const me = profile();
-  const top = `<div class="top"><h1>Профиль</h1><a href="${esc(back)}">${esc(backName)} ›</a></div>`;
+  const top = back !== '/' ? `<div class="top"><a href="${esc(back)}">‹ ${esc(backName)}</a></div>` : '';
   if (viewId && (!me || me.id !== viewId)) {
     if (!other) { app.innerHTML = top + '<div class="card muted">Загружаю…</div>'; loadOther(); return; }
     if (other.error) { setBg(null); app.innerHTML = top + `<div class="card">${esc(other.error)}</div>`; return; }
     stats = other.stats; setBg(other.profile);
     app.innerHTML = top + meHTML(other.profile, false);
-    bindStats(); bindShow(other.profile, false);
+    bindOther();
     return;
   }
   setBg(me);
   app.innerHTML = top + (me ? meHTML(me, true) : guestHTML());
   me ? bindMe() : bindGuest();
+  if (setOpen) fillSet();
 }
 async function loadOther() {
   try { other = await api('/api/user/' + encodeURIComponent(viewId)); } catch (e) { other = { error: e.message }; }
@@ -100,22 +102,43 @@ const plural = (n, a, b, c) => { const m = n % 100, k = n % 10; return m > 10 &&
 const pad2 = (n) => String(n).padStart(2, '0');
 const dayKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const hueOf = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
-let stats = null, showSet = false, pickedDay = null;
+let stats = null, pickedDay = null, setOpen = false, myFriends = null;
 
+const avHTML = (p, cls) => p.av ? `<img class="${cls}" src="/api/avatar/${p.id}?v=${p.av}" alt="">` : `<span class="${cls}">${esc((p.nick[0] || '?').toUpperCase())}</span>`;
+function relHTML(rel) {
+  if (rel == null) return `<a class="relb" href="/profile?back=${encodeURIComponent(location.pathname + location.search)}">Войди, чтобы добавить в друзья</a>`;
+  const t = { none: '＋ Добавить в друзья', out: '⏳ Заявка отправлена', in: '✓ Принять в друзья', friend: '✓ В друзьях' }[rel];
+  return t ? `<button class="relb ${rel}" id="rel">${t}</button>` : '';
+}
 function meHTML(p, own) {
-  const u = avatarUrl(p), h = hueOf(p.id || p.nick);
-  const since = p.since ? new Date(p.since) : null;
+  const h = hueOf(p.id || p.nick), since = p.since ? new Date(p.since) : null;
+  const bst = p.banner ? `background-image:url('${mediaUrl(p, 'banner', p.banner)}')` : `background:linear-gradient(120deg,hsl(${h} 45% 30%),hsl(${(h + 50) % 360} 55% 22%) 60%,hsl(${(h + 110) % 360} 40% 16%))`;
+  const friends = own ? myFriends?.friends : other?.friends;
   return `<div class="hero">
-      <div class="banner" style="background:linear-gradient(120deg,hsl(${h} 45% 30%),hsl(${(h + 50) % 360} 55% 22%) 60%,hsl(${(h + 110) % 360} 40% 16%))">
-        ${own ? `<button class="gear ${showSet ? 'on' : ''}" id="gear" aria-label="Настройки профиля">⚙</button>` : ''}</div>
-      <div class="hrow">${u ? `<img class="bigav" src="${u}" alt="">` : `<span class="bigav">${esc((p.nick[0] || '?').toUpperCase())}</span>`}
-        <div class="hname"><div class="nick">${esc(p.nick)}</div>${since ? `<div class="muted">На сайте с ${since.getDate()} ${MONTHS_G[since.getMonth()]} ${since.getFullYear()}</div>` : ''}</div></div>
+      <div class="banner" style="${bst}">${own ? '<button class="gear" id="gear" aria-label="Настройки профиля" title="Настройки профиля">⚙</button>' : ''}</div>
+      <div class="hbody">
+        <div class="hleft">
+          <div class="hrow">${avHTML(p, 'bigav')}
+            <div class="hname"><div class="nick">${esc(p.nick)}</div>${since ? `<div class="muted">На сайте с ${since.getDate()} ${MONTHS_G[since.getMonth()]} ${since.getFullYear()}</div>` : ''}
+              ${own ? '' : relHTML(other.rel)}</div></div>
+          ${stats ? activityHTML() : '<div class="muted">Загружаю статистику…</div>'}
+        </div>
+        <div class="hright">${stats ? gamesHTML() : ''}</div>
+      </div>
     </div>
-    ${own ? `<div id="set" ${showSet ? '' : 'hidden'}>${settingsHTML(p)}</div>` : ''}
-    ${p.show?.length ? showHTML(p, own) : ''}
-    <div id="stats">${stats ? statsHTML() : '<div class="card muted">Загружаю статистику…</div>'}</div>
-    ${p.show?.length ? '' : showHTML(p, own)}
-    ${own ? `<div class="row" style="gap:8px">${showSet ? '' : '<button class="grow" id="openset">⚙ Настройки</button>'}<button class="grow" id="share">🔗 Ссылка на профиль</button></div>` : ''}`;
+    <div class="cols">
+      <div class="colm">${showHTML(p, own)}</div>
+      <div class="cols2">${friendsHTML(friends, own)}
+        ${own ? '<button class="wide" id="share">🔗 Ссылка на профиль</button>' : ''}</div>
+    </div>`;
+}
+function friendsHTML(list, own) {
+  if (!list) return own ? '<div class="card muted">Загружаю друзей…</div>' : '';
+  const inc = own ? myFriends.incoming.length : 0;
+  return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Друзья <span class="muted">${list.length}</span></h2>${own ? `<a class="lnk" href="/friends">${inc ? `Заявки: ${inc} · ` : ''}Найти</a>` : ''}</div>
+    ${list.length ? `<div class="fgrid">${list.slice(0, 12).map((f) => `<a href="/profile?u=${f.id}" title="${esc(f.nick)}">${avHTML(f, 'fav')}<span>${esc(f.nick)}</span></a>`).join('')}</div>`
+      : `<p class="muted" style="margin:8px 0 0">${own ? 'Пока никого. Найди друзей по нику или кинь им ссылку на профиль.' : 'Пока никого.'}</p>`}
+    ${list.length > 12 ? `<a class="lnk" href="/friends">Все ${list.length}</a>` : ''}</div>`;
 }
 // ---------- витрина: до 6 картинок или GIF ----------
 const SLOTS = ['s0', 's1', 's2', 's3', 's4', 's5'];
@@ -160,6 +183,10 @@ async function prepMedia(file, side) {
   if (b.size > MEDIA_MAX) throw new Error('Картинка слишком большая');
   return b;
 }
+const mediaCard = (p, slot, title, hint) => `<div class="card"><h2>${title}</h2>
+      <div class="avbtns"><button id="${slot}up">🖼 ${p[slot] ? 'Сменить' : 'Загрузить'}</button>${p[slot] ? `<button id="${slot}rm" class="danger">Убрать</button>` : ''}</div>
+      <input type="file" id="${slot}file" accept="image/gif,image/*" hidden>
+      <div class="muted" style="margin-top:8px">${hint}</div><div class="ok" id="${slot}ok"></div></div>`;
 function settingsHTML(p) {
   return `<div class="card"><h2>Аватарка</h2>
       <div class="avbtns"><button id="up">📷 Загрузить</button><button id="dr">✏️ Нарисовать</button>
@@ -167,11 +194,8 @@ function settingsHTML(p) {
       <input type="file" id="file" accept="image/*" hidden>
       <div class="muted" style="margin-top:8px">GIF ставится как есть (до 1 МБ), обрезается по центру.</div>
       <div class="ok" id="avok"></div></div>
-    <div class="card"><h2>Фон профиля</h2>
-      <div class="avbtns"><button id="bgup">🖼 ${p.bg ? 'Сменить' : 'Загрузить'}</button>${p.bg ? '<button id="bgrm" class="danger">Убрать</button>' : ''}</div>
-      <input type="file" id="bgfile" accept="image/gif,image/*" hidden>
-      <div class="muted" style="margin-top:8px">Картинка или GIF до 1,9 МБ, видно всем, кто откроет твой профиль.</div>
-      <div class="ok" id="bgok"></div></div>
+    ${mediaCard(p, 'banner', 'Баннер', 'Полоса сверху профиля. Картинка или GIF до 1,9 МБ.')}
+    ${mediaCard(p, 'bg', 'Фон профиля', 'На всю страницу за карточками. Картинка или GIF до 1,9 МБ.')}
     <div class="card"><h2>Ник в играх</h2>
       <form id="nf" class="row"><input id="nk" class="grow" maxlength="18" value="${esc(p.nick)}" style="margin:0;flex:1 1 160px"><button class="pri" type="submit">Сохранить</button></form>
       <div class="ok" id="nok"></div><div class="muted" style="margin-top:6px">Логин для входа: ${esc(p.login)}</div></div>
@@ -205,8 +229,7 @@ function streaks(days) {
   return [cur, Math.max(best, cur)];
 }
 const level = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
-function heatHTML(days) {
-  const W = Math.max(14, Math.min(40, Math.floor((Math.min(app.clientWidth, 720) - 40) / 17) + 1));
+function heatHTML(days, W) {
   const end = new Date(); end.setHours(12, 0, 0, 0);
   const start = new Date(end); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (W - 1) * 7); // понедельник W недель назад
   let cols = '', months = '', lastM = -1;
@@ -222,7 +245,7 @@ function heatHTML(days) {
     cols += `<div class="wk">${cells}</div>`;
   }
   return `<div class="heat"><div class="dn"><span></span><span>пн</span><span></span><span>ср</span><span></span><span>пт</span><span></span></div>
-    <div class="hw"><div class="mo" style="grid-template-columns:repeat(${W},14px)">${months}</div><div class="grid">${cols}</div></div></div>`;
+    <div class="hw"><div class="mo" style="grid-template-columns:repeat(${W},11px)">${months}</div><div class="grid">${cols}</div></div></div>`;
 }
 function dayText(k) {
   const rows = stats.rows.filter((r) => r[0] === k);
@@ -238,32 +261,36 @@ function donutHTML(parts, total, label) {
   return `<svg class="donut" viewBox="0 0 140 140" width="140" height="140"><circle r="${R}" cx="70" cy="70" fill="none" stroke="#2c2925" stroke-width="22"/>${segs}
     <text x="70" y="68" text-anchor="middle" class="dn1">${total}</text><text x="70" y="86" text-anchor="middle" class="dn2">${label}</text></svg>`;
 }
-function statsHTML() {
+// маленькая активность в шапке: последние недели квадратиками и серия дней, без акцента
+function activityHTML() {
   const days = perDay(), [cur, best] = streaks(days);
+  const wide = innerWidth >= 900;
+  const W = Math.max(10, Math.min(24, Math.floor(((wide ? 460 : app.clientWidth - 140)) / 14)));
+  return `<div class="mini">${heatHTML(days, W)}
+      <div class="streak" title="Лучшая серия: ${best}"><b>🔥 ${cur}</b><span>${plural(cur, 'день', 'дня', 'дней')} подряд</span></div></div>
+    <div class="muted dtxt" id="dtxt">${pickedDay ? esc(dayText(pickedDay)) : `Лучшая серия: ${best} ${plural(best, 'день', 'дня', 'дней')}`}</div>`;
+}
+function gamesHTML() {
   const tot = stats.total || {}, list = Object.keys(GAME_INFO).map((g) => [g, tot[g] || { rooms: 0, games: 0, wins: 0, days: 0 }]);
   const G = list.reduce((a, [, t]) => a + t.games, 0), Wn = list.reduce((a, [, t]) => a + t.wins, 0), Rm = list.reduce((a, [, t]) => a + t.rooms, 0);
-  const active = new Set(stats.rows.map((r) => r[0])).size;
   const byGames = G > 0;
   const parts = list.map(([g, t]) => [g, byGames ? t.games : t.rooms]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-  const year = [...days.entries()].filter(([k]) => Date.parse(k) > Date.now() - 365 * 864e5).reduce((a, [, n]) => a + n, 0);
-  return `<div class="tiles">
-      <div class="tile"><b class="fire">🔥 ${cur}</b><span>${plural(cur, 'день', 'дня', 'дней')} подряд</span></div>
-      <div class="tile"><b>🏆 ${best}</b><span>лучшая серия</span></div>
-      <div class="tile"><b>📅 ${active}</b><span>${plural(active, 'день', 'дня', 'дней')} с игрой</span></div></div>
-    <div class="card"><div class="row"><h2 class="grow" style="margin:0">Активность</h2><span class="muted">${year} за год</span></div>
-      ${heatHTML(days)}
-      <div class="row hfoot"><span class="muted grow" id="dtxt">${pickedDay ? esc(dayText(pickedDay)) : 'Нажми на квадратик, чтобы увидеть день'}</span>
-        <span class="legend">меньше <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> больше</span></div></div>
-    <div class="card"><h2>Во что играешь</h2>
-      ${parts.length ? `<div class="games">${donutHTML(parts, byGames ? G : Rm, byGames ? plural(G, 'партия', 'партии', 'партий') : plural(Rm, 'комната', 'комнаты', 'комнат'))}
-        <div class="glist">${list.filter(([, t]) => t.rooms || t.games).sort((a, b) => b[1].games - a[1].games || b[1].rooms - a[1].rooms).map(([g, t]) => `<div class="gi"><i style="background:${GAME_INFO[g][1]}"></i><b>${GAME_INFO[g][0]}</b>
-          <span>${t.games} ${plural(t.games, 'партия', 'партии', 'партий')}${t.games ? ` · ${Math.round((t.wins / t.games) * 100)}% побед` : ''}</span></div>`).join('')}</div></div>
-        <div class="sums"><div><b>${G}</b><span>партий</span></div><div><b>${Wn}</b><span>побед${G ? ` (${Math.round((Wn / G) * 100)}%)` : ''}</span></div><div><b>${Rm}</b><span>комнат</span></div></div>`
-      : '<p class="muted" style="margin:0">Пока пусто. Зайди в любую игру, и здесь появится статистика.</p>'}</div>`;
+  if (!parts.length) return '<div class="gempty muted">Во что играешь - появится после первой игры.</div>';
+  return `<div class="games"><div class="glist"><div class="gh">Во что играет</div>${list.filter(([, t]) => t.rooms || t.games).sort((a, b) => b[1].games - a[1].games || b[1].rooms - a[1].rooms).map(([g, t]) => `<div class="gi"><i style="background:${GAME_INFO[g][1]}"></i><b>${GAME_INFO[g][0]}</b>
+      <span>${t.games} ${plural(t.games, 'партия', 'партии', 'партий')}${t.games ? ` · ${Math.round((t.wins / t.games) * 100)}% побед` : ''}</span></div>`).join('')}
+      <div class="muted gsum">${G} ${plural(G, 'партия', 'партии', 'партий')} · ${Wn} ${plural(Wn, 'победа', 'победы', 'побед')} · ${Rm} ${plural(Rm, 'комната', 'комнаты', 'комнат')}</div></div>
+    ${donutHTML(parts, byGames ? G : Rm, byGames ? plural(G, 'партия', 'партии', 'партий') : plural(Rm, 'комната', 'комнаты', 'комнат'))}</div>`;
 }
+const loading = {};
 async function loadStats() {
+  if (loading.s) return; loading.s = 1;
   try { stats = await api('/api/me/stats'); } catch { stats = { rows: [], total: {}, since: 0 }; }
-  const el = $('stats'); if (el) { el.innerHTML = statsHTML(); bindStats(); }
+  loading.s = 0; render();
+}
+async function loadFriends() {
+  if (loading.f) return; loading.f = 1;
+  try { myFriends = await api('/api/me/friends'); dispatchEvent(new CustomEvent('gg-friends', { detail: myFriends })); } catch { myFriends = { friends: [], incoming: [], outgoing: [], rooms: [] }; }
+  loading.f = 0; render();
 }
 function bindStats() {
   document.querySelectorAll('.heat [data-d]').forEach((c) => (c.onclick = () => {
@@ -272,10 +299,19 @@ function bindStats() {
     $('dtxt').textContent = dayText(pickedDay);
   }));
 }
+function bindOther() {
+  bindStats(); bindShow(other.profile, false);
+  if ($('rel')) $('rel').onclick = async () => {
+    const rel = other.rel;
+    if ((rel === 'friend' || rel === 'out') && !confirm(rel === 'friend' ? 'Убрать из друзей?' : 'Отменить заявку?')) return;
+    try { other.rel = (await api('/api/me/friends', { id: other.profile.id, op: rel === 'friend' || rel === 'out' ? 'remove' : 'add' })).rel; render(); }
+    catch (err) { alert(err.message); }
+  };
+}
 function bindMe() {
-  const toggle = () => { showSet = !showSet; render(); if (showSet) $('set').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-  $('gear').onclick = toggle; if ($('openset')) $('openset').onclick = toggle;
+  $('gear').onclick = openSettings;
   if (stats) bindStats(); else loadStats();
+  if (!myFriends) loadFriends();
   const me = profile();
   bindShow(me, true);
   $('share').onclick = async () => {
@@ -283,15 +319,34 @@ function bindMe() {
     try { if (navigator.share) await navigator.share({ title: 'Профиль ' + me.nick, url: link }); else { await navigator.clipboard.writeText(link); $('share').textContent = '✓ Ссылка скопирована'; } }
     catch { try { await navigator.clipboard.writeText(link); $('share').textContent = '✓ Ссылка скопирована'; } catch { prompt('Ссылка на профиль', link); } }
   };
-  if (!showSet) return;
-  $('bgup').onclick = () => $('bgfile').click();
-  $('bgfile').onchange = async (e) => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    $('bgok').textContent = 'Загружаю…'; $('bgok').style.color = '';
-    try { await saveMedia('bg', await prepMedia(f, 1920)); render(); } catch (err) { $('bgok').textContent = err.message; $('bgok').style.color = '#e07b6b'; }
-  };
-  if ($('bgrm')) $('bgrm').onclick = async () => { try { await saveMedia('bg', null); render(); } catch (err) { $('bgok').textContent = err.message; } };
-  const msg = (id, t, bad) => { const el = $(id); el.textContent = t; el.style.color = bad ? '#e07b6b' : ''; };
+}
+// ---------- окно настроек (⚙) ----------
+function openSettings() {
+  setOpen = true;
+  overlay(`<div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0;font-size:22px">Настройки профиля</h2><button id="setx" aria-label="Закрыть" style="width:44px;padding:0">✕</button></div><div id="set"></div>`, (ov, close) => {
+    ov.classList.add('setov');
+    const c = () => { setOpen = false; close(); };
+    ov.querySelector('#setx').onclick = c; ov.onclick = (e) => e.target === ov && c();
+    fillSet();
+  });
+}
+function closeSettings() { setOpen = false; document.querySelectorAll('.ov').forEach((x) => x.remove()); document.body.style.overflow = ''; }
+function fillSet() {
+  const el = $('set'), p = profile();
+  if (!el || !p) return;
+  el.innerHTML = settingsHTML(p); bindSet();
+}
+function bindSet() {
+  const msg = (id, t, bad) => { const el = $(id); if (el) { el.textContent = t; el.style.color = bad ? '#e07b6b' : ''; } };
+  for (const [slot, side] of [['banner', 1600], ['bg', 1920]]) {
+    $(slot + 'up').onclick = () => $(slot + 'file').click();
+    $(slot + 'file').onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      msg(slot + 'ok', 'Загружаю…');
+      try { await saveMedia(slot, await prepMedia(f, side)); render(); msg(slot + 'ok', 'Сохранено'); } catch (err) { msg(slot + 'ok', err.message, true); }
+    };
+    if ($(slot + 'rm')) $(slot + 'rm').onclick = async () => { try { await saveMedia(slot, null); render(); } catch (err) { msg(slot + 'ok', err.message, true); } };
+  }
   $('nf').onsubmit = async (e) => {
     e.preventDefault(); const nick = $('nk').value.trim(); if (!nick) return msg('nok', 'Ник не может быть пустым', true);
     try { await saveProfile({ nick }); render(); msg('nok', 'Сохранено'); } catch (err) { msg('nok', err.message, true); }
@@ -319,8 +374,8 @@ function bindMe() {
     try { await api('/api/me/password', { old: $('po').value, password: $('pn').value }); $('per').style.color = '#7bd88f'; $('per').textContent = 'Пароль сменён, на других устройствах нужно войти заново'; $('po').value = $('pn').value = $('pn2').value = ''; }
     catch (err) { $('per').style.color = ''; $('per').textContent = err.message; }
   };
-  bindEyes();
-  $('out').onclick = async () => { await signOut(); mode = 'login'; stats = null; showSet = false; render(); };
+  bindEyes($('set'));
+  $('out').onclick = async () => { closeSettings(); await signOut(); mode = 'login'; stats = null; myFriends = null; render(); };
 }
 
 // ---------- картинка: квадрат 256x256, webp (или jpeg, если браузер не умеет webp) ----------
@@ -436,4 +491,5 @@ function drawEditor(start) {
 }
 
 onProfile(() => { if (!document.querySelector('.ov')) render(); });
+mountHeader();
 render();

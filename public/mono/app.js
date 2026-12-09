@@ -1,5 +1,5 @@
 // Monochrome: клиент. Главная -> лобби -> партия. Сервер: /api/mono/...
-import { nickFor, mountName, onProfile, entered, played } from '../shared/profile.js';
+import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
 import { face, cardName, SKINS } from './skins.js';
 
 const ls = {
@@ -73,6 +73,7 @@ async function renderHome() {
   nm.oninput = () => { S.name = nm.value.trim(); ls.set('gm_name', S.name); };
   mountName(nm);
   document.querySelectorAll('#vis button').forEach((b) => b.onclick = () => { S.pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); });
+  friendsToggle(document.getElementById('create'));
   q('#create').onclick = createRoom;
   const jc = q('#jc');
   jc.oninput = () => { jc.value = jc.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
@@ -96,7 +97,7 @@ async function createRoom() {
   if (needName()) return;
   const body = { name: q('#rn').value || `Дело ${S.name}`, isPublic: S.pub, password: q('#rp').value, maxPlayers: +q('#rm').value };
   try {
-    const r = await (await fetch('/api/mono/rooms', { method: 'POST', body: JSON.stringify(body) })).json();
+    const r = await (await fetch('/api/mono/rooms', { method: 'POST', headers: authHeaders(), body: JSON.stringify(withFriends(body)) })).json();
     enterRoom(r.code, { key: r.invite });
   } catch { toast('Не получилось создать комнату', true); }
 }
