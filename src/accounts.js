@@ -30,6 +30,10 @@ async function pbkdf2(pass, salt) {
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: ITER }, key, 256));
 }
 const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+// версия картинки в адресе (?v=): картинки кэшируются навсегда, поэтому после «убрать» и новой загрузки
+// версия не должна повториться, иначе браузер покажет старую. Берём секунды (до 9 цифр, как ждёт Colorist).
+let lastVer = 0; // в пределах одного экземпляра версии только растут, даже в одну секунду
+const nextVer = (old) => (lastVer = Math.max((old || 0) + 1, Math.floor(Date.now() / 1000) % 1e9, lastVer + 1));
 export const cleanNick = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, NICK_MAX);
 
 export function cleanStrokes(a) {
@@ -144,7 +148,7 @@ export class Accounts extends DurableObject {
       const mime = sniff(bytes);
       if (!mime || !MIMES.includes(mime)) return fail('Нужна картинка: gif, webp, jpeg или png');
       const old = this.sql.exec('SELECT v FROM media WHERE uid = ? AND slot = ?', s.u.id, slot).toArray()[0];
-      this.sql.exec('INSERT OR REPLACE INTO media (uid, slot, mime, data, v) VALUES (?, ?, ?, ?, ?)', s.u.id, slot, mime, bytes, (old?.v || 0) + 1);
+      this.sql.exec('INSERT OR REPLACE INTO media (uid, slot, mime, data, v) VALUES (?, ?, ?, ?, ?)', s.u.id, slot, mime, bytes, nextVer(old?.v));
       return json(this.pub(s.u));
     }
     if (p.startsWith('/media/') && method === 'GET') {
@@ -222,7 +226,7 @@ export class Accounts extends DurableObject {
           let strokes = null;
           if (b.strokes != null) { strokes = cleanStrokes(b.strokes); if (!strokes) return fail('Рисунок слишком подробный'); }
           this.sql.exec('INSERT OR REPLACE INTO avatars (uid, mime, data, strokes) VALUES (?, ?, ?, ?)', u.id, img.mime, img.bytes, strokes ? JSON.stringify(strokes) : null);
-          this.sql.exec('UPDATE users SET av = ? WHERE id = ?', Math.max(1, (u.av || 0) + 1), u.id);
+          this.sql.exec('UPDATE users SET av = ? WHERE id = ?', nextVer(u.av), u.id);
         }
       }
       return json(this.pub(this.user(u.id)));

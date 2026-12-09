@@ -43,7 +43,7 @@ r = await call('/api/me', { avatar: 'data:image/bmp;base64,AAAA' }, t1);
 ok(r.s === 400, 'не та картинка отклонена');
 const strokes = [{ c: '#cf5c5c', w: 20, p: [10, 10, 200, 200, 390, 10] }];
 r = await call('/api/me', { avatar: png, strokes }, t1);
-ok(r.s === 200 && r.d.av === 1, 'аватарка загружена');
+ok(r.s === 200 && r.d.av > 0, 'аватарка загружена');
 r = await call(`/api/avatar/${id}?v=1`);
 ok(r.s === 200 && r.r.headers.get('content-type') === 'image/png', 'аватарка отдаётся картинкой');
 r = await call('/api/me?strokes=1', null, t2);
@@ -74,7 +74,7 @@ async function media(slot, body, token, del) {
 r = await media('bg', gif, null);
 ok(r.s === 401, 'фон без входа нельзя');
 r = await media('bg', gif, t1);
-ok(r.s === 200 && r.d.bg === 1, 'фон-GIF загружен');
+ok(r.s === 200 && r.d.bg > 0, 'фон-GIF загружен');
 r = await media('s0', pngBytes, t1);
 ok(r.s === 200 && r.d.show.length === 1, 'картинка в витрине');
 r = await media('s9', pngBytes, t1);
@@ -84,7 +84,7 @@ ok(r.s === 400, 'не картинка отклонена');
 r = await call(`/api/media/${id}/bg?v=1`);
 ok(r.s === 200 && r.r.headers.get('content-type') === 'image/gif', 'фон отдаётся как gif');
 r = await call(`/api/user/${id}`);
-ok(r.s === 200 && !r.d.profile.login && r.d.profile.bg === 1 && r.d.profile.show.length === 1 && r.d.stats.total.mine.games === 1, 'чужой профиль без логина, со статистикой');
+ok(r.s === 200 && !r.d.profile.login && r.d.profile.bg > 0 && r.d.profile.show.length === 1 && r.d.stats.total.mine.games === 1, 'чужой профиль без логина, со статистикой');
 r = await media('s0', null, t1, true);
 ok(r.s === 200 && r.d.show.length === 0, 'убрано из витрины');
 r = await call('/api/me', { avatar: 'data:image/gif;base64,' + Buffer.concat([gif, Buffer.alloc(40)]).toString('base64') }, t1);
@@ -153,7 +153,19 @@ ws.close();
 r = await call('/api/me/friends', { id: A.id, op: 'remove' }, B.t);
 ok(r.d.rel === 'none', 'убрал из друзей');
 r = await fetch(`${BASE}/api/me/media?slot=banner`, { method: 'POST', headers: { Authorization: 'Bearer ' + A.t }, body: gif });
-ok(r.status === 200 && (await r.json()).banner === 1, 'баннер загружен');
+ok(r.status === 200 && (await r.json()).banner > 0, 'баннер загружен');
+// убрать и загрузить заново: версия должна смениться, иначе браузер покажет старую картинку из кэша
+{
+  const H = { Authorization: 'Bearer ' + A.t };
+  const v1 = (await (await fetch(`${BASE}/api/me/media?slot=s0`, { method: 'POST', headers: H, body: gif })).json()).show[0][1];
+  await fetch(`${BASE}/api/me/media?slot=s0&del=1`, { method: 'POST', headers: H, body: '' });
+  const v2 = (await (await fetch(`${BASE}/api/me/media?slot=s0`, { method: 'POST', headers: H, body: pngBytes })).json()).show[0][1];
+  ok(v2 !== v1, 'после «убрать» новая картинка с новой версией');
+  const a1 = (await call('/api/me', { avatar: png }, A.t)).d.av;
+  await call('/api/me', { avatar: null }, A.t);
+  const a2 = (await call('/api/me', { avatar: png }, A.t)).d.av;
+  ok(a2 !== a1 && a2 > 0, 'аватарка после «убрать» с новой версией');
+}
 
 console.log(fails ? `\n${fails} FAIL` : '\nвсё ок');
 process.exit(fails ? 1 : 0);

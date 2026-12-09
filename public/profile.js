@@ -145,7 +145,7 @@ const SLOTS = ['s0', 's1', 's2', 's3', 's4', 's5'];
 function showHTML(p, own) {
   const items = p.show || [];
   if (!items.length && !own) return '';
-  const add = own && items.length < SLOTS.length ? `<button class="sadd" id="sadd"><span>＋</span>Добавить GIF или картинку</button>` : '';
+  const add = own && items.length < SLOTS.length ? `<label class="sadd btn" for="sfile"><span>＋</span>Добавить GIF или картинку</label>` : '';
   return `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Витрина</h2>${own ? `<span class="muted">${items.length}/${SLOTS.length}</span>` : ''}</div>
     <div class="show">${items.map(([slot, v]) => `<div class="si"><img src="${mediaUrl(p, slot, v)}" alt="" loading="lazy" data-full="${mediaUrl(p, slot, v)}">${own ? `<button class="sdel" data-del="${slot}" aria-label="Убрать">✕</button>` : ''}</div>`).join('')}</div>
     ${add}${own ? '<input type="file" id="sfile" accept="image/gif,image/*" hidden><div class="ok" id="sok"></div>' : ''}</div>`;
@@ -153,7 +153,6 @@ function showHTML(p, own) {
 function bindShow(p, own) {
   document.querySelectorAll('.show img').forEach((im) => (im.onclick = () => overlay(`<img class="full" src="${im.dataset.full}" alt=""><button class="wide" id="fx" style="margin-top:8px">Закрыть</button>`, (ov, close) => { ov.querySelector('#fx').onclick = close; ov.onclick = (e) => e.target === ov && close(); })));
   if (!own) return;
-  if ($('sadd')) { $('sadd').onclick = () => $('sfile').click(); }
   if ($('sfile')) $('sfile').onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     const used = new Set((p.show || []).map((x) => x[0])), slot = SLOTS.find((x) => !used.has(x));
@@ -184,12 +183,14 @@ async function prepMedia(file, side) {
   return b;
 }
 const mediaCard = (p, slot, title, hint) => `<div class="card"><h2>${title}</h2>
-      <div class="avbtns"><button id="${slot}up">🖼 ${p[slot] ? 'Сменить' : 'Загрузить'}</button>${p[slot] ? `<button id="${slot}rm" class="danger">Убрать</button>` : ''}</div>
+      ${p[slot] ? `<div class="prev ${slot}" style="background-image:url('${mediaUrl(p, slot, p[slot])}')"></div>` : ''}
+      <div class="avbtns"><label class="btn" for="${slot}file">🖼 ${p[slot] ? 'Сменить' : 'Загрузить'}</label>${p[slot] ? `<button id="${slot}rm" class="danger">Убрать</button>` : ''}</div>
       <input type="file" id="${slot}file" accept="image/gif,image/*" hidden>
       <div class="muted" style="margin-top:8px">${hint}</div><div class="ok" id="${slot}ok"></div></div>`;
 function settingsHTML(p) {
   return `<div class="card"><h2>Аватарка</h2>
-      <div class="avbtns"><button id="up">📷 Загрузить</button><button id="dr">✏️ Нарисовать</button>
+      ${avatarUrl(p) ? `<img class="prev av" src="${avatarUrl(p)}" alt="">` : ''}
+      <div class="avbtns"><label class="btn" for="file">📷 ${p.av ? 'Сменить' : 'Загрузить'}</label><button id="dr">✏️ Нарисовать</button>
         ${!p.av && clrStrokes() ? '<button id="fromclr">Взять из Colorist</button>' : ''}${p.av ? '<button id="rm" class="danger">Убрать</button>' : ''}</div>
       <input type="file" id="file" accept="image/*" hidden>
       <div class="muted" style="margin-top:8px">GIF ставится как есть (до 1 МБ), обрезается по центру.</div>
@@ -339,7 +340,6 @@ function fillSet() {
 function bindSet() {
   const msg = (id, t, bad) => { const el = $(id); if (el) { el.textContent = t; el.style.color = bad ? '#e07b6b' : ''; } };
   for (const [slot, side] of [['banner', 1600], ['bg', 1920]]) {
-    $(slot + 'up').onclick = () => $(slot + 'file').click();
     $(slot + 'file').onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       msg(slot + 'ok', 'Загружаю…');
@@ -351,7 +351,6 @@ function bindSet() {
     e.preventDefault(); const nick = $('nk').value.trim(); if (!nick) return msg('nok', 'Ник не может быть пустым', true);
     try { await saveProfile({ nick }); render(); msg('nok', 'Сохранено'); } catch (err) { msg('nok', err.message, true); }
   };
-  $('up').onclick = () => $('file').click();
   $('file').onchange = (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     if (f.type !== 'image/gif') return cropper(f);
