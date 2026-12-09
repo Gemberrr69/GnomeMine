@@ -151,7 +151,7 @@ function showHTML(p, own) {
     ${add}${own ? '<input type="file" id="sfile" accept="image/gif,image/*" hidden><div class="ok" id="sok"></div>' : ''}</div>`;
 }
 function bindShow(p, own) {
-  document.querySelectorAll('.show img').forEach((im) => (im.onclick = () => overlay(`<img class="full" src="${im.dataset.full}" alt=""><button class="wide" id="fx" style="margin-top:8px">Закрыть</button>`, (ov, close) => { ov.querySelector('#fx').onclick = close; ov.onclick = (e) => e.target === ov && close(); })));
+  document.querySelectorAll('.show img').forEach((im) => (im.onclick = () => overlay(`<img class="full" src="${im.dataset.full}" alt=""><button class="wide" id="fx" style="margin-top:8px">Закрыть</button>`, (ov, close) => { ov.querySelector('#fx').onclick = close; ov.onclick = (e) => { if (e.target === ov) close(); }; })));
   if (!own) return;
   if ($('sfile')) $('sfile').onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -327,7 +327,7 @@ function openSettings() {
   overlay(`<div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0;font-size:22px">Настройки профиля</h2><button id="setx" aria-label="Закрыть" style="width:44px;padding:0">✕</button></div><div id="set"></div>`, (ov, close) => {
     ov.classList.add('setov');
     const c = () => { setOpen = false; close(); };
-    ov.querySelector('#setx').onclick = c; ov.onclick = (e) => e.target === ov && c();
+    ov.querySelector('#setx').onclick = c; ov.onclick = (e) => { if (e.target === ov) c(); };
     fillSet();
   });
 }
