@@ -46,6 +46,17 @@
   .prev { display: block; margin-top: 4px; border-radius: 4px; background: #2c2925 center / cover no-repeat; }
   .prev.banner { height: 90px; } .prev.bg { height: 120px; }
   img.prev.av { width: 96px; height: 96px; object-fit: cover; border-radius: 50%; }
+  .bcov .dlg { max-width: 760px; width: auto; }
+  .bcrop { position: relative; margin: 0 auto; touch-action: none; user-select: none; }
+  .bcrop canvas { display: block; width: 100%; height: 100%; }
+  .bfr { position: absolute; box-shadow: 0 0 0 9999px rgba(0,0,0,.6); outline: 1px solid rgba(255,255,255,.85); cursor: move; touch-action: none; }
+  .bcrop { overflow: hidden; }
+  .bfr i { position: absolute; width: 22px; height: 22px; border: 3px solid #f2877a; }
+  .bfr i[data-c=nw] { left: -3px; top: -3px; border-right: 0; border-bottom: 0; cursor: nwse-resize; }
+  .bfr i[data-c=ne] { right: -3px; top: -3px; border-left: 0; border-bottom: 0; cursor: nesw-resize; }
+  .bfr i[data-c=sw] { left: -3px; bottom: -3px; border-right: 0; border-top: 0; cursor: nesw-resize; }
+  .bfr i[data-c=se] { right: -3px; bottom: -3px; border-left: 0; border-top: 0; cursor: nwse-resize; }
+  .prev.banner { aspect-ratio: 5 / 1; height: auto !important; }
   .avbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
   .ok { color: #7bd88f; font-size: 14px; min-height: 20px; }
   details summary { cursor: pointer; color: #a39b8f; padding: 6px 0; }
@@ -73,7 +84,7 @@
   body.withbg .card, body.withbg .hero { background: rgba(27,25,23,.86); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   body.withbg .top a { text-shadow: 0 1px 4px #000; }
   .hero { background: #1b1917; border: 1px solid #2c2925; border-radius: 6px; overflow: hidden; margin-bottom: 12px; }
-  .banner { height: 120px; position: relative; background-size: cover !important; background-position: center !important; }
+  .banner { aspect-ratio: 5 / 1; min-height: 96px; position: relative; background-size: cover !important; background-position: center !important; }
   .gear { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 22px; border-radius: 50%; background: rgba(0,0,0,.45); border-color: transparent; color: #fff; }
   .gear:hover { background: rgba(0,0,0,.65); }
   .hbody { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 14px; }
@@ -133,7 +144,6 @@
   }
   @media (min-width: 900px) {
     main { padding-top: 22px; }
-    .banner { height: 200px; }
     .hbody { flex-direction: row; align-items: stretch; gap: 24px; padding: 0 20px 18px; }
     .hleft { flex: 1 1 auto; min-width: 0; }
     .hright { flex: 0 0 380px; padding-top: 14px; }

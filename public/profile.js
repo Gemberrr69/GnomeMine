@@ -195,7 +195,7 @@ function settingsHTML(p) {
       <input type="file" id="file" accept="image/*" hidden>
       <div class="muted" style="margin-top:8px">GIF ставится как есть (до 1 МБ), обрезается по центру.</div>
       <div class="ok" id="avok"></div></div>
-    ${mediaCard(p, 'banner', 'Баннер', 'Полоса сверху профиля. Картинка или GIF до 1,9 МБ.')}
+    ${mediaCard(p, 'banner', 'Баннер', 'Полоса сверху профиля. Картинку можно обрезать рамкой, GIF ставится как есть (до 1,9 МБ).')}
     ${mediaCard(p, 'bg', 'Фон профиля', 'На всю страницу за карточками. Картинка или GIF до 1,9 МБ.')}
     <div class="card"><h2>Ник в играх</h2>
       <form id="nf" class="row"><input id="nk" class="grow" maxlength="18" value="${esc(p.nick)}" style="margin:0;flex:1 1 160px"><button class="pri" type="submit">Сохранить</button></form>
@@ -342,8 +342,14 @@ function bindSet() {
   for (const [slot, side] of [['banner', 1600], ['bg', 1920]]) {
     $(slot + 'file').onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      msg(slot + 'ok', 'Загружаю…');
-      try { await saveMedia(slot, await prepMedia(f, side)); render(); msg(slot + 'ok', 'Сохранено'); } catch (err) { msg(slot + 'ok', err.message, true); }
+      try {
+        // баннер (не GIF) сначала обрезаем рамкой; GIF идёт как есть, чтобы не пропала анимация
+        let blob;
+        if (slot === 'banner' && f.type !== 'image/gif') { blob = await bannerCropper(f); if (!blob) return; }
+        else blob = await prepMedia(f, side);
+        msg(slot + 'ok', 'Загружаю…');
+        await saveMedia(slot, blob); render(); msg(slot + 'ok', 'Сохранено');
+      } catch (err) { msg(slot + 'ok', err.message, true); }
     };
     if ($(slot + 'rm')) $(slot + 'rm').onclick = async () => { try { await saveMedia(slot, null); render(); } catch (err) { msg(slot + 'ok', err.message, true); } };
   }
@@ -393,6 +399,61 @@ function overlay(html, bind) {
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   const close = () => { ov.remove(); document.body.style.overflow = ''; };
   bind(ov, close);
+}
+
+// обрезка баннера: картинка целиком, сверху рамка с пропорцией баннера (5:1); рамку двигают и тянут за углы
+const BANNER_W = 1600, BANNER_H = 320, BANNER_K = BANNER_W / BANNER_H;
+async function bannerCropper(file) {
+  let img;
+  try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch { img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); }).catch(() => null); }
+  if (!img) throw new Error('Не получилось открыть картинку');
+  const iw = img.width, ih = img.height;
+  // показываем картинку уменьшенной копией на холсте
+  const VW = Math.min(720, innerWidth - 44), k = Math.min(VW / iw, (innerHeight * 0.6) / ih, 1.5), dw = Math.round(iw * k), dh = Math.round(ih * k);
+  return new Promise((done) => overlay(`<h2>Баннер</h2><p class="muted" style="margin:0 0 10px">Двигай рамку и тяни за углы, чтобы выбрать часть картинки.</p>
+    <div class="bcrop" style="width:${dw}px;height:${dh}px"><canvas id="bcv" width="${dw}" height="${dh}"></canvas>
+      <div class="bfr" id="bfr"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
+    <div class="row" style="margin-top:12px"><button class="grow" id="bcx">Отмена</button><button class="pri grow" id="bok">Сохранить</button></div>`, (ov, close) => {
+    ov.classList.add('bcov');
+    ov.querySelector('#bcv').getContext('2d').drawImage(img, 0, 0, dw, dh);
+    const fr = ov.querySelector('#bfr');
+    // рамка в пикселях показа: по умолчанию во всю ширину (или высоту) по центру
+    let w = Math.min(dw, dh * BANNER_K), h = w / BANNER_K, x = (dw - w) / 2, y = (dh - h) / 2;
+    const place = () => { fr.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; };
+    place();
+    let drag = null;
+    fr.onpointerdown = (e) => {
+      e.preventDefault(); fr.setPointerCapture(e.pointerId);
+      drag = { c: e.target.dataset.c || null, sx: e.clientX, sy: e.clientY, x, y, w, h };
+    };
+    fr.onpointermove = (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (!drag.c) { x = Math.max(0, Math.min(dw - w, drag.x + dx)); y = Math.max(0, Math.min(dh - h, drag.y + dy)); }
+      else {
+        // угол тянем, противоположный стоит на месте; пропорция сохраняется
+        const right = drag.c.includes('e'), bottom = drag.c.includes('s');
+        const ax = right ? drag.x : drag.x + drag.w, ay = bottom ? drag.y : drag.y + drag.h;
+        let nw = Math.max(Math.abs((right ? drag.w + dx : drag.w - dx)), Math.abs((bottom ? drag.h + dy : drag.h - dy)) * BANNER_K, 60);
+        const maxW = Math.min(right ? dw - ax : ax, (bottom ? dh - ay : ay) * BANNER_K);
+        nw = Math.min(nw, maxW);
+        w = nw; h = nw / BANNER_K; x = right ? ax : ax - w; y = bottom ? ay : ay - h;
+      }
+      place();
+    };
+    fr.onpointerup = fr.onpointercancel = () => { drag = null; };
+    ov.querySelector('#bcx').onclick = () => { close(); done(null); };
+    ov.querySelector('#bok').onclick = async () => {
+      const sx = x / k, sy = y / k, sw = w / k, sh = h / k;
+      const ow = Math.min(BANNER_W, Math.round(sw)), oh = Math.round(ow / BANNER_K);
+      const cv = document.createElement('canvas'); cv.width = ow; cv.height = oh;
+      const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(img, sx, sy, sw, sh, 0, 0, ow, oh);
+      let b = await new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.86));
+      if (!b || b.type !== 'image/webp') b = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.86));
+      close(); done(b);
+    };
+  }));
 }
 
 // обрезка загруженной картинки: тянуть пальцем, приближать ползунком
