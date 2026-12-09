@@ -41,6 +41,8 @@ export function newGame(st) {
   // режим тестировщика: создатель сам назначил охранников (видит это только он)
   const forced = st.testMode && mode !== 'coop' ? (st.traitors || []).filter((id) => st.players.some((p) => p.id === id)) : [];
   if (forced.length) for (const p of st.players) p.role = forced.includes(p.id) ? 'guard' : 'pris';
+  // хотя бы один охранник всегда есть (просьба автора)
+  if (mode !== 'coop' && !st.players.some((p) => p.role === 'guard')) st.players[Math.floor(Math.random() * n)].role = 'guard';
   // отсеки: центр, выход на внешнем кольце, остальное вперемешку
   st.tiles = {};
   const ids = [];
@@ -66,7 +68,7 @@ export function newGame(st) {
   st.round = 0; st.deaths = 0; st.log = []; st.result = null;
   st.first = Math.floor(Math.random() * n);
   st.gameNo = (st.gameNo || 0) + 1;
-  log(st, `Партия началась. ${mode === 'coop' ? 'Кооператив: все - узники.' : 'Среди узников могут быть охранники.'}`, { sys: true });
+  log(st, `Партия началась. ${mode === 'coop' ? 'Кооператив: все - узники.' : 'Среди узников есть охранники.'}`, { sys: true });
   startRound(st);
 }
 
