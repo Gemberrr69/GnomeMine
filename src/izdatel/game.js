@@ -353,7 +353,7 @@ export function viewFor(st, token, connected) {
     phase: st.phase, hostId: st.hostId, meId: me?.id || null,
     players: st.players.map((p) => ({
       id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.ctrl || null,
-      money: p.money ?? 0, pos: p.pos ?? 0, jail: p.jail || 0, unjail: p.unjail || 0, out: !!p.out,
+      av: p.av || null, money: p.money ?? 0, pos: p.pos ?? 0, jail: p.jail || 0, unjail: p.unjail || 0, out: !!p.out,
     })),
     own: st.own || {}, turn: st.turn ?? 0, step: st.step || null, dice: st.dice || null, again: !!st.again,
     debt: st.debt || null, auction: st.auction || null, offers, rev: st.rev || 0,

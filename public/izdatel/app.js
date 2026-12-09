@@ -1,4 +1,4 @@
-import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
+import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders, avatarUrl } from '../shared/profile.js';
 import { BOARD, GROUPS, STORE_RENT, LEVEL_NAME } from './board.js';
 import { gameIcon } from './icons.js';
 
@@ -97,7 +97,7 @@ function connect() {
   if (S.ws) { try { S.ws.onclose = null; S.ws.close(); } catch {} }
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API}/rooms/${S.code}/ws`);
   S.ws = ws;
-  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
+  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key, av: avatarUrl() })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
   ws.onmessage = (e) => { if (e.data === 'pong') return; onMsg(JSON.parse(e.data)); };
   ws.onclose = (e) => { if (S.ws !== ws || S.fatal || S.view !== 'room' || (e.code >= 4001 && e.code <= 4005) || e.code === 4404) return; setTimeout(() => S.view === 'room' && !S.fatal && connect(), Math.min(8000, 500 * 2 ** S.retry++)); };
 }
@@ -122,6 +122,7 @@ function onMsg(m) {
     S.off = m.now - Date.now();
     S.g = m;
     if (prev && prev.phase !== m.phase) { S.dlg = null; S.trade = null; closeModal(); }
+    if (m.phase !== 'lobby') onMotion(prev && prev.phase !== 'lobby' ? prev : null);
     const me = actorView();
     if (m.phase === 'playing' && me.mine && !(prev && prev.turn === m.turn && prev.step === m.step)) { try { navigator.vibrate?.(60); } catch {} }
     render();
@@ -205,48 +206,155 @@ function place(i) {
   if (i <= 30) return { c: i - 19, r: 1, side: 'topr' };
   return { c: 11, r: i - 29, side: 'rgt' };
 }
+const TRACK = [1.35, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.35];
+const mid = (k) => { let s = 0; for (let j = 0; j < k - 1; j++) s += TRACK[j]; return ((s + TRACK[k - 1] / 2) / 11.7) * 100; };
+const LOCK = '<svg viewBox="0 0 16 16" class="lk"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+// текущая рента на ярлыке клетки (или цена, если ничья)
+function tagText(i) {
+  const g = S.g, c = BOARD[i], o = g.own[i];
+  if (!o) return $(c.price);
+  if (o.mort) return LOCK;
+  if (c.kind === 'game') return $(o.lvl ? c.rent[o.lvl] : GROUPS[c.group].cells.every((x) => g.own[x]?.by === o.by) ? c.rent[0] * 2 : c.rent[0]);
+  if (c.kind === 'store') return $(STORE_RENT[ownedOf(o.by).filter((x) => BOARD[x].kind === 'store').length]);
+  return [12, 28].every((x) => g.own[x]?.by === o.by) ? 'x10' : 'x4';
+}
 function cellHTML(i) {
   const g = S.g, cell = BOARD[i], p = place(i), o = g.own[i];
   const corner = i % 10 === 0;
-  const toks = g.players.filter((q) => !q.out && q.pos === i).map((q) => `<i style="background:${pcolor(q.id)}"></i>`).join('');
-  const grp = cell.group ? `<span class="strip" style="--g:${GROUPS[cell.group].color}"></span>` : '';
+  const tagCol = cell.group ? GROUPS[cell.group].color : '#59606e';
+  const tag = cell.price ? `<span class="tag" style="--g:${o?.mort ? '#3a3f48' : tagCol}">${tagText(i)}</span>` : '';
   const hi = g.players[g.turn]?.pos === i && g.phase === 'playing' ? ' hi' : '';
-  return `<div class="cell ${p.side}${corner ? ' corner' : ''}${o?.mort ? ' mort' : ''}${hi}" data-cell="${i}" style="grid-column:${p.c};grid-row:${p.r}">${grp}${gameIcon(i)}${o ? `<span class="own" style="--o:${pcolor(o.by)}"></span>` : ''}${o?.lvl ? `<span class="lv">${o.lvl === 4 ? 'R' : '+' + o.lvl}</span>` : ''}${toks ? `<span class="toks">${toks}</span>` : ''}</div>`;
+  const lv = o?.lvl ? `<span class="lv">${o.lvl === 4 ? '<b>★</b>' : '★'.repeat(o.lvl)}</span>` : '';
+  return `<div class="cell ${p.side}${corner ? ' corner' : ''}${o ? ' owned' : ''}${o?.mort ? ' mort' : ''}${hi}" data-cell="${i}" style="grid-column:${p.c};grid-row:${p.r};${o ? `--o:${pcolor(o.by)}` : ''}">${gameIcon(i)}${tag}${lv}</div>`;
 }
-const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const dieHTML = (n) => `<div class="die">${Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n]?.includes(k) ? 'on' : ''}"></i>`).join('')}</div>`;
 
-function centerHTML() {
+// фишки: стоят там, где их показывает S.shown, и шагают по клеткам к настоящей позиции
+const TOFF = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1.7], [0, 1.7]];
+function tokenSpots() {
+  const g = S.g, at = {}, out = {};
+  g.players.forEach((p) => { if (!p.out) (at[S.shown[p.id] ?? p.pos] ||= []).push(p.id); });
+  for (const [cell, ids] of Object.entries(at)) {
+    const pl = place(+cell);
+    let x = mid(pl.c), y = mid(pl.r);
+    if (+cell % 10) { const sh = 1.3; if (pl.side === 'bot') y -= sh; else if (pl.side === 'topr') y += sh; else if (pl.side === 'lft') x += sh; else x -= sh; }
+    ids.forEach((id, k) => { const d = ids.length > 1 ? TOFF[k % 6] : [0, 0]; out[id] = [x + d[0] * 1.9, y + d[1] * 1.9]; });
+  }
+  return out;
+}
+function tokensHTML() {
+  const g = S.g, sp = tokenSpots(), cur = g.players[g.turn]?.id;
+  return g.players.filter((p) => sp[p.id]).map((p) => `<i class="tk${p.id === cur && g.phase === 'playing' ? ' cur' : ''}" data-tok="${p.id}" style="left:${sp[p.id][0]}%;top:${sp[p.id][1]}%;--c:${pcolor(p.id)}"></i>`).join('');
+}
+function placeTokens() {
+  const sp = tokenSpots();
+  document.querySelectorAll('[data-tok]').forEach((el) => { const s = sp[el.dataset.tok]; if (s) { el.style.left = s[0] + '%'; el.style.top = s[1] + '%'; } });
+}
+const STEP_MS = 150, THROW_MS = 1100;
+function stepTick() {
+  clearTimeout(S.stepT);
+  let moving = false;
+  for (const p of S.g.players) {
+    const cur = S.shown[p.id];
+    if (cur == null || p.out || cur === p.pos) continue;
+    const fwd = (p.pos - cur + 40) % 40;
+    S.shown[p.id] = fwd <= 12 ? (cur + 1) % 40 : p.pos; // ход по кубикам - шагом, переносы (бан, карточки) - сразу
+    moving = true;
+  }
+  if (moving) { placeTokens(); S.stepT = setTimeout(stepTick, STEP_MS); }
+}
+// новое состояние: запустить кубики, если в журнале новый бросок, и шаги фишек
+function onMotion(prev) {
+  const g = S.g;
+  if (!prev) { S.shown = {}; g.players.forEach((p) => (S.shown[p.id] = p.pos)); }
+  g.players.forEach((p) => { if (S.shown[p.id] == null) S.shown[p.id] = p.pos; });
+  const ld = [...g.log].reverse().find((l) => l.dice);
+  let wait = 0;
+  if (ld && ld.ts !== S.diceTs) {
+    if (prev && S.diceTs !== undefined) S.dfx = { t: Date.now(), v: ld.dice, rz: [Math.random() * 30 - 15, Math.random() * 30 - 15] };
+    S.diceTs = ld.ts;
+  }
+  if (S.dfx) wait = Math.max(0, S.dfx.t + THROW_MS - Date.now());
+  const steps = Math.max(0, ...g.players.map((p) => { const f = (p.pos - (S.shown[p.id] ?? p.pos) + 40) % 40; return f <= 12 ? f : 1; }));
+  S.busyUntil = Math.max(S.busyUntil || 0, Date.now() + wait + steps * STEP_MS);
+  clearTimeout(S.stepT); S.stepT = setTimeout(stepTick, wait);
+}
+
+// кубики: 3D, бросок продолжается и после перерисовки (отрицательная задержка анимации)
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const FACE = [[1, ''], [6, 'rotateY(180deg)'], [3, 'rotateY(90deg)'], [4, 'rotateY(-90deg)'], [5, 'rotateX(90deg)'], [2, 'rotateX(-90deg)']];
+const TO_FRONT = { 1: [0, 0], 6: [0, 180], 3: [0, -90], 4: [0, 90], 5: [-90, 0], 2: [90, 0] };
+const faceHTML = (n, tr) => `<div class="fc" style="transform:${tr} translateZ(calc(var(--s) / 2))">${Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n].includes(k) ? 'on' : ''}"></i>`).join('')}</div>`;
+function diceFX() {
+  const d = S.dfx; if (!d) return '';
+  const el = Date.now() - d.t; if (el > 2600) { S.dfx = null; return ''; }
+  return `<div class="dfx" style="--d:-${el}ms">${d.v.map((v, k) => `<div class="cube" style="--rx:${TO_FRONT[v][0]}deg;--ry:${TO_FRONT[v][1]}deg;--rz:${d.rz[k].toFixed(1)}deg;--fx:${k ? 30 : -30}cqw">${FACE.map(([n, tr]) => faceHTML(n, tr)).join('')}</div>`).join('')}</div>`;
+}
+
+// окно действия в центре поля (как «Ваш ход!» / «Покупаем?»)
+function promptHTML() {
   const g = S.g, av = actorView();
   const cur = g.players[g.turn];
   const meP = g.players.find((p) => p.id === av.id);
-  let st = '', acts = '';
-  if (g.phase === 'end') st = g.winner ? `Победа: ${esc(pname(g.winner))}!` : 'Партия окончена';
+  let t = '', sub = '', acts = '';
+  if (g.phase === 'end') { t = g.winner ? `Победа: ${esc(pname(g.winner))}!` : 'Партия окончена'; acts = `<button class="acc" data-a="endDlg">Итоги</button>`; }
   else if (g.debt) {
     const d = g.debt;
-    st = `${esc(pname(d.pid))} должен ${$(d.amount)}${d.to ? ' игроку ' + esc(pname(d.to)) : ''}`;
-    if (av.mine) acts = `<button class="acc" data-a="props">Продать / заложить</button><button class="danger" data-a="bankrupt">Сдаться</button>`;
-  } else if (g.auction) st = `Аукцион: ${esc(BOARD[g.auction.cell].name)}`;
+    if (!av.mine) return `<div class="pill">${esc(pname(d.pid))} ищет деньги: долг ${$(d.amount)}</div>`;
+    t = `Долг ${$(d.amount)}`; sub = `Нужно заплатить${d.to ? ' игроку ' + esc(pname(d.to)) : ' банку'}. Продай обновления, заложи игры или сторгуйся.`;
+    acts = `<button class="acc" data-a="props">Продать / заложить</button><button class="danger" data-a="bankrupt">Сдаться</button>`;
+  } else if (g.auction) return '';
   else if (av.mine) {
-    st = `${av.as ? esc(pname(av.id)) + ': ' : ''}твой ход`;
+    const who = av.as ? esc(pname(av.id)) + ': ' : '';
     if (g.step === 'roll') {
-      acts = `<button class="acc" data-a="roll">${meP.jail ? 'Бросить на дубль' : g.again ? 'Ещё бросок (дубль)' : 'Бросить кубики'}</button>`;
-      if (meP.jail) acts += `<button data-a="payJail" ${meP.money < 50 ? 'disabled' : ''}>Заплатить $50</button>${meP.unjail ? '<button data-a="useUnjail">Разбан</button>' : ''}`;
+      t = `${who}${g.again ? 'Дубль! Ещё бросок' : 'Твой ход!'}`;
+      if (meP.jail) { sub = 'Ты в бане. Брось на дубль, заплати $50 или используй «Разбан».'; acts = `<button class="acc" data-a="payJail" ${meP.money < 50 ? 'disabled' : ''}>Заплатить $50</button>${meP.unjail ? '<button data-a="useUnjail">Разбан</button>' : ''}<button data-a="roll">Бросить на дубль</button>`; }
+      else acts = `<button class="acc" data-a="roll">Бросить кубики</button>`;
     } else if (g.step === 'buy') {
       const c = BOARD[meP.pos];
-      acts = `<button class="acc" data-a="buy" ${meP.money < c.price ? 'disabled' : ''}>Купить ${esc(c.name)} за ${$(c.price)}</button><button data-a="decline">На аукцион</button>`;
-    } else if (g.step === 'done') acts = `<button class="acc" data-a="endTurn">Закончить ход</button>`;
-  } else st = `Ходит ${esc(cur?.name || '')}`;
-  const dice = g.dice ? `<div class="dice">${dieHTML(g.dice[0])}${dieHTML(g.dice[1])}</div>` : '';
-  const feed = g.log.slice(-3).map((l) => `<div>${esc(l.text)}</div>`).join('');
-  return `<div class="center">${dice}<div class="st ${av.mine && g.phase === 'playing' ? 'mine' : ''}">${st}</div><div class="acts">${acts}</div><div class="feed">${feed}</div></div>`;
+      t = `${who}Покупаем?`; sub = `${esc(c.name)}. Если откажешься, игра уйдёт на аукцион.`;
+      acts = `<button class="acc" data-a="buy" ${meP.money < c.price ? 'disabled' : ''}>Купить за ${$(c.price)}</button><button data-a="decline">На аукцион</button>`;
+    } else if (g.step === 'done') { t = `${who}Ход сделан`; acts = `<button class="acc" data-a="endTurn">Закончить ход</button>`; }
+  } else return `<div class="pill" style="--c:${pcolor(cur?.id)}">Ходит ${esc(cur?.name || '')}</div>`;
+  if (!t) return '';
+  const delay = Math.max(0, (S.busyUntil || 0) - Date.now());
+  return `<div class="prompt" style="animation-delay:${delay}ms"><h3>${t}</h3>${sub ? `<p>${sub}</p>` : ''}<div class="acts">${acts}</div></div>`;
+}
+
+// журнал и чат вперемешку, имена цветом игроков
+function feedHTML() {
+  const g = S.g;
+  const names = g.players.map((p) => p.name).filter(Boolean).sort((a, b) => b.length - a.length);
+  const re = names.length ? new RegExp(names.map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g') : null;
+  const color = (html) => (re ? html.replace(re, (m) => `<b style="color:${pcolor(g.players.find((p) => esc(p.name) === m)?.id)}">${m}</b>`) : html);
+  const items = [...g.log.slice(-40).map((l) => ({ ts: l.ts, h: `<div>${color(esc(l.text))}</div>` })), ...g.chat.filter((c) => !c.sys).map((c) => ({ ts: c.ts, h: `<div class="msg"><b style="color:${pcolor(c.pid)}">${esc(c.from)}:</b> ${esc(c.text)}</div>` }))];
+  return items.sort((a, b) => a.ts - b.ts).slice(-50).map((x) => x.h).join('');
+}
+
+function centerHTML() {
+  return `<div class="center"><div class="feed" id="feed">${feedHTML()}</div>
+    <div class="chatin"><input id="ci" maxlength="200" placeholder="Сообщение всем" autocomplete="off"><button id="cs">➤</button></div>
+    ${promptHTML()}${diceFX()}</div>`;
 }
 
 function timerText() {
   const g = S.g;
   if (!g || g.phase !== 'playing' || !g.turnDeadline || g.auction) return '';
   const s = Math.max(0, Math.ceil((g.turnDeadline - (Date.now() + S.off)) / 1000));
-  return `<span class="timer ${s <= 10 ? 'low' : ''}">${s} с</span>`;
+  return `<span class="timer ${s <= 10 ? 'low' : ''}">${s}</span>`;
+}
+
+function avatar(p) {
+  return p.av ? `<img src="${esc(p.av)}" alt="">` : `<span>${esc((p.name[0] || '?').toUpperCase())}</span>`;
+}
+function playersHTML() {
+  const g = S.g;
+  return g.players.map((p, i) => {
+    const cur = i === g.turn && g.phase === 'playing';
+    const notes = [p.jail ? 'в бане' : '', p.unjail ? 'разбан x' + p.unjail : '', p.online || p.virtual ? '' : 'не в сети', p.out ? 'банкрот' : ''].filter(Boolean).join(' · ');
+    return `<div class="pc${cur ? ' cur' : ''}${p.out ? ' out' : ''}" data-p="${p.id}" style="--c:${COLORS[i % 6]}">
+      <div class="av">${avatar(p)}</div>${cur ? `<span class="tbad" id="timer">${timerText()}</span>` : ''}
+      <div class="tx"><div class="nm">${p.id === g.hostId ? '★ ' : ''}${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}</div><div class="mn">${$(p.money)}</div>${notes ? `<div class="nt">${notes}</div>` : ''}</div></div>`;
+  }).join('');
 }
 
 function renderGame() {
@@ -254,12 +362,17 @@ function renderGame() {
   const incoming = Object.entries(g.offers).filter(([, o]) => o.to === g.meId || isPuppet(o.to)).length;
   const outgoing = g.offers[g.meId] ? 1 : 0;
   const scroll = window.scrollY;
+  // поле ввода чата живёт в центре поля: не терять набранное при перерисовке
+  const ci0 = document.getElementById('ci');
+  const keep = ci0 ? { v: ci0.value, f: document.activeElement === ci0, s: ci0.selectionStart } : null;
   $app.innerHTML = `<div class="gwrap">
-    <div class="top"><button class="sm ghost" id="leave">←</button><span class="t grow">${esc(g.room.name)}</span><span id="timer">${timerText()}</span><span class="code" style="font-size:13px">${g.room.code}</span></div>
-    <div class="board">${BOARD.map((c) => cellHTML(c.i)).join('')}${centerHTML()}</div>
-    <div class="players">${g.players.map((p, i) => `<div class="pchip ${i === g.turn && g.phase === 'playing' ? 'cur' : ''} ${p.out ? 'out' : ''}" data-p="${p.id}"><span class="nm"><span class="tok" style="background:${COLORS[i % 6]}"></span>${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}${p.online ? '' : ' ⚠'}</span><span class="money">${$(p.money)}</span><span class="muted">${p.jail ? 'в бане · ' : ''}${ownedOf(p.id).length} игр${p.unjail ? ' · разбан ' + p.unjail : ''}</span></div>`).join('')}</div>
-    <div class="bar"><button id="bt">Сделка${incoming ? `<span class="n">${incoming}</span>` : outgoing ? ' ⏳' : ''}</button><button id="bp">Имущество</button><button id="bl">${S.showLog ? 'Скрыть' : 'Журнал'}</button></div>
-    ${S.showLog ? `<div class="log"><div class="lines" id="lines">${g.log.slice().reverse().map((l) => `<div class="${l.sys ? 'sys' : ''}">${esc(l.text)}</div>`).join('')}</div><div class="lines" id="msgs" style="margin-top:8px;max-height:140px">${chatHTML(g.chat)}</div><div class="row" style="margin-top:8px"><input id="ci" maxlength="200" placeholder="Сообщение"><button id="cs">➤</button></div></div>` : ''}
+    <div class="top"><button class="sm ghost" id="leave">←</button><span class="t grow">${esc(g.room.name)}</span><span class="code" style="font-size:13px">${g.room.code}</span></div>
+    <div class="gmain">
+      <div class="pls">${playersHTML()}</div>
+      <div class="board">${BOARD.map((c) => cellHTML(c.i)).join('')}${centerHTML()}<div class="tks">${tokensHTML()}</div></div>
+      <div class="bar"><button id="bt">Сделка${incoming ? `<span class="n">${incoming}</span>` : outgoing ? ' ⏳' : ''}</button><button id="bp">Имущество</button><button id="bl">${S.showLog ? 'Скрыть' : 'Журнал'}</button></div>
+      ${S.showLog ? `<div class="log"><div class="lines" id="lines">${g.log.slice().reverse().map((l) => `<div class="${l.sys ? 'sys' : ''}">${esc(l.text)}</div>`).join('')}</div></div>` : ''}
+    </div>
   </div>`;
   window.scrollTo(0, scroll);
   document.getElementById('leave').onclick = leave;
@@ -267,6 +380,7 @@ function renderGame() {
   document.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => {
     const a = b.dataset.a;
     if (a === 'props') { S.dlg = { kind: 'props' }; return renderDlg(true); }
+    if (a === 'endDlg') { S.dlg = { kind: 'end' }; return renderDlg(true); }
     if (a === 'bankrupt') return ask('Сдаться? Всё имущество уйдёт кредитору, ты выбываешь.', () => act({ type: 'bankrupt' }));
     act({ type: a });
   }));
@@ -274,7 +388,11 @@ function renderGame() {
   document.getElementById('bt').onclick = () => { S.dlg = { kind: 'offers' }; renderDlg(true); };
   document.getElementById('bp').onclick = () => { S.dlg = { kind: 'props' }; renderDlg(true); };
   document.getElementById('bl').onclick = () => { S.showLog = !S.showLog; renderGame(); };
-  if (S.showLog) { bindChat(); const m = document.getElementById('msgs'); m.scrollTop = m.scrollHeight; }
+  bindChat();
+  const ci = document.getElementById('ci');
+  if (keep) { ci.value = keep.v; if (keep.f) { ci.focus({ preventScroll: true }); try { ci.setSelectionRange(keep.s, keep.s); } catch {} } }
+  const feed = document.getElementById('feed'); feed.scrollTop = feed.scrollHeight;
+  clearTimeout(S.fxT); if (S.dfx) S.fxT = setTimeout(() => { if (S.view === 'room' && S.g?.phase !== 'lobby') renderGame(); }, Math.max(50, S.dfx.t + 2650 - Date.now()));
 }
 const isPuppet = (id) => amHost() && S.g.settings.testMode && S.g.players.find((p) => p.id === id && p.virtual && p.ctrl === 'host');
 const ownedOf = (pid) => Object.keys(S.g.own).map(Number).filter((c) => S.g.own[c].by === pid);

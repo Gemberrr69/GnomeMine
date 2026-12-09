@@ -203,6 +203,7 @@ export class IzdatelRoom extends DurableObject {
         s.players.push(p);
         s.chat.push({ ts: Date.now(), sys: true, text: `${name} заходит в студию.` });
       }
+      p.av = typeof msg.av === 'string' && /^\/api\/avatar\/[0-9a-f]{16}\?v=\d{1,9}$/.test(msg.av) ? msg.av : null; // аватарка общего профиля
       for (const o of this.ctx.getWebSockets()) if (o !== ws && o.deserializeAttachment()?.token === token) { this.send(o, { type: 'fatal', code: 'replaced', text: 'Игра открыта в другой вкладке' }); o.serializeAttachment({ token: null }); try { o.close(4004, 'replaced'); } catch {} }
       ws.serializeAttachment({ token, seen: Date.now() });
       s.emptySince = null;
