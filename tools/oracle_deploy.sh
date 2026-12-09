@@ -66,4 +66,5 @@ for i in $(seq 1 40); do
   if "${SSH[@]}" "curl -fsS -o /dev/null http://127.0.0.1:8787/" 2>/dev/null; then echo " - готово."; break; fi
   echo -n "."; sleep 3
 done
-curl -fsS -o /dev/null -w "https://$DOMAIN -> %{http_code}\n" "https://$DOMAIN/" || echo "https://$DOMAIN пока не отвечает (сертификат может выпускаться минуту)"
+CODE=$(curl -sS -m 20 -o /dev/null -w '%{http_code}' "https://$DOMAIN/" || true)
+if [[ "$CODE" == "200" ]]; then echo "https://$DOMAIN работает ($SHA)"; else echo "https://$DOMAIN отвечает '$CODE' - проверить: ssh ... 'journalctl -u ginger -u caddy -n 50'"; fi
