@@ -1,4 +1,5 @@
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
+import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { SIZE, C, ACTIONS, ACT_NAME, DIRS, DIR_NAME, TILES } from './defs.js';
 import { tileSVG, ACT_ICON } from './tiles.js';
 
@@ -94,7 +95,7 @@ function connect() {
   if (S.ws) { try { S.ws.onclose = null; S.ws.close(); } catch {} }
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/otsek/rooms/${S.code}/ws`);
   S.ws = ws;
-  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
+  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key, acc: accJoin() })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
   ws.onmessage = (e) => { if (e.data === 'pong') return; onMsg(JSON.parse(e.data)); };
   ws.onclose = (e) => { if (S.ws !== ws || S.fatal || S.view !== 'room' || (e.code >= 4001 && e.code <= 4005) || e.code === 4404) return; setTimeout(() => S.view === 'room' && !S.fatal && connect(), Math.min(8000, 500 * 2 ** S.retry++)); };
 }
@@ -170,7 +171,7 @@ function renderLobby() {
       <div class="muted" style="font-size:12px;word-break:break-all">${esc(link())}</div>
       <div class="row"><button class="hz grow" id="share">Позвать друзей</button><button id="cpl">Ссылка</button></div></div>
     <div class="card"><h2>Узники ${g.players.length}/${g.room.max}</h2>
-      ${g.players.map((p, i) => `<div class="pl"><span class="tok" style="background:${COLORS[i % 8]}">${esc(p.name[0] || '?')}</span><span class="dot ${p.online ? 'on' : ''}"></span>
+      ${g.players.map((p, i) => `<div class="pl">${pAv(p.name, g.acc?.[p.id], 26, { pid: p.id, ring: COLORS[i % 8] })}<span class="dot ${p.online ? 'on' : ''}"></span>
         <span class="grow" ${host && p.virtual ? `data-rn="${p.id}" style="cursor:pointer"` : ''}>${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${p.id === g.hostId ? ' ★' : ''}</span>
         ${host && st.testMode && st.mode !== 'coop' ? `<button class="sm ${g.traitors?.includes(p.id) ? 'danger' : 'ghost'}" data-tr="${p.id}" title="Сделать охранником">${g.traitors?.includes(p.id) ? 'Охранник' : 'Узник?'}</button>` : ''}
         ${host && p.virtual ? `<button class="sm ${p.ctrl === 'bot' ? 'hz' : ''}" data-bc="${p.id}">${p.ctrl === 'bot' ? 'Бот' : 'Хожу я'}</button><button class="sm danger" data-rb="${p.id}">✕</button>` : host && p.id !== g.meId ? `<button class="sm danger" data-k="${p.id}">✕</button>` : ''}</div>`).join('')}
@@ -293,7 +294,7 @@ function renderGame() {
       <div class="grow"></div>${v.role ? `<span class="badge ${v.role}">${S.asPid ? esc(pname(S.asPid)) + ': ' : ''}${v.role === 'guard' ? 'Охранник' : 'Узник'}</span>` : ''}
       <button class="sm" id="logb">Журнал${unread ? ` (${unread})` : ''}</button></div>
     <div class="banner ${isMyStep() || showProg ? 'mine' : ''}">${banner}</div>
-    <div class="players">${g.players.map((p) => `<div class="pchip ${g.step?.pid === p.id ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><div class="nm"><span class="tok" style="background:${pcolor(p.id)};width:16px;height:16px;font-size:10px">${esc(p.name[0] || '?')}</span>${esc(p.name)}${p.id === g.hostId ? ' ★' : ''}${p.virtual ? (p.ctrl === 'bot' ? ' ⚙' : ' ✋') : ''}${p.online || p.virtual ? '' : ' <span class="muted">офф</span>'}</div>
+    <div class="players">${g.players.map((p) => `<div class="pchip ${g.step?.pid === p.id ? 'cur' : ''} ${p.alive ? '' : 'dead'}"><div class="nm">${pAv(p.name, g.acc?.[p.id], 18, { pid: p.id, ring: pcolor(p.id), cls: 'mr' })}${esc(p.name)}${p.id === g.hostId ? ' ★' : ''}${p.virtual ? (p.ctrl === 'bot' ? ' ⚙' : ' ✋') : ''}${p.online || p.virtual ? '' : ' <span class="muted">офф</span>'}</div>
       <div class="slots">${slot(p, 0)}${slot(p, 1)}${p.jailed ? '<span class="muted">в клетке</span>' : ''}${p.spikes ? '<span style="color:#ff9f8f">пресс!</span>' : ''}${p.role && p.id !== g.meId ? `<span class="badge ${p.role}">${p.role === 'guard' ? 'охр' : 'узн'}</span>` : ''}</div>
       ${amHost() && !p.online && !p.virtual && p.id !== g.meId && g.phase !== 'end' ? `<button class="sm danger" data-k="${p.id}">Исключить</button>` : ''}</div>`).join('')}</div>
     <div class="boardwrap"><div class="board" id="bd">${cells}${arrows}</div></div>
@@ -352,7 +353,7 @@ function showResult() {
   const g = S.g, r = g.result; if (!r) return;
   const won = (role) => (r.winner === 'pris' ? role === 'pris' : role === 'guard');
   modal(`<div class="hd"><h2>${r.winner === 'pris' ? 'Побег удался!' : g.settings.mode === 'coop' ? 'Комплекс победил' : 'Охрана победила'}</h2><div class="muted">${esc(r.why)}</div></div>
-    <div class="bd"><table class="tbl">${g.players.map((p) => `<tr><td><span class="tok" style="background:${pcolor(p.id)}">${esc(p.name[0] || '?')}</span> ${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}</td><td>${r.roles[p.id] === 'guard' ? '<span class="badge guard">охранник</span>' : '<span class="badge pris">узник</span>'}</td><td>${p.alive ? '' : '☠'}</td><td>${won(r.roles[p.id]) ? '★' : ''}</td></tr>`).join('')}</table>
+    <div class="bd"><table class="tbl">${g.players.map((p) => `<tr><td>${pAv(p.name, g.acc?.[p.id], 22, { pid: p.id, ring: pcolor(p.id), cls: 'mr' })}${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}</td><td>${r.roles[p.id] === 'guard' ? '<span class="badge guard">охранник</span>' : '<span class="badge pris">узник</span>'}</td><td>${p.alive ? '' : '☠'}</td><td>${won(r.roles[p.id]) ? '★' : ''}</td></tr>`).join('')}</table>
     <div class="btnrow">${amHost() ? '<button class="hz" id="again">Ещё партию</button><button id="lob">В лобби</button>' : ''}<button class="ghost" id="cl">Посмотреть поле</button></div></div>`, (root, close) => {
     root.querySelector('#cl').onclick = close;
     if (root.querySelector('#again')) { root.querySelector('#again').onclick = () => { close(); send({ type: 'restart' }); }; root.querySelector('#lob').onclick = () => { close(); send({ type: 'toLobby' }); }; }
@@ -367,3 +368,6 @@ if (startCode) { if (params.get('key')) ls.set('o25_key_' + startCode, params.ge
 
 // общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
 onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });
+
+// аватарка игрока открывает меню: профиль, в друзья
+playerMenus((pid) => { const p = S.g?.players.find((x) => x.id === pid); return p ? { name: p.name, acc: S.g.acc?.[pid] } : null; });

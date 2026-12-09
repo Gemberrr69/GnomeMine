@@ -1,4 +1,5 @@
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from './shared/profile.js';
+import { accJoin, pAv, playerMenus, profileItemsHTML, wireProfileItems } from './shared/players.js';
 import { CARDS, TOOLS, TOOL_NAME, validPlacements, parseKey, key, GOAL_POS, goalPos, portalMask as portalMaskAt, CONN_OF, openOf } from './shared/rules.js';
 import { cardSVG, cardTitle } from './cards.js';
 import { icon } from './icons.js';
@@ -429,7 +430,7 @@ function connect() {
   S.ws = ws;
   ws.onopen = () => {
     S.retry = 0;
-    ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key }));
+    ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key, acc: accJoin() }));
     clearInterval(S.pingTimer);
     S.pingTimer = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); else clearInterval(S.pingTimer); }, 20000);
   };
@@ -619,7 +620,7 @@ function renderLobby() {
       <h2>В шахте ${n} из ${g.room.max}</h2>
       <ul class="crew">${g.players.map((p) => `
         <li><span class="dot ${p.online ? 'on' : ''}"></span>
-          <span class="crew-color" style="--pc:${colorOf(p.id)}">${esc(initial(p.name))}</span>
+          ${pAv(p.name, g.acc?.[p.id], 28, { pid: p.id, ring: colorOf(p.id) })}
           ${p.virtual && host ? `<button class="crew-name linkish-dark" data-ren="${p.id}" title="Переименовать">${esc(p.name)}</button>` : `<span class="crew-name">${esc(p.name)}</span>`}
           ${p.virtual ? `<span class="vbadge ${p.ctrl}">${p.ctrl === 'bot' ? 'бот' : 'хожу я'}</span>` : ''}
           ${p.id === g.hostId ? `<span class="crown" title="создатель">${I('crown', 16)}</span>` : ''}
@@ -843,7 +844,7 @@ function playerChip(p, g, T) {
   const sus = Object.entries(g.suspects || {}).filter(([, to]) => to === p.id).map(([from]) => from);
   const mySus = g.suspects?.[g.meId] === p.id;
   return `<div class="pchip ${p.id === g.turn ? 'turn' : ''} ${p.id === g.meId ? 'me' : ''} ${T.players.has(p.id) ? 'target' : ''} ${p.online ? '' : 'off'} ${mySus ? 'my-sus' : ''}" data-pid="${p.id}" style="--pc:${colorOf(p.id)}">
-    <div class="pc-top"><span class="dot ${p.online ? 'on' : ''}"></span><span class="pc-name">${esc(p.id === g.meId ? 'Ты' : p.name)}</span>${p.virtual ? `<i class="vdot ${p.ctrl}" title="${p.ctrl === 'bot' ? 'ходит бот' : 'ходит создатель'}"></i>` : ''}${p.id === g.hostId ? `<span class="crown">${I('crown', 13)}</span>` : ''}</div>
+    <div class="pc-top"><span class="dot ${p.online ? 'on' : ''}"></span>${pAv(p.name, g.acc?.[p.id], 18)}<span class="pc-name">${esc(p.id === g.meId ? 'Ты' : p.name)}</span>${p.virtual ? `<i class="vdot ${p.ctrl}" title="${p.ctrl === 'bot' ? 'ходит бот' : 'ходит создатель'}"></i>` : ''}${p.id === g.hostId ? `<span class="crown">${I('crown', 13)}</span>` : ''}</div>
     <div class="pc-bot">${p.cards != null && (p.id === g.meId || !noLog(g)) ? `<span class="pc-cards">${I('deck', 13)}${p.cards}</span>` : ''}${known.join('')}
       <span class="pc-tools">${TOOLS.map((x) => p.broken[x] ? `<span class="broken" title="сломан(а) ${TOOL_NAME[x]}${p.brokenLeft?.[x] ? `, пройдёт через ${p.brokenLeft[x]} кр.` : ''}">${I(x, 16, { broken: true })}${p.brokenLeft?.[x] ? `<sub class="bl">${p.brokenLeft[x]}</sub>` : ''}</span>` : '').join('')}</span></div>
     ${sus.length ? `<div class="pc-sus" title="подозревают">${I('suspect', 12)}${sus.map((f) => `<span style="--pc:${colorOf(f)}">${esc(initial(pname(f)))}</span>`).join('')}</div>` : ''}
@@ -1260,7 +1261,7 @@ function stealTarget(card) {
   const g = S.g;
   const others = g.players.filter((p) => p.id !== g.meId && (p.cards == null || p.cards > 0));
   modal(`<h2>У кого украсть?</h2>
-    <div class="choice">${others.map((p) => `<button class="btn ghost" data-t="${p.id}"><span class="crew-color" style="--pc:${colorOf(p.id)}">${esc(initial(p.name))}</span> ${esc(p.name)}${p.cards != null ? ` · ${p.cards} ${plural(p.cards, 'карта', 'карты', 'карт')}` : ''}</button>`).join('')}</div>
+    <div class="choice">${others.map((p) => `<button class="btn ghost" data-t="${p.id}">${pAv(p.name, S.g?.acc?.[p.id], 24, { ring: colorOf(p.id) })} ${esc(p.name)}${p.cards != null ? ` · ${p.cards} ${plural(p.cards, 'карта', 'карты', 'карт')}` : ''}</button>`).join('')}</div>
     <button class="btn ghost-dark wide" id="mc">Отмена</button>`, (root, close) => {
     root.querySelector('#mc').onclick = close;
     root.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { close(); send({ type: 'sab', cardId: card.id, target: b.dataset.t }); });
@@ -1425,6 +1426,9 @@ async function playTool(pid) {
 }
 
 // ---------- игроки: подозрение и реакции ----------
+// меню игрока в лобби (в партии - плашка игрока playerSheet)
+playerMenus((pid) => { const p = S.g?.players.find((x) => x.id === pid); return p ? { name: p.name, acc: S.g.acc?.[pid] } : null; });
+
 function playerSheet(pid) {
   const g = S.g;
   const p = g.players.find((x) => x.id === pid);
@@ -1433,15 +1437,17 @@ function playerSheet(pid) {
   const mySus = g.suspects?.[g.meId] === pid;
   const susBy = Object.entries(g.suspects || {}).filter(([, to]) => to === pid).map(([f]) => pname(f));
   modal(`
-    <div class="ps-head" style="--pc:${colorOf(pid)}"><span class="ps-badge">${esc(initial(p.name))}</span>
+    <div class="ps-head" style="--pc:${colorOf(pid)}">${pAv(p.name, g.acc?.[pid], 44, { ring: colorOf(pid) })}
       <div><h2>${esc(p.name)}${isMe ? ' (ты)' : ''}</h2>
       <p class="note">${p.online ? 'в сети' : 'не в сети'}${p.cards != null ? ` · карт в руке: ${p.cards}` : ''}${TOOLS.some((x) => p.broken[x]) ? ' · сломано: ' + TOOLS.filter((x) => p.broken[x]).map((x) => TOOL_NAME[x]).join(', ') : ''}</p></div></div>
+    ${g.acc?.[pid] ? `<div class="btn-row">${profileItemsHTML(g.acc[pid], 'btn ghost sm')}</div>` : ''}
     ${susBy.length ? `<p class="note">Подозревают: ${susBy.map(esc).join(', ')}</p>` : ''}
     ${p.virtual && amHost() ? `<div class="btn-row"><button class="btn ${p.ctrl === 'host' ? 'lamp' : 'ghost'} sm" data-pc="host">Хожу я</button><button class="btn ${p.ctrl === 'bot' ? 'lamp' : 'ghost'} sm" data-pc="bot">Бот</button><button class="btn ghost sm" data-eyes="${p.id}">Глазами</button></div>` : ''}
     ${!isMe && !p.online && amHost() && g.phase !== 'lobby' ? `<button class="btn ghost wide" id="kickp">${I('close', 18)} Исключить из игры</button>` : ''}
     ${!isMe && g.phase === 'playing' ? `<button class="btn ${mySus ? 'ghost' : 'rust'} wide" id="sus">${I('suspect', 18)} ${mySus ? 'Снять подозрение' : 'Подозреваю его'}</button>` : ''}
     <div class="react-grid">${REACTIONS.map(([k, e]) => `<button class="rx" data-r="${k}" aria-label="${k}">${e}</button>`).join('')}</div>
     <p class="note center">${isMe ? 'Реакция всем' : `Реакция для ${esc(p.name)}`}</p>`, (root, close) => {
+    wireProfileItems(root, g.acc?.[pid]);
     const s = root.querySelector('#sus');
     if (s) s.onclick = () => { send({ type: 'suspect', target: mySus ? null : pid }); close(); };
     root.querySelectorAll('[data-pc]').forEach((b) => b.onclick = () => { send({ type: 'botCtrl', id: pid, ctrl: b.dataset.pc }); close(); });

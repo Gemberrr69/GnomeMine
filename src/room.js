@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { accOf, accMap } from './acc.js';
 import { botMove, botSab, botStealPick, botLearnSearch } from './bot.js';
 import { newGame, nextRound, play, autoPass, viewFor, startTurn, copyCard, playSab, stealPick, removePlayer, MIN_PLAYERS, MAX_PLAYERS, TURN_TIMES } from './game.js';
 
@@ -105,6 +106,7 @@ export class Room extends DurableObject {
   send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch {} }
 
   broadcast(except) {
+    const acc = accMap(this.st.players);
     const conn = this.connectedTokens(except);
     for (const ws of this.sockets(except)) {
       const a = ws.deserializeAttachment();
@@ -118,6 +120,7 @@ export class Room extends DurableObject {
           v.puppets[p.id] = { hand: pv.hand, role: pv.players.find((q) => q.id === p.id)?.role, sabHand: pv.sabHand, peeks: pv.peeks, stealOffer: pv.stealOffer, board: pv.board, traps: pv.traps, rots: pv.rots, gold: pv.players.find((q) => q.id === p.id)?.gold };
         }
       }
+      v.acc = acc;
       this.send(ws, v);
     }
   }
@@ -243,6 +246,7 @@ export class Room extends DurableObject {
           try { other.close(4004, 'replaced'); } catch {}
         }
       }
+      p.acc = accOf(msg.acc); // профиль сайта: аватарка и меню игрока
       ws.serializeAttachment({ token, seen: Date.now() });
       s.emptySince = null;
       const conn = this.connectedTokens();

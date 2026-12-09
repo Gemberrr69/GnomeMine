@@ -112,6 +112,11 @@ details summary { cursor: pointer; font-family: 'PT Sans Narrow'; font-size: 19p
 .pmenu button:hover { background: rgba(255,255,255,.06); }
 .pmenu button.danger { color: var(--red); }
 .pmenu button.acc { color: var(--acc); }
+.pmenu a { display: block; padding: 11px 14px; font-size: 15px; color: var(--text); text-decoration: none; border-top: 1px solid var(--line); }
+.pmenu a:first-child { border-top: 0; }
+.pmenu a:hover { background: rgba(255,255,255,.06); }
+.pmenu button[data-gg-rel] { border-top: 1px solid var(--line); }
+.pmenu button[disabled] { opacity: .6; }
 
 /* центр: журнал с чатом, окно действия, кубики */
 .center { position: relative; grid-column: 3 / 12; grid-row: 3 / 12; background: var(--bg); display: flex; flex-direction: column; overflow: hidden; padding: 4px 6px 5px; font-size: clamp(11px, 2.8cqw, 15px); }

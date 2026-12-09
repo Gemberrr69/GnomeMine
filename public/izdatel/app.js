@@ -1,4 +1,5 @@
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders, avatarUrl } from '../shared/profile.js';
+import { accJoin, accAvUrl, pAv, playerMenus, profileItemsHTML, wireProfileItems } from '../shared/players.js';
 import { BOARD, GROUPS, STORE_RENT, LEVEL_NAME } from './board.js';
 import { gameIcon } from './icons.js';
 
@@ -106,7 +107,7 @@ function connect() {
   if (S.ws) { try { S.ws.onclose = null; S.ws.close(); } catch {} }
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API}/rooms/${S.code}/ws`);
   S.ws = ws;
-  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key, av: avatarUrl() })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
+  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key, av: avatarUrl(), acc: accJoin() })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
   ws.onmessage = (e) => { if (e.data === 'pong') return; onMsg(JSON.parse(e.data)); };
   ws.onclose = (e) => { if (S.ws !== ws || S.fatal || S.view !== 'room' || (e.code >= 4001 && e.code <= 4005) || e.code === 4404) return; setTimeout(() => S.view === 'room' && !S.fatal && connect(), Math.min(8000, 500 * 2 ** S.retry++)); };
 }
@@ -168,7 +169,7 @@ function renderLobby() {
       <div class="muted" style="font-size:12px;word-break:break-all">${esc(link())}</div>
       <div class="row"><button class="acc grow" id="share">Позвать друзей</button><button id="cpl">Ссылка</button></div></div>
     <div class="card"><h2>Издатели ${g.players.length}/${g.room.max}</h2>
-      ${g.players.map((p, i) => `<div class="pl"><span class="tok" style="background:${COLORS[i % 6]}">${esc(p.name[0] || '?')}</span><span class="dot ${p.online ? 'on' : ''}"></span>
+      ${g.players.map((p, i) => `<div class="pl">${pAv(p.name, g.acc?.[p.id], 26, { pid: p.id, ring: COLORS[i % 6] })}<span class="dot ${p.online ? 'on' : ''}"></span>
         <span class="grow" ${host && p.virtual ? `data-rn="${p.id}" style="cursor:pointer"` : ''}>${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${p.id === g.hostId ? ' ★' : ''}</span>
         ${host && p.virtual ? `<button class="sm ${p.ctrl === 'bot' ? 'acc' : ''}" data-bc="${p.id}">${p.ctrl === 'bot' ? 'Бот' : 'Хожу я'}</button><button class="sm danger" data-rb="${p.id}">✕</button>` : host && p.id !== g.meId ? `<button class="sm danger" data-k="${p.id}">✕</button>` : ''}</div>`).join('')}
     </div>
@@ -377,7 +378,8 @@ function timerText() {
 }
 
 function avatar(p) {
-  return p.av ? `<img src="${esc(p.av)}" alt="">` : `<span>${esc((p.name[0] || '?').toUpperCase())}</span>`;
+  const u = p.av || accAvUrl(S.g?.acc?.[p.id]); // старый клиент мог не прислать av - берём из профиля
+  return u ? `<img src="${esc(u)}" alt="">` : `<span>${esc((p.name[0] || '?').toUpperCase())}</span>`;
 }
 function playersHTML() {
   const g = S.g;
@@ -427,29 +429,34 @@ function renderGame() {
   const feed = document.getElementById('feed'); feed.scrollTop = feed.scrollHeight;
   clearTimeout(S.fxT); if (S.dfx) S.fxT = setTimeout(() => { if (S.view === 'room' && S.g?.phase !== 'lobby') renderGame(); }, Math.max(50, S.dfx.t + 2650 - Date.now()));
 }
-// меню игрока по нажатию на карточку: сделка с ним, ответ на его сделку, «Сдаться» для себя
+// меню игрока по нажатию на карточку: сделка с ним, ответ на его сделку, «Сдаться» для себя; ниже «Профиль» и «В друзья»
 function closePMenu() { document.querySelector('.pmenu')?.remove(); document.removeEventListener('click', closePMenu); if (S.pmenu) { S.pmenu = null; document.querySelectorAll('.pc.open').forEach((x) => x.classList.remove('open')); } }
 function openPMenu(el, pid) {
   const g = S.g, was = S.pmenu === pid;
   closePMenu();
-  if (was || g.phase !== 'playing') return;
-  const me = g.players.find((p) => p.id === g.meId), p = g.players.find((x) => x.id === pid);
+  if (was) return;
+  const me = g.players.find((p) => p.id === g.meId), p = g.players.find((x) => x.id === pid), acc = g.acc?.[pid];
   if (!me || !p) return;
   const items = [];
-  if (pid === g.meId) { if (!me.out) items.push(['danger', 'Сдаться', () => ask('Сдаться? Всё имущество уйдёт кредитору, ты выбываешь.', () => act({ type: 'bankrupt' }))]); }
+  if (g.phase !== 'playing') {}
+  else if (pid === g.meId) { if (!me.out) items.push(['danger', 'Сдаться', () => ask('Сдаться? Всё имущество уйдёт кредитору, ты выбываешь.', () => act({ type: 'bankrupt' }))]); }
   else if (!me.out && !p.out) {
     const inc = g.offers[pid];
     if (inc && (inc.to === g.meId || isPuppet(inc.to))) items.push(['acc', 'Ответить на сделку', () => { delete (S.dismissed || {})[pid + inc.at]; renderDlg(true); }]);
     if (g.offers[g.meId]?.to === pid) items.push(['', 'Отменить моё предложение', () => send({ type: 'cancelOffer' })]);
     else items.push(['', 'Сделка', () => openTrade(pid)]);
   }
-  if (!items.length) return;
+  if (!items.length && !acc) return;
   const r = el.getBoundingClientRect(), m = document.createElement('div');
   m.className = 'pmenu';
   m.style.left = Math.max(4, Math.min(r.left, innerWidth - Math.max(r.width, 170) - 4)) + 'px';
   m.style.top = r.bottom + 4 + 'px';
   m.style.width = Math.max(r.width, 170) + 'px';
   items.forEach(([cls, text, fn]) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.onclick = (e) => { e.stopPropagation(); closePMenu(); fn(); }; m.append(b); });
+  m.insertAdjacentHTML('beforeend', profileItemsHTML(acc, ''));
+  m.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setTimeout(closePMenu, 0)));
+  m.addEventListener('click', (e) => { if (e.target.closest('[data-gg-rel]')) e.stopPropagation(); });
+  wireProfileItems(m, acc);
   document.body.append(m);
   S.pmenu = pid; el.classList.add('open');
   setTimeout(() => document.addEventListener('click', closePMenu), 0);
@@ -617,3 +624,6 @@ if (startCode) { if (params.get('key')) ls.set('izd_key_' + startCode, params.ge
 
 // общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
 onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });
+
+// аватарка в лобби открывает меню: профиль, в друзья (в партии - своё меню игрока openPMenu)
+playerMenus((pid) => { const p = S.g?.players.find((x) => x.id === pid); return p ? { name: p.name, acc: S.g.acc?.[pid] } : null; });

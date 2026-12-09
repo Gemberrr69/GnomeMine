@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { accOf, accMap } from '../acc.js';
 // Комната «Издателя» (Durable Object IzdatelRoom, binding IZDATEL). Лобби - общий Lobby с именем 'izdatel'.
 import * as G from './game.js';
 import { botMove, botBid, botAnswer, botOffer } from './bot.js';
@@ -82,6 +83,7 @@ export class IzdatelRoom extends DurableObject {
   }
 
   broadcast(except) {
+    const acc = accMap(this.st.players);
     const c = this.conn(except);
     const s = this.st;
     for (const ws of this.sockets(except)) {
@@ -93,6 +95,7 @@ export class IzdatelRoom extends DurableObject {
         const virt = new Set(s.players.filter((p) => p.virtual).map((p) => p.id));
         for (const [from, o] of Object.entries(s.offers || {})) if (virt.has(from) || virt.has(o.to)) v.offers[from] = o;
       }
+      v.acc = acc;
       this.send(ws, v);
     }
   }
@@ -208,6 +211,7 @@ export class IzdatelRoom extends DurableObject {
       }
       p.av = typeof msg.av === 'string' && /^\/api\/avatar\/[0-9a-f]{16}\?v=\d{1,9}$/.test(msg.av) ? msg.av : null; // аватарка общего профиля
       for (const o of this.ctx.getWebSockets()) if (o !== ws && o.deserializeAttachment()?.token === token) { this.send(o, { type: 'fatal', code: 'replaced', text: 'Игра открыта в другой вкладке' }); o.serializeAttachment({ token: null }); try { o.close(4004, 'replaced'); } catch {} }
+      p.acc = accOf(msg.acc); // профиль сайта: аватарка и меню игрока
       ws.serializeAttachment({ token, seen: Date.now() });
       s.emptySince = null;
       if (!s.hostId || !s.players.find((q) => q.id === s.hostId)) s.hostId = p.id;

@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { accOf, accMap } from '../acc.js';
 // Комната «Ассоциаций» (Durable Object AssocRoom, binding ASSOC). Лобби - общий Lobby с именем 'assoc'.
 import { newGame, tell, submit, vote, next, timeout, autoAct, pending, viewFor, removePlayer, defaultSettings, TARGETS, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { botTell, botSubmit, botVote } from './bot.js';
@@ -60,10 +61,11 @@ export class AssocRoom extends DurableObject {
   }
 
   broadcast(except) {
+    const acc = accMap(this.st.players);
     const c = this.conn(except);
     for (const ws of this.sockets(except)) {
       const a = ws.deserializeAttachment();
-      if (a?.token) this.send(ws, viewFor(this.st, a.token, c));
+      if (a?.token) { this.send(ws, { ...viewFor(this.st, a.token, c), acc }); }
     }
   }
 
@@ -175,6 +177,7 @@ export class AssocRoom extends DurableObject {
         s.chat.push({ ts: Date.now(), sys: true, text: `${name} заходит в комнату.` });
       }
       for (const o of this.ctx.getWebSockets()) if (o !== ws && o.deserializeAttachment()?.token === token) { this.send(o, { type: 'fatal', code: 'replaced', text: 'Игра открыта в другой вкладке' }); o.serializeAttachment({ token: null }); try { o.close(4004, 'replaced'); } catch {} }
+      p.acc = accOf(msg.acc); // профиль сайта: аватарка и меню игрока
       ws.serializeAttachment({ token, seen: Date.now() });
       s.emptySince = null;
       if (!s.hostId || !s.players.find((q) => q.id === s.hostId)) s.hostId = p.id;

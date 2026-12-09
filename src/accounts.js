@@ -163,6 +163,8 @@ export class Accounts extends DurableObject {
       if (!u) return fail('Такого игрока нет', 404);
       const { login, ...pubInfo } = this.pub(u);
       const me = await this.session(req);
+      // ?mini=1 - для меню игрока в играх: только ник, аватарка и отношение
+      if (url.searchParams.get('mini') === '1') return json({ profile: this.mini(u), rel: me ? this.relation(me.u.id, u.id) : null });
       return json({ profile: pubInfo, stats: this.stats(u.id), friends: this.friendsOf(u.id), rel: me ? this.relation(me.u.id, u.id) : null });
     }
 

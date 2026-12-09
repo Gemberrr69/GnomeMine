@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { accOf, accMap } from '../acc.js';
 // Комната Colorist (Durable Object ColorRoom, binding COLOR). Лобби - общий Lobby с именем 'color'.
 import { newGame, submitPrompt, unseal, markReady, ink, peek, stroke, vote, pick, suspect, kill, killPick, guess, timeout, viewFor, removePlayer, defaultSettings, minPlayers, drawer, letterStage, MODES, packValid, liveStroke, seesDrawings, replayControl, returnToLobby, followGroup, isEnding, quiet, spectating, TIMER_LIMITS, MAX_IMP, MIN_P, MAX_P } from './game.js';
 import { scribble, botPrompt, botVote, botKill, botGuess, botSuspect } from './bot.js';
@@ -87,11 +88,12 @@ export class ColorRoom extends DurableObject {
     }
   }
   broadcast(except) {
+    const acc = accMap(this.st.players);
     this.pushHistory();
     const c = this.conn(except);
     for (const ws of this.sockets(except)) {
       const a = ws.deserializeAttachment();
-      if (a?.token) this.send(ws, viewFor(this.st, a.token, c));
+      if (a?.token) { this.send(ws, { ...viewFor(this.st, a.token, c), acc }); }
     }
   }
 
@@ -251,6 +253,7 @@ export class ColorRoom extends DurableObject {
         s.chat.push({ ts: Date.now(), sys: true, text: `${name} заходит в мастерскую.` });
       }
       for (const o of this.ctx.getWebSockets()) if (o !== ws && o.deserializeAttachment()?.token === token) { this.send(o, { type: 'fatal', code: 'replaced', text: 'Игра открыта в другой вкладке' }); o.serializeAttachment({ token: null }); try { o.close(4004, 'replaced'); } catch {} }
+      p.acc = accOf(msg.acc); // профиль сайта: аватарка и меню игрока
       ws.serializeAttachment({ token, seen: Date.now() });
       s.emptySince = null;
       if (!s.hostId || !s.players.find((q) => q.id === s.hostId)) s.hostId = p.id;

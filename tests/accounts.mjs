@@ -167,5 +167,29 @@ ok(r.status === 200 && (await r.json()).banner > 0, 'баннер загруже
   ok(a2 !== a1 && a2 > 0, 'аватарка после «убрать» с новой версией');
 }
 
+// меню игрока в играх: короткий профиль с отношением
+r = await call(`/api/user/${A.id}?mini=1`, null, B.t);
+ok(r.s === 200 && r.d.profile.id === A.id && r.d.profile.nick && r.d.rel === 'none' && !r.d.stats, 'короткий профиль для меню игрока');
+r = await call(`/api/user/${A.id}?mini=1`);
+ok(r.s === 200 && r.d.rel === null, 'короткий профиль без входа');
+// во всех играх комната рассылает профиль игрока (acc), гостю - нет
+for (const g of ['', 'mono', 'otsek', 'color', 'izdatel', 'assoc']) {
+  const base = g ? `/api/${g}/rooms` : '/api/rooms';
+  const c = await (await fetch(BASE + base, { method: 'POST', body: JSON.stringify({ name: 'Аватарки', isPublic: false, maxPlayers: 6 }) })).json();
+  const views = async (acc, name) => {
+    const w = new WebSocket(`${BASE.replace('http', 'ws')}${base}/${c.code}/ws`);
+    const st = await new Promise((res) => {
+      const t = setTimeout(() => res(null), 3000);
+      w.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.acc && m.meId) { clearTimeout(t); res(m); } };
+      w.onopen = () => w.send(JSON.stringify({ type: 'join', name, key: c.invite, password: c.password, token: 'tk' + name + Date.now(), acc }));
+    });
+    w.close(); return st;
+  };
+  const a = await views({ id: A.id, av: 3 }, 'Профиль');
+  ok(a && a.acc[a.meId]?.id === A.id && a.acc[a.meId].av === 3, `${g || 'mine'}: профиль игрока в комнате`);
+  const b = await views(null, 'Гость');
+  ok(b && !b.acc[b.meId] && Object.values(b.acc).some((x) => x.id === A.id), `${g || 'mine'}: у гостя профиля нет, чужой виден`);
+}
+
 console.log(fails ? `\n${fails} FAIL` : '\nвсё ок');
 process.exit(fails ? 1 : 0);

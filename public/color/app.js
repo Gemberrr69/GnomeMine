@@ -1,6 +1,7 @@
 import { PACK_ORDER, PACK_NAMES, CATEGORIES } from './prompts.js';
 import { play, getVolume, setVolume } from './sfx.js';
 import { profile as gProfile, nickFor, mountName, onProfile, avatarUrl, api as gApi, saveProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
+import { accJoin, accAvUrl, playerMenus } from '../shared/players.js';
 import { buildStory, locate, roundStart, replayPos, startingSpeed, SPEEDS, DRAW_SPEED, PROMPT_HOLD, FINAL_HOLD } from './story.js';
 
 const W = 1000, H = 680, AV = 400;
@@ -167,9 +168,11 @@ function setAv(id, av) { if (!av || !av.length) delete S.avs[id]; else S.avs[id]
 const pcolor = (id) => SEAT[Math.max(0, S.g?.players.findIndex((p) => p.id === id)) % SEAT.length];
 function avHTML(id, px = 22, name) {
   const a = S.avs[id];
-  if (a) return `<img class="av" src="${a.url}" style="width:${px}px;height:${px}px" alt="">`;
+  if (a) return `<img class="av" data-gg-p="${esc(id)}" src="${a.url}" style="width:${px}px;height:${px}px" alt="">`;
+  const pu = accAvUrl(S.g?.acc?.[id]); // своего рисунка нет - аватарка общего профиля
+  if (pu) return `<img class="av" data-gg-p="${esc(id)}" src="${pu}" style="width:${px}px;height:${px}px" alt="">`;
   const n = name ?? (S.g?.players.find((p) => p.id === id)?.name || '?');
-  return `<span class="tok" style="background:${pcolor(id)};width:${px}px;height:${px}px;font-size:${Math.round(px * 0.55)}px">${esc(n[0] || '?')}</span>`;
+  return `<span class="tok" data-gg-p="${esc(id)}" style="background:${pcolor(id)};width:${px}px;height:${px}px;font-size:${Math.round(px * 0.55)}px">${esc(n[0] || '?')}</span>`;
 }
 function myAvatar() { try { const a = JSON.parse(ls.get('clr_avatar', 'null')); return Array.isArray(a) ? a : null; } catch { return null; } }
 // что отправлять в комнату: вошёл в профиль - ссылка на аватарку профиля, гость - свои штрихи
@@ -337,7 +340,7 @@ function connect() {
   if (S.ws) { try { S.ws.onclose = null; S.ws.close(); } catch {} }
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/color/rooms/${S.code}/ws`);
   S.ws = ws; S.avSent = false;
-  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); if (S.unsent) flushInk(); };
+  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key, acc: accJoin() })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); if (S.unsent) flushInk(); };
   ws.onmessage = (e) => { if (e.data === 'pong') return; onMsg(JSON.parse(e.data)); };
   ws.onclose = (e) => { if (S.ws !== ws || S.fatal || S.view !== 'room' || (e.code >= 4001 && e.code <= 4005) || e.code === 4404) return; setTimeout(() => S.view === 'room' && !S.fatal && connect(), Math.min(8000, 500 * 2 ** S.retry++)); };
 }
@@ -1186,3 +1189,6 @@ if (startCode) { if (params.get('key')) ls.set('clr_key_' + startCode, params.ge
 
 // общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
 onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });
+
+// аватарка игрока открывает меню: профиль, в друзья (у гостя - только его рисунок)
+playerMenus((pid) => { const p = S.g?.players.find((x) => x.id === pid); return p ? { name: p.name, acc: S.g.acc?.[pid] } : null; });

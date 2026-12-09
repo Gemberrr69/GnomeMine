@@ -1,5 +1,6 @@
 // Комната Monochrome (Durable Object). Вход, реконнект, корона, кик, чат, таймер хода, боты -
 // так же, как в шахте (src/room.js), но со своей логикой партии.
+import { accOf, accMap } from '../acc.js';
 import { SKIN_IDS } from '../../public/mono/skins.js';
 import { DurableObject } from 'cloudflare:workers';
 import { hashPw } from '../room.js';
@@ -92,6 +93,7 @@ export class MonoRoom extends DurableObject {
 
   send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch {} }
   broadcast(except) {
+    const acc = accMap(this.st.players);
     const conn = this.connectedTokens(except);
     for (const ws of this.sockets(except)) {
       const a = ws.deserializeAttachment();
@@ -101,6 +103,7 @@ export class MonoRoom extends DurableObject {
         v.puppets = {};
         for (const p of this.st.players) if (p.virtual) v.puppets[p.id] = p.identity;
       }
+      v.acc = acc;
       this.send(ws, v);
     }
   }
@@ -210,6 +213,7 @@ export class MonoRoom extends DurableObject {
           try { other.close(4004, 'replaced'); } catch {}
         }
       }
+      p.acc = accOf(msg.acc); // профиль сайта: аватарка и меню игрока
       ws.serializeAttachment({ token, seen: Date.now(), ipk: att.ipk || null });
       p.ipk = att.ipk || p.ipk || null;
       p.tk ||= await shortHash('mono-tk:' + token);

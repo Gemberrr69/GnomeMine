@@ -1,5 +1,6 @@
 // Monochrome: клиент. Главная -> лобби -> партия. Сервер: /api/mono/...
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
+import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { face, cardName, SKINS } from './skins.js';
 
 const ls = {
@@ -118,7 +119,7 @@ function connect() {
   S.ws = ws;
   ws.onopen = () => {
     S.retry = 0;
-    ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key }));
+    ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key, acc: accJoin() }));
     S.ping = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 20000);
   };
   ws.onmessage = (ev) => { if (ev.data === 'pong') return; let m; try { m = JSON.parse(ev.data); } catch { return; } onMsg(m); };
@@ -174,7 +175,7 @@ function renderLobby() {
     </div>
     <div class="box light">
       <h2>Игроки ${g.players.length} из ${g.room.max}</h2>
-      <ul class="crew">${g.players.map((p) => `<li><span class="dot ${p.online ? 'on' : ''}"></span>${esc(p.name)}${p.id === g.hostId ? ' (главный)' : ''}${p.virtual ? ' (бот)' : ''}
+      <ul class="crew">${g.players.map((p) => `<li><span class="dot ${p.online ? 'on' : ''}"></span>${pAv(p.name, g.acc?.[p.id], 26, { pid: p.id, cls: 'mr' })}${esc(p.name)}${p.id === g.hostId ? ' (главный)' : ''}${p.virtual ? ' (бот)' : ''}
         ${p.id === g.meId ? '<span class="me">это ты</span>' : host ? `<button class="x" data-k="${p.id}">${p.virtual ? 'убрать' : 'выгнать'}</button>` : ''}</li>`).join('')}</ul>
       <label class="f">Ход<div class="seg" id="tt">${[0, 30, 60, 90].map((t) => `<button data-t="${t}" class="${g.turnTime === t ? 'on' : ''}" ${host ? '' : 'disabled'}>${t ? t + ' с' : 'без'}</button>`).join('')}</div></label>
       <label class="f">Допрос<div class="seg" id="am">${[['near', 'только соседей'], ['any', 'любого']].map(([v, t]) => `<button data-a="${v}" class="${g.askMode === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${t}</button>`).join('')}</div></label>
@@ -307,7 +308,7 @@ function renderGame() {
 
   $app.innerHTML = `<div class="game">
     <div class="top"><button class="ib" id="exit" aria-label="Выйти">←</button><span class="nm">${esc(g.room.name)}</span><button class="ib" id="log" aria-label="Журнал">≡</button><button class="ib" id="help" aria-label="Правила">?</button></div>
-    <div class="ppl">${g.players.map((p, i) => `<div class="pc ${i === g.turn && g.phase === 'playing' ? 'turn' : ''} ${p.online ? '' : 'off'}">${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}<div class="k">${'●'.repeat(p.kills)}${'○'.repeat(Math.max(0, g.killsToWin - p.kills))}</div></div>`).join('')}</div>
+    <div class="ppl">${g.players.map((p, i) => `<div class="pc ${i === g.turn && g.phase === 'playing' ? 'turn' : ''} ${p.online ? '' : 'off'}">${pAv(p.name, g.acc?.[p.id], 20, { pid: p.id, cls: 'mr' })}${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}<div class="k">${'●'.repeat(p.kills)}${'○'.repeat(Math.max(0, g.killsToWin - p.kills))}</div></div>`).join('')}</div>
     <div class="status ${myTurn ? 'mine' : ''}">${status}</div>
     <div class="field" id="field"><div class="board" id="board">${cells.join('')}</div></div>
     <div class="tray"><div class="last">${eventText(e)}</div>${acts}</div>
@@ -367,7 +368,7 @@ function showEnd() {
   const won = g.winner === g.meId;
   const ov = dialog(`<h2>${won ? 'Ты победил' : `Победил ${esc(pname(g.winner))}`}</h2>
     <p class="note">Кто кем был в конце:</p>
-    <div class="reveal">${g.players.map((p) => `<div>${p.identity != null ? portraitSvg(p.identity) : ''}<span><b>${esc(p.name)}</b><br>${esc(sname(p.identity))}, убийств ${p.kills}</span></div>`).join('')}</div>
+    <div class="reveal">${g.players.map((p) => `<div>${p.identity != null ? portraitSvg(p.identity) : ''}<span>${pAv(p.name, g.acc?.[p.id], 20, { pid: p.id, cls: 'mr' })}<b>${esc(p.name)}</b><br>${esc(sname(p.identity))}, убийств ${p.kills}</span></div>`).join('')}</div>
     ${amHost() ? '<button class="btn solid" id="again">Ещё раз</button><button class="btn" id="lobby">В лобби</button>' : '<p class="note">Новую партию запускает главный.</p>'}
     <button class="btn" data-close>Посмотреть поле</button>`);
   if (ov.querySelector('#again')) ov.querySelector('#again').onclick = () => { ov.remove(); send({ type: 'restart' }); };
@@ -382,3 +383,6 @@ else { renderHome(); if (startCode) { const jc = q('#jc'); jc.value = startCode;
 
 // общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
 onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });
+
+// аватарка игрока открывает меню: профиль, в друзья
+playerMenus((pid) => { const p = S.g?.players.find((x) => x.id === pid); return p ? { name: p.name, acc: S.g.acc?.[pid] } : null; });

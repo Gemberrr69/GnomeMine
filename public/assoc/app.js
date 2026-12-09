@@ -1,4 +1,5 @@
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
+import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { BW, BH, SEAT, boardSVG, tokenSpots, tokenSVG } from './board.js';
 
 const $app = document.getElementById('app');
@@ -95,7 +96,7 @@ function connect() {
   if (S.ws) { try { S.ws.onclose = null; S.ws.close(); } catch {} }
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/assoc/rooms/${S.code}/ws`);
   S.ws = ws;
-  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
+  ws.onopen = () => { S.retry = 0; ws.send(JSON.stringify({ type: 'join', token: token(), name: S.name, password: S.password, key: S.key, acc: accJoin() })); clearInterval(S.ping); S.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000); };
   ws.onmessage = (e) => { if (e.data === 'pong') return; onMsg(JSON.parse(e.data)); };
   ws.onclose = (e) => { if (S.ws !== ws || S.fatal || S.view !== 'room' || (e.code >= 4001 && e.code <= 4005) || e.code === 4404) return; setTimeout(() => S.view === 'room' && !S.fatal && connect(), Math.min(8000, 500 * 2 ** S.retry++)); };
 }
@@ -107,7 +108,8 @@ const pidx = (id) => Math.max(0, S.g?.players.findIndex((p) => p.id === id));
 const pname = (id) => S.g?.players.find((p) => p.id === id)?.name || '?';
 const pcolor = (id) => SEAT[pidx(id) % SEAT.length];
 const sleft = () => (S.g?.deadline ? Math.max(0, Math.ceil((S.g.deadline - (Date.now() + S.off)) / 1000)) : null);
-const tok = (id, sz = 18) => `<span class="tok" style="background:${pcolor(id)};width:${sz}px;height:${sz}px;font-size:${Math.round(sz * 0.55)}px">${esc((pname(id) || '?')[0])}</span>`;
+// аватарка игрока с его цветом ободком; menu - нажатие открывает меню игрока (профиль, в друзья)
+const tok = (id, sz = 18, menu = true) => pAv(pname(id), S.g?.acc?.[id], sz, { pid: menu ? id : null, ring: pcolor(id), cls: 'tok' });
 
 // галочка или список после выбора остаются в фокусе, и экран не перерисовывается: снимаем фокус
 document.addEventListener("change", (e) => { if (e.target.matches?.("select, input[type=checkbox], input[type=radio]")) e.target.blur(); });
@@ -250,7 +252,7 @@ function cardHTML(c) {
     <img src="${img(c.cardId)}" alt="" draggable="false">
     ${mineCard ? '<span class="lab">твоя</span>' : ''}
     ${rev ? `<span class="own" style="background:${pcolor(c.owner)}">${tellerCard ? '★ ' : ''}${esc(pname(c.owner))}</span>` : ''}
-    ${voters.length ? `<span class="votes">${voters.map((id) => tok(id, 22)).join('')}</span>` : ''}</div>`;
+    ${voters.length ? `<span class="votes">${voters.map((id) => tok(id, 22, false)).join('')}</span>` : ''}</div>`;
 }
 function bottomHTML() {
   const g = S.g, ph = g.phase;
@@ -412,3 +414,6 @@ if (qs.get('room')) joinFlow(qs.get('room').toUpperCase(), { key: qs.get('key') 
 
 // общий профиль: ник поменяли (здесь или на другом устройстве) - обновить главную
 onProfile((p) => { if (p) S.name = p.nick; if (S.view === 'home') renderHome(); });
+
+// аватарка игрока открывает меню: профиль, в друзья
+playerMenus((pid) => { const p = S.g?.players.find((x) => x.id === pid); return p ? { name: p.name, acc: S.g.acc?.[pid] } : null; });

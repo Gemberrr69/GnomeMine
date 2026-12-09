@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { accOf, accMap } from '../acc.js';
 // Комната «Шлюза» (Durable Object OtsekRoom, binding OTSEK). Лобби - общий Lobby с именем 'otsek'.
 import { newGame, program, act, vision, timeout, viewFor, removePlayer } from './game.js';
 import { botProgram, botAct, botVision } from './bot.js';
@@ -59,6 +60,7 @@ export class OtsekRoom extends DurableObject {
   }
 
   broadcast(except) {
+    const acc = accMap(this.st.players);
     const c = this.conn(except);
     for (const ws of this.sockets(except)) {
       const a = ws.deserializeAttachment();
@@ -68,6 +70,7 @@ export class OtsekRoom extends DurableObject {
         v.puppets = {};
         for (const p of this.st.players) if (p.virtual) { const pv = viewFor(this.st, p.token, c); v.puppets[p.id] = { me: pv.me, grid: pv.grid, role: pv.players.find((q) => q.id === p.id)?.role, prog: pv.players.find((q) => q.id === p.id)?.prog }; }
       }
+      v.acc = acc;
       this.send(ws, v);
     }
   }
@@ -175,6 +178,7 @@ export class OtsekRoom extends DurableObject {
         s.chat.push({ ts: Date.now(), sys: true, text: `${name} заходит в комплекс.` });
       }
       for (const o of this.ctx.getWebSockets()) if (o !== ws && o.deserializeAttachment()?.token === token) { this.send(o, { type: 'fatal', code: 'replaced', text: 'Игра открыта в другой вкладке' }); o.serializeAttachment({ token: null }); try { o.close(4004, 'replaced'); } catch {} }
+      p.acc = accOf(msg.acc); // профиль сайта: аватарка и меню игрока
       ws.serializeAttachment({ token, seen: Date.now() });
       s.emptySince = null;
       if (!s.hostId || !s.players.find((q) => q.id === s.hostId)) s.hostId = p.id;
