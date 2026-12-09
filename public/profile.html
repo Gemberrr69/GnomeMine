@@ -138,9 +138,39 @@
   img.full { max-width: 100%; max-height: 80vh; display: block; margin: 0 auto; border-radius: 4px; }
   img.bigav { object-fit: cover; }
   .setov .dlg { max-width: 520px; margin: 20px 0; }
+  /* aspect-ratio переносит min-height в min-width: без этого баннер на телефоне шире экрана и ⚙ уезжает за край */
+  .hero .banner { width: 100%; min-width: 0; }
   @media (max-width: 899px) {
     .hright:empty { display: none; }
     .hright { border-top: 1px solid #2c2925; padding-top: 12px; }
+  }
+  /* телефон: шапка профиля от края до края, аватарка поменьше, квадратики на всю ширину, серия строкой */
+  @media (max-width: 600px) {
+    main { padding: 0 12px 32px; }
+    .top { margin: 10px 0 6px; }
+    .hero { margin: 0 -12px 12px; border-width: 0 0 1px; border-radius: 0; }
+    .banner { min-height: 88px; }
+    .gear { top: 8px; right: 8px; }
+    .hbody { padding: 0 12px 14px; gap: 12px; }
+    .hrow { margin-top: -40px; gap: 12px; }
+    .hrow .bigav { width: 88px; height: 88px; flex-basis: 88px; border-width: 3px; font-size: 40px; }
+    .nick { font-size: 24px; }
+    .hname .muted { font-size: 13px; }
+    .relb { margin-top: 6px; }
+    .mini { flex-direction: column; gap: 8px; margin-top: 12px; }
+    .heat { padding: 8px 8px 6px; }
+    .hw { align-items: flex-start; }
+    .streak { flex-direction: row; justify-content: flex-start; align-items: baseline; gap: 6px; padding: 0; border: 0; min-width: 0; }
+    .streak b { font-size: 18px; }
+    .streak span { font-size: 13px; margin: 0; }
+    .dtxt { margin-top: 0; }
+    .games { gap: 12px; }
+    .donut { width: 104px; height: 104px; }
+    .card { padding: 12px; }
+    .cols, .cols .card { gap: 10px; margin-bottom: 10px; }
+    .fgrid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+    .ov { padding: 0; }
+    .setov .dlg, .ov .dlg { margin: 0; min-height: 100%; border: 0; border-radius: 0; }
   }
   @media (min-width: 900px) {
     main { padding-top: 22px; }

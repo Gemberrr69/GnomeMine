@@ -266,7 +266,8 @@ function donutHTML(parts, total, label) {
 function activityHTML() {
   const days = perDay(), [cur, best] = streaks(days);
   const wide = innerWidth >= 900;
-  const W = Math.max(10, Math.min(24, Math.floor(((wide ? 460 : app.clientWidth - 140)) / 14)));
+  // на телефоне (до 600) серия строкой под квадратиками, им достаётся вся ширина
+  const W = Math.max(10, Math.min(24, Math.floor(((wide ? 460 : app.clientWidth - (innerWidth <= 600 ? 64 : 140))) / 14)));
   return `<div class="mini">${heatHTML(days, W)}
       <div class="streak" title="Лучшая серия: ${best}"><b>🔥 ${cur}</b><span>${plural(cur, 'день', 'дня', 'дней')} подряд</span></div></div>
     <div class="muted dtxt" id="dtxt">${pickedDay ? esc(dayText(pickedDay)) : `Лучшая серия: ${best} ${plural(best, 'день', 'дня', 'дней')}`}</div>`;
