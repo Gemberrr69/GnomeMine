@@ -327,6 +327,7 @@ function nameGate(info, then) {
 // ---------- соединение ----------
 function enterRoom(code, { key = '', password = '' } = {}) {
   S.code = code; S.key = key; S.password = password; S.fatal = false; S.g = null; S.view = 'room'; S.hist = null; S.avs = {};
+  S.mine = { key: '', strokes: [] }; S.stash = null; S.pen = null; // свой рисунок из прошлой комнаты (там тоже «партия 1, раунд 1») не тащим
   if (key) ls.set('clr_key_' + code, key);
   history.replaceState(null, '', '/color?room=' + code);
   $app.innerHTML = `<div class="page"><div class="card">Подключение к <span class="code">${codeTxt(code)}</span>…</div></div>`;
