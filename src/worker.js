@@ -26,14 +26,15 @@ export default {
     }
 
     // общий профиль игрока: /api/auth/register|login|logout, /api/me (GET/POST), /api/me/password, /api/avatar/ID
-    const acc = p.match(/^\/api\/(?:auth\/(register|login|logout)|me(\/password)?|avatar\/([0-9a-f]{16}))$/);
+    // /api/me/media (фон и витрина, тело - байты), /api/media/ID/SLOT, /api/user/ID (чужой профиль)
+    const acc = p.match(/^\/api\/(?:auth\/(register|login|logout)|me(\/(?:password|act|stats|media))?|avatar\/([0-9a-f]{16})|(media\/[0-9a-f]{16}\/(?:bg|s[0-5])|user\/[0-9a-f]{16}))$/);
     if (acc) {
-      const dp = acc[1] ? (acc[1] === 'logout' ? '/logout' : '/' + acc[1]) : acc[3] ? '/avatar/' + acc[3] : acc[2] ? '/password' : '/me';
-      if (acc[3] && req.method !== 'GET') return new Response('method', { status: 405 });
+      const dp = acc[1] ? (acc[1] === 'logout' ? '/logout' : '/' + acc[1]) : acc[3] ? '/avatar/' + acc[3] : acc[4] ? '/' + acc[4] : acc[2] ? acc[2] : '/me';
+      if ((acc[3] || acc[4]) && req.method !== 'GET') return new Response('method', { status: 405 });
       if (!env.ACCOUNTS) return Response.json({ error: 'Профили не подключены на сервере (нет привязки ACCOUNTS)' }, { status: 503 });
       try {
         const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main'));
-        return await stub.fetch('https://acc' + dp + url.search, { method: req.method, headers: { Authorization: req.headers.get('Authorization') || '' }, body: req.method === 'POST' ? await req.text() : undefined });
+        return await stub.fetch('https://acc' + dp + url.search, { method: req.method, headers: { Authorization: req.headers.get('Authorization') || '' }, body: req.method === 'POST' ? (acc[2] === '/media' ? await req.arrayBuffer() : await req.text()) : undefined });
       } catch (e) { return Response.json({ error: 'Ошибка сервера профилей: ' + (e?.message || e) }, { status: 500 }); }
     }
 

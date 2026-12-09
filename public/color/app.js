@@ -1,6 +1,6 @@
 import { PACK_ORDER, PACK_NAMES, CATEGORIES } from './prompts.js';
 import { play, getVolume, setVolume } from './sfx.js';
-import { profile as gProfile, nickFor, mountName, onProfile, avatarUrl, api as gApi, saveProfile } from '../shared/profile.js';
+import { profile as gProfile, nickFor, mountName, onProfile, avatarUrl, api as gApi, saveProfile, entered, played } from '../shared/profile.js';
 import { buildStory, locate, roundStart, replayPos, startingSpeed, SPEEDS, DRAW_SPEED, PROMPT_HOLD, FINAL_HOLD } from './story.js';
 
 const W = 1000, H = 680, AV = 400;
@@ -375,6 +375,8 @@ function onMsg(m) {
   }
   if (m.type !== 'state') return;
   ls.set('clr_in_' + S.code, '1');
+  entered('color', S.code);
+  if (m.phase === 'celebrate' && S.g && S.g.phase !== 'celebrate' && m.result?.roles?.[m.meId]) played('color', (m.result.roles[m.meId] === 'imp') === (m.result.winner === 'imp'));
   const prev = S.g;
   S.off = m.now - Date.now();
   S.g = m;

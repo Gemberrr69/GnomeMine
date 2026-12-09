@@ -39,7 +39,7 @@ ok(r.s === 200 && r.d.nick === 'Торин', 'смена ника');
 r = await call('/api/me', null, t1);
 ok(r.d.nick === 'Торин', 'ник виден на первом устройстве');
 
-r = await call('/api/me', { avatar: 'data:image/gif;base64,AAAA' }, t1);
+r = await call('/api/me', { avatar: 'data:image/bmp;base64,AAAA' }, t1);
 ok(r.s === 400, 'не та картинка отклонена');
 const strokes = [{ c: '#cf5c5c', w: 20, p: [10, 10, 200, 200, 390, 10] }];
 r = await call('/api/me', { avatar: png, strokes }, t1);
@@ -50,6 +50,45 @@ r = await call('/api/me?strokes=1', null, t2);
 ok(r.d.strokes?.length === 1 && r.d.strokes[0].p.length === 6, 'штрихи рисунка сохранены');
 r = await call('/api/me', { avatar: png, strokes: [{ c: 'x', w: 5, p: Array(7000).fill(1) }] }, t1);
 ok(r.s === 400, 'слишком подробный рисунок отклонён');
+
+// активность и статистика
+const day = new Date().toISOString().slice(0, 10);
+r = await call('/api/me/act', { game: 'mine', kind: 'room', day }, t1);
+ok(r.s === 200, 'заход в комнату записан');
+await call('/api/me/act', { game: 'mine', kind: 'game', won: true, day }, t1);
+await call('/api/me/act', { game: 'color', kind: 'game', won: false, day }, t1);
+r = await call('/api/me/act', { game: 'nope', kind: 'game', day }, t1);
+ok(r.s === 400, 'чужая игра отклонена');
+r = await call('/api/me/act', { game: 'mine', kind: 'game', day: '2001-01-01' }, t1);
+ok(r.s === 400, 'старая дата отклонена');
+r = await call('/api/me/stats', null, t1);
+ok(r.s === 200 && r.d.total.mine.games === 1 && r.d.total.mine.wins === 1 && r.d.total.mine.rooms === 1 && r.d.total.color.games === 1 && r.d.rows.length === 2, 'статистика сходится');
+// фон и витрина: тело - байты
+const pngBytes = Buffer.from(png.split(',')[1], 'base64');
+const gif = Buffer.from('47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b', 'hex');
+async function media(slot, body, token, del) {
+  const res = await fetch(`${BASE}/api/me/media?slot=${slot}${del ? '&del=1' : ''}`, { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {}, body: body || '' });
+  let d = null; try { d = await res.json(); } catch {}
+  return { s: res.status, d };
+}
+r = await media('bg', gif, null);
+ok(r.s === 401, 'фон без входа нельзя');
+r = await media('bg', gif, t1);
+ok(r.s === 200 && r.d.bg === 1, 'фон-GIF загружен');
+r = await media('s0', pngBytes, t1);
+ok(r.s === 200 && r.d.show.length === 1, 'картинка в витрине');
+r = await media('s9', pngBytes, t1);
+ok(r.s === 400, 'нет такого места');
+r = await media('s1', Buffer.from('hello world, not an image at all'), t1);
+ok(r.s === 400, 'не картинка отклонена');
+r = await call(`/api/media/${id}/bg?v=1`);
+ok(r.s === 200 && r.r.headers.get('content-type') === 'image/gif', 'фон отдаётся как gif');
+r = await call(`/api/user/${id}`);
+ok(r.s === 200 && !r.d.profile.login && r.d.profile.bg === 1 && r.d.profile.show.length === 1 && r.d.stats.total.mine.games === 1, 'чужой профиль без логина, со статистикой');
+r = await media('s0', null, t1, true);
+ok(r.s === 200 && r.d.show.length === 0, 'убрано из витрины');
+r = await call('/api/me', { avatar: 'data:image/gif;base64,' + Buffer.concat([gif, Buffer.alloc(40)]).toString('base64') }, t1);
+ok(r.s === 200 && r.d.av >= 1, 'GIF-аватарка принята');
 
 r = await call('/api/me/password', { old: 'nope', password: 'newpass' }, t1);
 ok(r.s === 401, 'смена пароля со старым неверным');

@@ -1,4 +1,4 @@
-import { nickFor, mountName, onProfile } from '../shared/profile.js';
+import { nickFor, mountName, onProfile, entered, played } from '../shared/profile.js';
 import { BOARD, GROUPS, STORE_RENT, LEVEL_NAME } from './board.js';
 import { gameIcon } from './icons.js';
 
@@ -115,6 +115,8 @@ function onMsg(m) {
   if (m.type === 'react') return;
   if (m.type === 'state') {
     ls.set('izd_in_' + S.code, '1');
+    entered('izdatel', S.code);
+    if (m.phase === 'end' && S.g && S.g.phase !== 'end' && m.players?.some((p) => p.id === m.meId)) played('izdatel', m.winner === m.meId);
     const prev = S.g;
     S.off = m.now - Date.now();
     S.g = m;

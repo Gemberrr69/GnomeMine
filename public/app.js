@@ -1,4 +1,4 @@
-import { nickFor, mountName, onProfile } from './shared/profile.js';
+import { nickFor, mountName, onProfile, entered, played } from './shared/profile.js';
 import { CARDS, TOOLS, TOOL_NAME, validPlacements, parseKey, key, GOAL_POS, goalPos, portalMask as portalMaskAt, CONN_OF, openOf } from './shared/rules.js';
 import { cardSVG, cardTitle } from './cards.js';
 import { icon } from './icons.js';
@@ -494,6 +494,7 @@ function onMsg(m) {
   if (m.type !== 'state') return;
 
   ls.set('gm_joined_' + S.code, '1');
+  entered('mine', S.code);
   if (m.room?.invite) ls.set('gm_key_' + S.code, m.room.invite);
   S.offset = (m.now || Date.now()) - Date.now();
   const rawPrev = S.raw;
@@ -532,6 +533,7 @@ function onMsg(m) {
     S.needFit = true;
     if (m.phase === 'playing' || m.phase === 'lobby') { closeModal(); closeReplay(); }
     if (prev && (m.phase === 'roundEnd' || m.phase === 'gameEnd') && m.result) {
+      if (m.phase === 'gameEnd' && m.players?.some((p) => p.id === m.meId)) { const best = Math.max(0, ...m.players.map((p) => p.gold || 0)); played('mine', best > 0 && m.players.find((p) => p.id === m.meId).gold === best); }
       const myRole = m.result.roles[m.meId];
       const won = myRole && ((m.result.winner === 'dig') === (myRole === 'dig'));
       if (m.result.winner === 'dig') { sfx('gold'); setTimeout(() => sfx(won ? 'win' : 'lose'), 900); }

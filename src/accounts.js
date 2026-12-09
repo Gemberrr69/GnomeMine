@@ -4,8 +4,22 @@ import { DurableObject } from 'cloudflare:workers';
 // Один экземпляр 'main'. Пароли - только PBKDF2-хэш с солью, токены входа - только SHA-256 хэш. IP не храним.
 export const NICK_MAX = 18;
 export const AV_SIZE = 400, AV_STROKES = 200, AV_POINTS = 3000; // рисованная аватарка - как в Colorist
-const IMG_MAX = 120000; // байт картинки
+const IMG_MAX = 120000; // байт картинки аватарки (её уменьшает клиент)
+const GIF_MAX = 1000000; // GIF-аватарка идёт как есть
+const MEDIA_MAX = 1900000; // фон и картинка витрины (строка SQLite в DO - до 2 МБ)
+export const SHOW_MAX = 6; // мест в витрине
+const MEDIA_SLOTS = ['bg', ...Array.from({ length: SHOW_MAX }, (_, i) => 's' + i)];
+const MIMES = ['image/gif', 'image/webp', 'image/jpeg', 'image/png'];
+// тип картинки по первым байтам (не верим заголовку)
+function sniff(b) {
+  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return 'image/gif';
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45) return 'image/webp';
+  return null;
+}
 const ITER = 100000;
+export const GAMES = ['mine', 'mono', 'otsek', 'color', 'izdatel', 'assoc'];
 const LOGIN_RE = /^[\p{L}\p{N}_.-]{3,20}$/u;
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -30,10 +44,10 @@ export function cleanStrokes(a) {
   return out;
 }
 function parseImg(url) {
-  const m = /^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(String(url || ''));
+  const m = /^data:(image\/(?:webp|jpeg|png|gif));base64,([A-Za-z0-9+/=]+)$/.exec(String(url || ''));
   if (!m) return null;
   let bin; try { bin = atob(m[2]); } catch { return null; }
-  if (bin.length > IMG_MAX || bin.length < 50) return null;
+  if (bin.length > (m[1] === 'image/gif' ? GIF_MAX : IMG_MAX) || bin.length < 50) return null;
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return { mime: m[1], bytes };
@@ -49,11 +63,27 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, login TEXT UNIQUE, nick TEXT, salt TEXT, hash TEXT, created INTEGER, av INTEGER DEFAULT 0)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS avatars (uid TEXT PRIMARY KEY, mime TEXT, data BLOB, strokes TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS sessions (th TEXT PRIMARY KEY, uid TEXT, created INTEGER, seen INTEGER)`);
+    // активность по дням (день - местная дата игрока): заходы в комнаты, сыгранные партии, победы
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS acts (uid TEXT, day TEXT, game TEXT, rooms INTEGER DEFAULT 0, games INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, PRIMARY KEY (uid, day, game))`);
+    // фон профиля (slot 'bg') и витрина ('s0'..'s5'): картинки и GIF
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS media (uid TEXT, slot TEXT, mime TEXT, data BLOB, v INTEGER, PRIMARY KEY (uid, slot))`);
     this.fails = new Map(); // логин -> {n, until}
     this.regs = [];
   }
 
-  pub(u) { return { id: u.id, login: u.login, nick: u.nick, av: u.av || 0 }; }
+  pub(u) {
+    const media = this.sql.exec('SELECT slot, v FROM media WHERE uid = ?', u.id).toArray();
+    const bg = media.find((m) => m.slot === 'bg');
+    const show = media.filter((m) => m.slot !== 'bg').sort((a, b) => a.slot.localeCompare(b.slot)).map((m) => [m.slot, m.v]);
+    return { id: u.id, login: u.login, nick: u.nick, av: u.av || 0, since: u.created || 0, bg: bg ? bg.v : 0, show };
+  }
+  stats(uid) {
+    // за последние 400 дней: [день, игра, комнат, партий, побед]
+    const from = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+    const rows = this.sql.exec('SELECT day, game, rooms, games, wins FROM acts WHERE uid = ? AND day >= ? ORDER BY day', uid, from).toArray().map((r) => [r.day, r.game, r.rooms, r.games, r.wins]);
+    const tot = this.sql.exec('SELECT game, SUM(rooms) AS rooms, SUM(games) AS games, SUM(wins) AS wins, COUNT(DISTINCT day) AS days FROM acts WHERE uid = ? GROUP BY game', uid).toArray();
+    return { rows, total: Object.fromEntries(tot.map((r) => [r.game, { rooms: r.rooms, games: r.games, wins: r.wins, days: r.days }])) };
+  }
   user(id) { return this.sql.exec('SELECT * FROM users WHERE id = ?', id).toArray()[0] || null; }
   async session(req) {
     const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
@@ -86,6 +116,35 @@ export class Accounts extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname, method = req.method;
+    // картинка фона или витрины: тело - сами байты, ?slot=bg|s0..s5, ?del=1 - убрать
+    if (p === '/media' && method === 'POST') {
+      const s = await this.session(req);
+      if (!s) return fail('Нужно войти', 401);
+      const slot = url.searchParams.get('slot');
+      if (!MEDIA_SLOTS.includes(slot)) return fail('Нет такого места');
+      if (url.searchParams.get('del') === '1') { this.sql.exec('DELETE FROM media WHERE uid = ? AND slot = ?', s.u.id, slot); return json(this.pub(s.u)); }
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      if (bytes.length > MEDIA_MAX) return fail('Файл больше 1,9 МБ');
+      const mime = sniff(bytes);
+      if (!mime || !MIMES.includes(mime)) return fail('Нужна картинка: gif, webp, jpeg или png');
+      const old = this.sql.exec('SELECT v FROM media WHERE uid = ? AND slot = ?', s.u.id, slot).toArray()[0];
+      this.sql.exec('INSERT OR REPLACE INTO media (uid, slot, mime, data, v) VALUES (?, ?, ?, ?, ?)', s.u.id, slot, mime, bytes, (old?.v || 0) + 1);
+      return json(this.pub(s.u));
+    }
+    if (p.startsWith('/media/') && method === 'GET') {
+      const [, , id, slot] = p.split('/');
+      const m = this.sql.exec('SELECT mime, data FROM media WHERE uid = ? AND slot = ?', id, slot).toArray()[0];
+      if (!m) return new Response('no media', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+      return new Response(m.data, { headers: { 'Content-Type': m.mime, 'Cache-Control': 'public, max-age=31536000, immutable' } });
+    }
+    // чужой профиль по ссылке: ник, аватарка, фон, витрина, статистика (без логина)
+    if (p.startsWith('/user/') && method === 'GET') {
+      const u = this.user(p.slice(6));
+      if (!u) return fail('Такого игрока нет', 404);
+      const { login, ...pubInfo } = this.pub(u);
+      return json({ profile: pubInfo, stats: this.stats(u.id) });
+    }
+
     let b = {};
     if (method === 'POST') { try { b = await req.json(); } catch { return fail('bad json'); } if (!b || typeof b !== 'object') b = {}; }
 
@@ -142,7 +201,7 @@ export class Accounts extends DurableObject {
           this.sql.exec('UPDATE users SET av = 0 WHERE id = ?', u.id);
         } else {
           const img = parseImg(b.avatar);
-          if (!img) return fail('Картинка не подходит (нужна webp/jpeg/png до 120 КБ)');
+          if (!img) return fail('Картинка не подходит (webp/jpeg/png до 120 КБ или GIF до 1 МБ)');
           let strokes = null;
           if (b.strokes != null) { strokes = cleanStrokes(b.strokes); if (!strokes) return fail('Рисунок слишком подробный'); }
           this.sql.exec('INSERT OR REPLACE INTO avatars (uid, mime, data, strokes) VALUES (?, ?, ?, ?)', u.id, img.mime, img.bytes, strokes ? JSON.stringify(strokes) : null);
@@ -151,6 +210,19 @@ export class Accounts extends DurableObject {
       }
       return json(this.pub(this.user(u.id)));
     }
+    if (p === '/act' && method === 'POST') {
+      const game = String(b.game || ''), kind = b.kind === 'game' ? 'game' : 'room', day = String(b.day || '');
+      if (!GAMES.includes(game)) return fail('Нет такой игры');
+      // местная дата игрока, но не дальше суток от UTC
+      const t = Date.parse(day + 'T12:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !(Math.abs(t - Date.now()) < 1.6 * 864e5)) return fail('Странная дата');
+      const won = kind === 'game' && b.won ? 1 : 0;
+      this.sql.exec(`INSERT INTO acts (uid, day, game, rooms, games, wins) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (uid, day, game) DO UPDATE SET rooms = rooms + excluded.rooms, games = games + excluded.games, wins = wins + excluded.wins`,
+      u.id, day, game, kind === 'room' ? 1 : 0, kind === 'game' ? 1 : 0, won);
+      return json({ ok: true });
+    }
+    if (p === '/stats' && method === 'GET') return json({ since: u.created || 0, ...this.stats(u.id) });
     if (p === '/password' && method === 'POST') {
       const old = String(b.old || ''), pass = String(b.password || '');
       if (!same(await pbkdf2(old, u.salt), u.hash)) return fail('Старый пароль не тот', 401);

@@ -1,5 +1,5 @@
 // Monochrome: клиент. Главная -> лобби -> партия. Сервер: /api/mono/...
-import { nickFor, mountName, onProfile } from '../shared/profile.js';
+import { nickFor, mountName, onProfile, entered, played } from '../shared/profile.js';
 import { face, cardName, SKINS } from './skins.js';
 
 const ls = {
@@ -141,6 +141,8 @@ function onMsg(m) {
   if (m.type !== 'state') return;
   const prev = S.g;
   S.g = m;
+  entered('mono', S.code);
+  if (m.phase === 'end' && prev && prev.phase !== 'end' && m.players?.some((p) => p.id === m.meId)) played('mono', m.winner === m.meId);
   if (m.phase === 'lobby') { S.endShown = false; renderLobby(); return; }
   if (prev?.phase !== m.phase) { S.pend = null; S.seenLog = 0; }
   announce(prev);

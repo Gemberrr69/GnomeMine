@@ -41,6 +41,14 @@ export async function signIn(kind, login, password, nick) {
 }
 export async function signOut() { try { await api('/api/auth/logout', {}); } catch {} forget(); }
 export async function saveProfile(patch) { const p = await api('/api/me', patch); store(p); return p; }
+// фон или место витрины: тело запроса - сами байты картинки; blob = null - убрать
+export async function saveMedia(slot, blob) {
+  const r = await fetch('/api/me/media?slot=' + slot + (blob ? '' : '&del=1'), { method: 'POST', headers: { Authorization: 'Bearer ' + token() }, body: blob || '' });
+  let d = null; try { d = await r.json(); } catch {}
+  if (!r.ok) throw new Error(d?.error || 'Ошибка ' + r.status);
+  store(d); return d;
+}
+export const mediaUrl = (p, slot, v) => `/api/media/${p.id}/${slot}?v=${v}`;
 export async function refresh() {
   if (!token()) return null;
   try { const p = await api('/api/me'); const old = profile(); if (!old || old.nick !== p.nick || old.av !== p.av) store(p); else ls.set(PK, JSON.stringify(p)); return p; }
@@ -89,6 +97,28 @@ export function mountName(input, box = input?.closest('label') || input) {
     box.after(holder.firstElementChild);
   }
 }
+
+// ---------- активность для статистики профиля (только если вошёл) ----------
+const pad = (n) => String(n).padStart(2, '0');
+export const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function act(game, kind, won) {
+  if (!profile()) return;
+  fetch('/api/me/act', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
+    body: JSON.stringify({ game, kind, won: !!won, day: today() }) }).catch(() => {});
+}
+// зашёл в комнату: считаем один раз в день на комнату
+export function entered(game, code) {
+  if (!profile() || !code) return;
+  const d = today(); let seen = {};
+  try { seen = JSON.parse(ls.get('gg_seen') || '{}') || {}; } catch {}
+  const k = game + ':' + code;
+  if (seen[k] === d) return;
+  for (const x of Object.keys(seen)) if (seen[x] !== d) delete seen[x];
+  seen[k] = d; ls.set('gg_seen', JSON.stringify(seen));
+  act(game, 'room');
+}
+// партия закончилась (won - победил ли)
+export function played(game, won) { act(game, 'game', won); }
 
 // при загрузке страницы игры: тихо обновить профиль с сервера; если ник поменялся - сообщить через событие
 export function onProfile(fn) { addEventListener('gg-profile', (e) => fn(e.detail)); }

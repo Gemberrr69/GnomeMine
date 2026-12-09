@@ -1,4 +1,4 @@
-import { nickFor, mountName, onProfile } from '../shared/profile.js';
+import { nickFor, mountName, onProfile, entered, played } from '../shared/profile.js';
 import { SIZE, C, ACTIONS, ACT_NAME, DIRS, DIR_NAME, TILES } from './defs.js';
 import { tileSVG, ACT_ICON } from './tiles.js';
 
@@ -113,6 +113,8 @@ function onMsg(m) {
   if (m.type === 'react') return;
   if (m.type === 'state') {
     ls.set('o25_in_' + S.code, '1');
+    entered('otsek', S.code);
+    if (m.phase === 'end' && S.g && S.g.phase !== 'end' && m.result?.roles?.[m.meId]) { const r = m.result, role = r.roles[m.meId]; played('otsek', r.winner === 'pris' ? role === 'pris' : role === 'guard'); }
     const prev = S.g;
     S.off = m.now - Date.now();
     S.g = m;

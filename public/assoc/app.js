@@ -1,4 +1,4 @@
-import { nickFor, mountName, onProfile } from '../shared/profile.js';
+import { nickFor, mountName, onProfile, entered, played } from '../shared/profile.js';
 import { BW, BH, SEAT, boardSVG, tokenSpots, tokenSVG } from './board.js';
 
 const $app = document.getElementById('app');
@@ -120,6 +120,8 @@ function onMsg(m) {
   if (m.type === 'error') return toast(m.text, true);
   if (m.type !== 'state') return;
   ls.set('asc_in_' + S.code, '1'); if (m.room?.invite) ls.set('asc_key_' + S.code, m.room.invite);
+  entered('assoc', S.code);
+  if (m.phase === 'end' && S.g && S.g.phase !== 'end' && m.players?.some((p) => p.id === m.meId)) played('assoc', !!m.result?.winners?.includes(m.meId));
   const prev = S.g;
   S.off = m.now - Date.now();
   S.g = m;
