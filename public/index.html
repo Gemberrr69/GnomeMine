@@ -46,6 +46,8 @@
   .assoc .fan { position: absolute; right: 14px; top: 14px; width: 104px; height: 90px; }
   .assoc .fan i { position: absolute; top: 4px; width: 50px; height: 75px; border-radius: 3px; border: 2px solid #f6efdf; background: center / cover; }
   .assoc .fan i:nth-child(1) { left: 0; transform: rotate(-12deg); } .assoc .fan i:nth-child(2) { left: 27px; top: 0; z-index: 1; } .assoc .fan i:nth-child(3) { left: 54px; transform: rotate(12deg); }
+  .spy .pic { background: #16201b; color: #e2c56b; position: relative; overflow: hidden; }
+  .spy .stamp { position: absolute; right: 16px; top: 18px; border: 3px solid #c8463b; color: #c8463b; font: 700 16px/1 'PT Sans Narrow', sans-serif; letter-spacing: 2px; padding: 5px 8px; transform: rotate(-9deg); border-radius: 3px; }
   .info { padding: 10px 14px 12px; background: #1b1917; display: flex; justify-content: space-between; gap: 10px; }
   .info span { color: #a39b8f; }
   .info i { font-style: normal; color: #6f685e; white-space: nowrap; }
@@ -81,6 +83,10 @@
     <div class="pic"><span class="fan"><i style="background-image:url(/assoc/cards/100.webp)"></i><i style="background-image:url(/assoc/cards/056.webp)"></i><i style="background-image:url(/assoc/cards/022.webp)"></i></span><b>Ассоциации</b></div>
     <div class="info"><span>Странные картинки и одна фраза: найди карту ведущего</span><i>3-8</i></div>
   </a>
+  <a class="game spy" href="/spy">
+    <div class="pic"><span class="stamp">СЕКРЕТНО</span><b>Шпион</b></div>
+    <div class="info"><span>Все знают слово, кроме одного. Вычисли его по ответам</span><i>3-10</i></div>
+  </a>
   </div>
 </main>
 <script type="module">
@@ -88,7 +94,7 @@
   import { mountHeader } from '/shared/header.js';
   mountHeader();
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const GAME = { mine: 'Гномья шахта', mono: 'Monochrome', otsek: 'Шлюз', color: 'Colorist', izdatel: 'Издатель', assoc: 'Ассоциации' };
+  const GAME = { mine: 'Гномья шахта', mono: 'Monochrome', otsek: 'Шлюз', color: 'Colorist', izdatel: 'Издатель', assoc: 'Ассоциации', spy: 'Шпион' };
   // комнаты друзей «только для друзей»
   async function friendsRooms() {
     if (!profile()) return;
