@@ -2,7 +2,7 @@
 import { BOARD, GROUPS } from '../../public/izdatel/board.js';
 import { ownedBy, fullGroup, unmortCost, rentFor, cellAt, JAIL_FINE } from './game.js';
 
-const RESERVE = 150; // сколько бот старается держать на руках
+const RESERVE = 1500; // сколько бот старается держать на руках
 
 // сколько клеток жанра у игрока
 const groupCount = (st, g, pid) => GROUPS[g].cells.filter((c) => st.own[c]?.by === pid).length;
@@ -19,7 +19,7 @@ export function botMove(st, i) {
   if (st.turn !== i) return null;
   if (st.step === 'roll') {
     if (p.jail && p.unjail) return { type: 'useUnjail' };
-    if (p.jail && p.money > 600 && p.jail < 3) return { type: 'payJail' };
+    if (p.jail && p.money > 6000 && p.jail < 3) return { type: 'payJail' };
     return { type: 'roll' };
   }
   if (st.step === 'pick') return { type: 'pick', cell: choosePick(st, p) };
@@ -67,11 +67,11 @@ function raise(st, p) {
 // в конце хода: выкупить залог, потом обновлять полные жанры ровно
 function develop(st, p) {
   const mine = ownedBy(st, p.id);
-  for (const c of mine) if (st.own[c].mort && p.money - unmortCost(c) > 500) return { type: 'mortgage', cell: c, on: false };
+  for (const c of mine) if (st.own[c].mort && p.money - unmortCost(c) > 5000) return { type: 'mortgage', cell: c, on: false };
   for (const [g, gr] of Object.entries(GROUPS)) {
     if (!fullGroup(st, g, p.id) || gr.cells.some((c) => st.own[c].mort)) continue;
     const min = Math.min(...gr.cells.map((c) => st.own[c].lvl));
-    if (min >= 4 || p.money - gr.up < RESERVE + 100) continue;
+    if (min >= 4 || p.money - gr.up < RESERVE + 1000) continue;
     const c = gr.cells.find((x) => st.own[x].lvl === min);
     return { type: 'upgrade', cell: c, dir: 1 };
   }
@@ -84,7 +84,7 @@ export function botBid(st, i) {
   if (!a || !p || p.out || a.out.includes(p.id) || a.by === p.id) return null;
   const cell = BOARD[a.cell];
   const worth = Math.floor(cell.price * (completes(st, a.cell, p.id) ? 1.5 : cell.group && groupCount(st, cell.group, p.id) ? 1.1 : 0.8));
-  const next = a.high + 10;
+  const next = a.high + 100;
   if (next <= Math.min(worth, p.money - RESERVE / 2)) return { type: 'bid', amount: next };
   return { type: 'bid', amount: 0 };
 }
@@ -98,7 +98,7 @@ export function botAnswer(st, i, offer) {
   if (!me || !offer) return false;
   const get = worth(st, offer.give.cells, me.id) + offer.give.money + offer.give.unjail * JAIL_FINE;
   const lose = worth(st, offer.get.cells, offer.to === me.id ? findFrom(st, offer) : me.id) + offer.get.money + offer.get.unjail * JAIL_FINE;
-  if (offer.get.money > me.money - 50) return false;
+  if (offer.get.money > me.money - 500) return false;
   return get >= lose; // больше чем в 2 раза за клетку дать нельзя - соглашается на максимум
 }
 const findFrom = (st, offer) => Object.keys(st.offers).find((k) => st.offers[k] === offer) || '';

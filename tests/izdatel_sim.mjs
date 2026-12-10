@@ -70,7 +70,7 @@ const wins = {};
 for (let g = 0; g < GAMES; g++) {
   const n = N || 2 + (g % 5);
   const mode = MODES[g % MODES.length];
-  const st = { players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, token: 't' + i, name: 'P' + i })), chat: [], startMoney: 1500, turnTime: 0, mode, teams: n === 4 && g % 2 === 1 };
+  const st = { players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, token: 't' + i, name: 'P' + i })), chat: [], startMoney: 15000, turnTime: 0, mode, teams: n === 4 && g % 2 === 1 };
   G.newGame(st);
   check(st, `g${g} старт`);
   let acts = 0;

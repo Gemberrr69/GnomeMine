@@ -3,6 +3,7 @@ import { keepAlive, getJSON } from '../shared/net.js';
 import { accJoin, accAvUrl, pAv, playerMenus, profileItemsHTML, wireProfileItems } from '../shared/players.js';
 import { BOARD, GROUPS, STORE_RENT, LEVEL_NAME } from './board.js';
 import { gameIcon } from './icons.js';
+import { sfx, sfxOn, setSfx } from './sfx.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,9 +24,9 @@ const RULES = `<ul class="rules">
   <li>Вы - издатели. Ходите по кругу из 40 клеток, бросая два кубика, и покупаете игры.</li>
   <li>Попал на чужую игру - платишь владельцу. Собрал весь жанр (одного цвета) - рента x2, и можно выпускать <b>DLC</b> (до трёх) и <b>Ремастер</b>: рента растёт в разы. Обновлять жанр нужно ровно.</li>
   <li>Не хочешь покупать - клетка уходит на <b>аукцион</b> между всеми.</li>
-  <li><b>Магазины</b> (Steam, EGS, GOG, itch.io) - рента 25/50/100/200 за 1-4 у одного владельца. <b>Сервисы</b> (Discord, Twitch) - кубики x4, оба - x10.</li>
-  <li><b>Сделки:</b> в любой момент меняйся с другими игроками играми, деньгами и карточками «Разбан».</li>
-  <li>Прошёл «Релиз» - +$200. Дубль - ходишь ещё раз, три дубля подряд - бан. Из бана: дубль, $50 или карточка «Разбан».</li>
+  <li><b>Магазины</b> (Steam, EGS, GOG, itch.io) - рента 250/500/1000/2000 за 1-4 у одного владельца. <b>Сервисы</b> (Discord, Twitch) - кубики x40, оба - x100.</li>
+  <li><b>Сделки:</b> в свой ход нажми на игрока - «Договор»: игры, деньги (только с одной стороны) и карточки «Разбан». Одна сторона не может быть дороже другой больше чем в 2 раза.</li>
+  <li>Прошёл «Релиз» - +$2000. Дубль - ходишь ещё раз, три дубля подряд - бан. Из бана: дубль, $500 или карточка «Разбан».</li>
   <li>Не хватает на оплату - продай обновления, заложи игры или сторгуйся. Не вышло - банкротство. Последний оставшийся побеждает.</li>
   <li>Заложенную игру банк забирает через 15 раундов (в быстрой и раскладе - через 7), если её не выкупить.</li>
 </ul>`;
@@ -132,7 +133,7 @@ function onMsg(m) {
     S.off = m.now - Date.now();
     S.g = m;
     if (prev && prev.phase !== m.phase) { S.dlg = null; S.trade = null; closeModal(); }
-    if (m.phase !== 'lobby') onMotion(prev && prev.phase !== 'lobby' ? prev : null);
+    if (m.phase !== 'lobby') { onMotion(prev && prev.phase !== 'lobby' ? prev : null); logSounds(prev && prev.phase !== 'lobby' ? prev : null); }
     const me = actorView();
     if (m.phase === 'playing' && me.mine && !(prev && prev.turn === m.turn && prev.step === m.step)) { try { navigator.vibrate?.(60); } catch {} }
     render();
@@ -176,7 +177,7 @@ function renderLobby() {
     <div class="card col"><h2 style="margin:0">Настройки</h2>
       <label class="f">Режим<div class="seg modes" id="md">${MODES.map(([k, n]) => `<button data-v="${k}" class="${st.mode === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${n}</button>`).join('')}</div><span class="muted" style="font-size:13px">${MODES.find((x) => x[0] === st.mode)?.[2] || ''}</span></label>
       <label class="row" style="font-size:14px"><input type="checkbox" id="tms" style="width:auto" ${st.teams ? 'checked' : ''} ${host ? '' : 'disabled'}> Команды 2x2 (ровно 4 игрока)</label>${st.teams ? '<span class="muted" style="font-size:13px">Команды по местам: 1 и 3 против 2 и 4. Напарнику ренту не платят.</span>' : ''}
-      <label class="f">Стартовые деньги<div class="seg" id="sm">${[1000, 1500, 2000].map((v) => `<button data-v="${v}" class="${st.startMoney === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${$(v)}</button>`).join('')}</div></label>
+      <label class="f">Стартовые деньги<div class="seg" id="sm">${[10000, 15000, 20000].map((v) => `<button data-v="${v}" class="${st.startMoney === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${$(v)}</button>`).join('')}</div></label>
       <label class="f">Время на ход<div class="seg" id="tt">${[0, 60, 90, 120].map((v) => `<button data-v="${v}" class="${st.turnTime === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${v ? v + ' с' : 'без'}</button>`).join('')}</div></label>
       ${host ? `<label class="row" style="font-size:14px"><input type="checkbox" id="tm" style="width:auto" ${st.testMode ? 'checked' : ''}> Режим тестировщика (боты)</label>
         ${st.testMode ? `<div class="row"><button class="grow" id="ab">+ Добавить бота</button><button id="allb">Все - боты</button><button id="allh">Все - я</button></div>` : ''}
@@ -234,7 +235,7 @@ function tagText(i) {
   if (o.mort) return LOCK;
   if (c.kind === 'game') return $(o.lvl ? c.rent[o.lvl] : GROUPS[c.group].cells.every((x) => g.own[x]?.by === o.by) ? c.rent[0] * 2 : c.rent[0]);
   if (c.kind === 'store') return $(STORE_RENT[ownedOf(o.by).filter((x) => BOARD[x].kind === 'store').length]);
-  return [12, 28].every((x) => g.own[x]?.by === o.by) ? 'x10' : 'x4';
+  return [12, 28].every((x) => g.own[x]?.by === o.by) ? 'x100' : 'x40';
 }
 // места, куда сейчас можно встать (трипл - любое, автобус - варианты шага)
 function pickSpots() {
@@ -274,7 +275,7 @@ function placeTokens() {
   const sp = tokenSpots();
   document.querySelectorAll('[data-tok]').forEach((el) => { const s = sp[el.dataset.tok]; if (s) { el.style.left = s[0] + '%'; el.style.top = s[1] + '%'; } });
 }
-const STEP_MS = 150, THROW_MS = 1100;
+const STEP_MS = 280, THROW_MS = 1100; // шаг фишки медленнее, чтобы было видно путь
 function stepTick() {
   clearTimeout(S.stepT);
   let moving = false;
@@ -285,9 +286,28 @@ function stepTick() {
     S.shown[p.id] = fwd <= 12 ? (cur + 1) % 40 : p.pos; // ход по кубикам - шагом, переносы (бан, карточки) - сразу
     moving = true;
   }
-  if (moving) { placeTokens(); S.stepT = setTimeout(stepTick, STEP_MS); }
+  if (moving) { placeTokens(); sfx('step'); S.stepT = setTimeout(stepTick, STEP_MS); }
 }
 // новое состояние: запустить кубики, если в журнале новый бросок, и шаги фишек
+// звуки по новым записям журнала: покупка, оплата, доход, карточки, бан, ставки (после того как дойдёт фишка)
+function logSounds(prev) {
+  const g = S.g, seen = (S.seen ||= new Set()), fresh = [];
+  for (const l of g.log) { const k = l.ts + '|' + l.text; if (!seen.has(k)) { seen.add(k); if (prev) fresh.push(l); } }
+  if (seen.size > 400) S.seen = new Set([...seen].slice(-200));
+  const delay = Math.max(0, (S.busyUntil || 0) - Date.now());
+  const kinds = new Set();
+  for (const l of fresh) {
+    const t = l.text;
+    if (l.dice) continue;
+    if (l.card) kinds.add('card');
+    if (/ покупает | уходит .+ за \$| обновляет /.test(t)) kinds.add('buy');
+    else if (/ платит |, -\$|: -\d/.test(t)) kinds.add('pay');
+    else if (/«Релиз»: \+|: \+\d|закладывает/.test(t)) kinds.add('gain');
+    if (/получает бан/.test(t)) kinds.add('jail');
+    if (/ ставит \$/.test(t)) kinds.add('bid');
+  }
+  let k = 0; for (const n of kinds) sfx(n, (n === 'bid' ? 0 : delay) + 140 * k++);
+}
 function onMotion(prev) {
   const g = S.g;
   if (!prev) { S.shown = {}; g.players.forEach((p) => (S.shown[p.id] = p.pos)); }
@@ -297,7 +317,7 @@ function onMotion(prev) {
   if (!prev) { S.diceTs = ld ? ld.ts : 0; S.fxq = []; S.busyUntil = 0; } // вход в комнату: старый бросок не показывать
   if (ld && ld.ts !== S.diceTs) {
     // новый бросок ждёт, пока докатится прошлый и дойдёт фишка, а не перебивает его
-    if (prev) (S.fxq ||= []).push({ t: Math.max(Date.now(), S.busyUntil || 0), v: ld.dice, rz: [0, 0, 0].map(() => Math.random() * 30 - 15) });
+    if (prev) { const t = Math.max(Date.now(), S.busyUntil || 0); (S.fxq ||= []).push({ t, v: ld.dice, rz: [0, 0, 0].map(() => Math.random() * 30 - 15) }); sfx('dice', t - Date.now()); }
     S.diceTs = ld.ts;
   }
   const last = S.fxq?.[S.fxq.length - 1];
@@ -342,7 +362,7 @@ function promptHTML() {
     const who = av.as ? esc(pname(av.id)) + ': ' : '';
     if (g.step === 'roll') {
       t = `${who}${g.again ? 'Дубль! Ещё бросок' : 'Твой ход!'}`;
-      if (meP.jail) { sub = 'Ты в бане. Брось на дубль, заплати $50 или используй «Разбан».'; acts = `<button class="acc" data-a="payJail" ${meP.money < 50 ? 'disabled' : ''}>Заплатить $50</button>${meP.unjail ? '<button data-a="useUnjail">Разбан</button>' : ''}<button data-a="roll">Бросить на дубль</button>`; }
+      if (meP.jail) { sub = 'Ты в бане. Брось на дубль, заплати $500 или используй «Разбан».'; acts = `<button class="acc" data-a="payJail" ${meP.money < 500 ? 'disabled' : ''}>Заплатить $500</button>${meP.unjail ? '<button data-a="useUnjail">Разбан</button>' : ''}<button data-a="roll">Бросить на дубль</button>`; }
       else acts = `<button class="acc" data-a="roll">Бросить кубики</button>`;
     } else if (g.step === 'buy') {
       const c = BOARD[L(meP.pos)];
@@ -356,7 +376,7 @@ function promptHTML() {
   if (!t) return '';
   // окно появляется один раз (после кубиков и шагов фишки); перерисовка поля не запускает появление заново
   const key = [g.phase, g.turn, g.step, !!g.debt, t].join('|');
-  if (!S.pk || S.pk.key !== key) S.pk = { key, at: Math.max(Date.now(), S.busyUntil || 0) };
+  if (!S.pk || S.pk.key !== key) { S.pk = { key, at: Math.max(Date.now(), S.busyUntil || 0) }; if (g.step === 'roll' && av.mine && !g.debt && g.phase === 'playing') sfx('turn', S.pk.at - Date.now()); }
   const delay = S.pk.at - Date.now();
   return `<div class="prompt" style="animation-delay:${delay}ms"><h3>${t}</h3>${sub ? `<p>${sub}</p>` : ''}<div class="acts">${acts}</div></div>`;
 }
@@ -407,7 +427,7 @@ function renderGame() {
   const ci0 = document.getElementById('ci');
   const keep = ci0 ? { v: ci0.value, f: document.activeElement === ci0, s: ci0.selectionStart } : null;
   $app.innerHTML = `<div class="gwrap">
-    <div class="top"><button class="sm ghost" id="leave">←</button><span class="t grow">${esc(g.room.name)}</span><span class="muted" style="font-size:13px;white-space:nowrap">${modeName(g.settings.mode)}${g.settings.teams ? ' 2x2' : ''} · раунд ${g.round}${g.speedFrom && g.round <= g.speedFrom ? ` (кубик с ${g.speedFrom + 1})` : ''}</span><span class="code" style="font-size:13px">${g.room.code}</span></div>
+    <div class="top"><button class="sm ghost" id="leave">←</button><span class="t grow">${esc(g.room.name)}</span><span class="muted" style="font-size:13px;white-space:nowrap">${modeName(g.settings.mode)}${g.settings.teams ? ' 2x2' : ''} · раунд ${g.round}${g.speedFrom && g.round <= g.speedFrom ? ` (кубик с ${g.speedFrom + 1})` : ''}</span><span class="code" style="font-size:13px">${g.room.code}</span><button class="sm ghost" id="snd" title="Звук">${sfxOn() ? '🔊' : '🔇'}</button></div>
     <div class="gmain">
       <div class="pls">${playersHTML()}</div>
       <div class="board">${BOARD.map((c) => cellHTML(c.i)).join('')}${centerHTML()}<div class="tks">${tokensHTML()}</div></div>
@@ -415,6 +435,7 @@ function renderGame() {
   </div>`;
   window.scrollTo(0, scroll);
   document.getElementById('leave').onclick = leave;
+  document.getElementById('snd').onclick = (e) => { setSfx(!sfxOn()); e.currentTarget.textContent = sfxOn() ? '🔊' : '🔇'; sfx('step'); };
   document.querySelectorAll('[data-cell]').forEach((el) => (el.onclick = () => {
     const bus = pickSpots();
     if (actorView().mine && g.step === 'pick' && g.pick?.kind === 'any') return act({ type: 'pick', cell: +el.dataset.pos });
@@ -501,10 +522,10 @@ function rentRows(i) {
     return rows.map(([n, v, on]) => `<tr class="${on && o ? 'on' : ''}"><td>${n}</td><td>${$(v)}</td></tr>`).join('') + `<tr><td class="muted">Обновление</td><td class="muted">${$(c.up)}</td></tr>`;
   }
   if (c.kind === 'store') return [1, 2, 3, 4].map((n) => `<tr><td>Магазинов у владельца: ${n}</td><td>${$(STORE_RENT[n])}</td></tr>`).join('');
-  if (c.kind === 'service') return `<tr><td>Один сервис</td><td>кубики x4</td></tr><tr><td>Оба сервиса</td><td>кубики x10</td></tr>`;
+  if (c.kind === 'service') return `<tr><td>Один сервис</td><td>кубики x40</td></tr><tr><td>Оба сервиса</td><td>кубики x100</td></tr>`;
   return '';
 }
-const CELL_TEXT = { start: 'Проходишь - получаешь $200.', chest: 'Тяни карточку «Раздача».', chance: 'Тяни карточку «Патч».', jail: 'Здесь сидят в бане. Если просто попал - ты в гостях.', free: 'Отдых, ничего не происходит.', gotojail: 'Отправляйся в бан.' };
+const CELL_TEXT = { start: 'Проходишь - получаешь $2000.', chest: 'Тяни карточку «Раздача».', chance: 'Тяни карточку «Патч».', jail: 'Здесь сидят в бане. Если просто попал - ты в гостях.', free: 'Отдых, ничего не происходит.', gotojail: 'Отправляйся в бан.' };
 
 function cellDlg() {
   const g = S.g, i = S.dlg.cell, c = BOARD[i], o = g.own[i];
@@ -570,15 +591,15 @@ function tradeDlg() {
   if (!them) return closeDlg();
   const list = (pid, side) => ownedOf(pid).sort((a, b) => a - b).map((c) => { const ok = tradable(c), on = t[side].cells.includes(c); const col = BOARD[c].group ? GROUPS[BOARD[c].group].color : '#3a3f48'; return `<div class="tcell ${on ? 'on' : ''} ${ok ? '' : 'no'}" data-s="${side}" data-c="${c}" style="--g:${col}"><span class="sw"></span>${gameIcon(c)}<span class="grow">${esc(BOARD[c].name)}${g.own[c].mort ? ' <span class="muted">(залог)</span>' : ''}</span></div>`; }).join('') || '<div class="muted">нет игр</div>';
   modal(`<div class="hd"><h2>Сделка с ${esc(them.name)}</h2><div class="muted">Отметь, что отдаёшь и что хочешь получить.</div></div><div class="bd">
-    <div class="trade"><div><h3>Ты отдаёшь</h3>${list(me.id, 'give')}<label class="f">Деньги (есть ${$(me.money)})<input type="number" min="0" max="${me.money}" step="10" id="gm" value="${t.give.money || ''}" placeholder="0"></label>${me.unjail ? `<label class="row" style="font-size:13px"><input type="checkbox" id="gu" style="width:auto" ${t.give.unjail ? 'checked' : ''}> «Разбан»</label>` : ''}</div>
-    <div><h3>${esc(them.name)} отдаёт</h3>${list(them.id, 'get')}<label class="f">Деньги (есть ${$(them.money)})<input type="number" min="0" max="${them.money}" step="10" id="tm2" value="${t.get.money || ''}" placeholder="0"></label>${them.unjail ? `<label class="row" style="font-size:13px"><input type="checkbox" id="tu" style="width:auto" ${t.get.unjail ? 'checked' : ''}> «Разбан»</label>` : ''}</div></div>
+    <div class="trade"><div><h3>Ты отдаёшь</h3>${list(me.id, 'give')}<label class="f">Деньги (есть ${$(me.money)})<input type="number" min="0" max="${me.money}" step="100" id="gm" value="${t.give.money || ''}" placeholder="0"></label>${me.unjail ? `<label class="row" style="font-size:13px"><input type="checkbox" id="gu" style="width:auto" ${t.give.unjail ? 'checked' : ''}> «Разбан»</label>` : ''}</div>
+    <div><h3>${esc(them.name)} отдаёт</h3>${list(them.id, 'get')}<label class="f">Деньги (есть ${$(them.money)})<input type="number" min="0" max="${them.money}" step="100" id="tm2" value="${t.get.money || ''}" placeholder="0"></label>${them.unjail ? `<label class="row" style="font-size:13px"><input type="checkbox" id="tu" style="width:auto" ${t.get.unjail ? 'checked' : ''}> «Разбан»</label>` : ''}</div></div>
     <div class="tval" id="tv"></div>
     <div class="btnrow"><button class="ghost" id="cl">Отмена</button><button class="acc" id="go">Предложить</button></div></div>`, (r) => {
     r.querySelector('#cl').onclick = closeDlg;
     const gm = r.querySelector('#gm'), tm = r.querySelector('#tm2');
     // правила сделки (как на сервере): деньги с одной стороны, разница не больше чем в 2 раза
     const read = () => { t.give.money = Math.max(0, +gm.value | 0); t.get.money = Math.max(0, +tm.value | 0); t.give.unjail = r.querySelector('#gu')?.checked ? 1 : 0; t.get.unjail = r.querySelector('#tu')?.checked ? 1 : 0; };
-    const val = (x) => x.cells.reduce((a, c) => a + BOARD[c].price, 0) + x.money + x.unjail * 50;
+    const val = (x) => x.cells.reduce((a, c) => a + BOARD[c].price, 0) + x.money + x.unjail * 500;
     const upd = () => {
       read();
       tm.disabled = t.give.money > 0; gm.disabled = t.get.money > 0;
@@ -617,8 +638,8 @@ function auctionDlg() {
   const step = (n) => a.high + n;
   const col = c.group ? GROUPS[c.group].color : '#3a3f48';
   modal(`<div class="ccard auc"><div class="head" style="--g:${col}">${gameIcon(a.cell, true)}<div class="grow"><h2>Аукцион</h2><div>${esc(c.name)} · цена ${$(c.price)}</div></div><div class="timer" id="auct"></div></div>
-    <div class="bd"><div class="big money">${a.by ? $(a.high) : 'нет ставок'}</div><div class="who">${a.seller ? `продаёт ${esc(pname(a.seller))} · ` : ''}${a.by ? 'лидер: ' + esc(pname(a.by)) : 'ставка от ' + $(a.high + 10)}${a.out.length ? ' · пас: ' + a.out.map(pname).map(esc).join(', ') : ''}</div>
-    ${can ? `<div class="btnrow" style="justify-content:center">${[10, 50, 100].map((n) => `<button class="acc" data-b="${step(n)}" ${step(n) > me.money || lead ? 'disabled' : ''}>+${n}</button>`).join('')}<button class="ghost" data-b="0" ${lead ? 'disabled' : ''}>Пас</button></div>` : `<p class="muted" style="text-align:center">${me?.out ? 'Ты выбыл' : 'Ты спасовал'}</p>`}
+    <div class="bd"><div class="big money">${a.by ? $(a.high) : 'нет ставок'}</div><div class="who">${a.seller ? `продаёт ${esc(pname(a.seller))} · ` : ''}${a.by ? 'лидер: ' + esc(pname(a.by)) : 'ставка от ' + $(a.high + 100)}${a.out.length ? ' · пас: ' + a.out.map(pname).map(esc).join(', ') : ''}</div>
+    ${can ? `<div class="btnrow" style="justify-content:center">${[100, 500, 1000].map((n) => `<button class="acc" data-b="${step(n)}" ${step(n) > me.money || lead ? 'disabled' : ''}>+${n}</button>`).join('')}<button class="ghost" data-b="0" ${lead ? 'disabled' : ''}>Пас</button></div>` : `<p class="muted" style="text-align:center">${me?.out ? 'Ты выбыл' : 'Ты спасовал'}</p>`}
     </div></div>`, (r) => {
     r.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => send({ type: 'bid', amount: +b.dataset.b })));
   });

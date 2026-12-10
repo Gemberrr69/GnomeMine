@@ -175,7 +175,7 @@ export class IzdatelRoom extends DurableObject {
       if (s.testMode && this.botPending()) {
         // боты ждут, пока у людей докатятся кубики и дойдёт фишка (кроме быстрых прогонов)
         const d = s.botDelay || 700, ld = d >= 300 ? s.log.findLast?.((l) => l.dice) : null;
-        const want = ld ? ld.ts + 2400 : 0;
+        const want = ld ? ld.ts + 1500 + ((+ld.dice[0] || 0) + (+ld.dice[1] || 0)) * 280 : 0; // бросок 1,1 с + шаги фишки по 0,28 с
         this.botAt = this.botAt > now ? Math.max(this.botAt, want) : Math.max(now + d, want); t.push(this.botAt);
       }
       const a = s.players[this.actor()];

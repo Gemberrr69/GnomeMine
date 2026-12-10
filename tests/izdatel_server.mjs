@@ -10,7 +10,7 @@ await new Promise((res) => (ws.onopen = res));
 const send = (o) => ws.send(JSON.stringify(o));
 send({ type: 'join', token: 'izd-host', name: 'Хост', key: r.invite });
 await sleep(400);
-send({ type: 'settings', testMode: true, botDelay: 40, turnTime: 60, startMoney: 1500 });
+send({ type: 'settings', testMode: true, botDelay: 40, turnTime: 60, startMoney: 15000 });
 send({ type: 'addBot' }); send({ type: 'addBot' });
 await sleep(400);
 const list = await (await fetch(BASE + '/api/izdatel/rooms')).json();

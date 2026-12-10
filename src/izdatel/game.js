@@ -5,10 +5,10 @@ import { BOARD, GROUPS, CHANCE, CHEST, JAIL, STORE_RENT } from '../../public/izd
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 export const TURN_TIMES = [0, 60, 90, 120];
-export const START_MONEY = [1000, 1500, 2000];
-export const JAIL_FINE = 50;
-export const PASS_START = 200;
-export const AUCTION_STEP = 10;
+export const START_MONEY = [10000, 15000, 20000] // все деньги x10 (просьба автора);
+export const JAIL_FINE = 500;
+export const PASS_START = 2000;
+export const AUCTION_STEP = 100;
 export const AUCTION_MS = 15000;
 // режимы (по мотивам вариантов онлайн-монополии): обычная, быстрая (третий кубик), расклад (всё уже роздано),
 // перестановка (игры перемешаны, обновлять можно без жанра), ретро (без аукционов и сюжетных карточек)
@@ -45,11 +45,11 @@ export const mortValue = (c) => Math.floor(BOARD[c].price / 2);
 export const unmortCost = (c) => Math.ceil(BOARD[c].price * 0.55);
 
 export function newGame(st) {
-  st.startMoney = START_MONEY.includes(st.startMoney) ? st.startMoney : 1500;
+  st.startMoney = START_MONEY.includes(st.startMoney) ? st.startMoney : 15000;
   if (!MODES.includes(st.mode)) st.mode = 'classic';
   st.teams = !!st.teams && st.players.length === 4;
   // в «Раскладе» денег хватает на свою долю поля, и на руках остаётся ~60% обычного старта
-  const cash = st.mode === 'deal' ? Math.round((BOARD.reduce((a, c) => a + (c.price || 0), 0) / st.players.length + st.startMoney * 0.6) / 10) * 10 : st.startMoney;
+  const cash = st.mode === 'deal' ? Math.round((BOARD.reduce((a, c) => a + (c.price || 0), 0) / st.players.length + st.startMoney * 0.6) / 100) * 100 : st.startMoney;
   for (const p of st.players) Object.assign(p, { money: cash, pos: 0, jail: 0, unjail: 0, out: false, unjailFrom: [] });
   st.own = {};
   st.round = 1;
@@ -186,7 +186,7 @@ export function rentFor(st, c, diceSum) {
   if (cell.kind === 'store') return STORE_RENT[ownedBy(st, o.by).filter((x) => BOARD[x].kind === 'store').length];
   if (cell.kind === 'service') {
     const n = ownedBy(st, o.by).filter((x) => BOARD[x].kind === 'service').length;
-    return (n >= 2 ? 10 : 4) * (diceSum || 7);
+    return (n >= 2 ? 100 : 40) * (diceSum || 7);
   }
   return 0;
 }
@@ -483,7 +483,7 @@ export function viewFor(st, token, connected) {
   return {
     type: 'state', game: 'izdatel', now: Date.now(),
     room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, invite: me ? st.inviteKey : null, max: MAX_PLAYERS },
-    settings: { turnTime: st.turnTime || 0, startMoney: st.startMoney || 1500, testMode: !!st.testMode, mode: st.mode || 'classic', teams: !!st.teams },
+    settings: { turnTime: st.turnTime || 0, startMoney: st.startMoney || 15000, testMode: !!st.testMode, mode: st.mode || 'classic', teams: !!st.teams },
     phase: st.phase, hostId: st.hostId, meId: me?.id || null,
     players: st.players.map((p) => ({
       id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.ctrl || null,
@@ -498,7 +498,7 @@ export function viewFor(st, token, connected) {
 }
 
 // ---- аукцион ----
-// ставка: amount >= high + 10 (первая от 10) и не больше своих денег; 0 - пас
+// ставка: amount >= high + AUCTION_STEP (первая от шага) и не больше своих денег; 0 - пас
 export function bid(st, pIdx, amount) {
   const a = st.auction;
   if (!a) return 'Аукциона нет';
