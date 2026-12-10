@@ -3,6 +3,7 @@ import { keepAlive, getJSON } from '../shared/net.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { RES, RES_NAME, COST, geo, DOTS } from './board.js';
 import { boardSVG, resIcon, viewBox, PCOL } from './draw.js';
+import { boardSVG as heroSVG } from './hero.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,7 +42,7 @@ async function loadRooms() {
   el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => joinFlow(b.dataset.c)));
 }
 const heroMap = { size: 'classic', hexes: [['field', 6], ['grove', 3], ['pit', 8], ['meadow', 4], ['rocks', 11], ['grove', 9], ['field', 5], ['waste', null], ['meadow', 10], ['rocks', 3], ['pit', 9], ['field', 4], ['meadow', 8], ['grove', 2], ['field', 10], ['rocks', 5], ['pit', 6], ['meadow', 11], ['grove', 12]].map(([land, num]) => ({ land, num })), ports: [], robber: 7 };
-const HERO = (sub) => { const vb = viewBox('classic', 0.2); return `<div class="hero"><svg viewBox="${vb.join(' ')}">${boardSVG({ map: heroMap, vert: { 10: { o: 'a', c: false }, 30: { o: 'b', c: true } }, road: { 14: 'a', 40: 'b' }, colorOf: (id) => (id === 'a' ? PCOL[0] : PCOL[1]) })}</svg><h1>Хлебный край</h1><p>${sub}</p></div>`; };
+const HERO = (sub) => { const vb = viewBox('classic', 0.2); return `<div class="hero"><svg viewBox="${vb.join(' ')}">${heroSVG({ map: heroMap, vert: { 10: { o: 'a', c: false }, 30: { o: 'b', c: true } }, road: { 14: 'a', 40: 'b' }, colorOf: (id) => (id === 'a' ? PCOL[0] : PCOL[1]) })}</svg><h1>Хлебный край</h1><p>${sub}</p></div>`; };
 function renderHome() {
   S.view = 'home';
   $app.innerHTML = `<div class="page">
