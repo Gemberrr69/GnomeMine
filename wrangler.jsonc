@@ -17,9 +17,10 @@
       { "name": "SPY", "class_name": "SpyRoom" },
       { "name": "WAVE", "class_name": "WaveRoom" },
       { "name": "KRAI", "class_name": "KraiRoom" },
+      { "name": "DELVE", "class_name": "DelveRoom" },
       { "name": "ACCOUNTS", "class_name": "Accounts" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }, { "tag": "v2", "new_sqlite_classes": ["Stats"] }, { "tag": "v3", "new_sqlite_classes": ["MonoRoom"] }, { "tag": "v4", "new_sqlite_classes": ["OtsekRoom"] }, { "tag": "v5", "new_sqlite_classes": ["ColorRoom"] }, { "tag": "v6", "new_sqlite_classes": ["IzdatelRoom"] }, { "tag": "v7", "new_sqlite_classes": ["AssocRoom"] }, { "tag": "v8", "new_sqlite_classes": ["Accounts"] }, { "tag": "v9", "new_sqlite_classes": ["SpyRoom"] }, { "tag": "v10", "new_sqlite_classes": ["WaveRoom"] }, { "tag": "v11", "new_sqlite_classes": ["KraiRoom"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }, { "tag": "v2", "new_sqlite_classes": ["Stats"] }, { "tag": "v3", "new_sqlite_classes": ["MonoRoom"] }, { "tag": "v4", "new_sqlite_classes": ["OtsekRoom"] }, { "tag": "v5", "new_sqlite_classes": ["ColorRoom"] }, { "tag": "v6", "new_sqlite_classes": ["IzdatelRoom"] }, { "tag": "v7", "new_sqlite_classes": ["AssocRoom"] }, { "tag": "v8", "new_sqlite_classes": ["Accounts"] }, { "tag": "v9", "new_sqlite_classes": ["SpyRoom"] }, { "tag": "v10", "new_sqlite_classes": ["WaveRoom"] }, { "tag": "v11", "new_sqlite_classes": ["KraiRoom"] }, { "tag": "v12", "new_sqlite_classes": ["DelveRoom"] }],
   "observability": { "enabled": true }
 }
