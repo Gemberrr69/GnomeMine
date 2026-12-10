@@ -317,7 +317,7 @@ function onMotion(prev) {
   if (!prev) { S.diceTs = ld ? ld.ts : 0; S.fxq = []; S.busyUntil = 0; } // вход в комнату: старый бросок не показывать
   if (ld && ld.ts !== S.diceTs) {
     // новый бросок ждёт, пока докатится прошлый и дойдёт фишка, а не перебивает его
-    if (prev) { const t = Math.max(Date.now(), S.busyUntil || 0); (S.fxq ||= []).push({ t, v: ld.dice, rz: [0, 0, 0].map(() => Math.random() * 30 - 15) }); sfx('dice', t - Date.now()); }
+    if (prev) { const t = Math.max(Date.now(), S.busyUntil || 0); (S.fxq ||= []).push({ t, v: ld.dice, rz: [0, 0, 0].map(() => Math.random() * 30 - 15) }); sfx('dice', t - Date.now() + 250); }
     S.diceTs = ld.ts;
   }
   const last = S.fxq?.[S.fxq.length - 1];
