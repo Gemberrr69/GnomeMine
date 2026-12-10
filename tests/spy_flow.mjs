@@ -32,7 +32,7 @@ while (Date.now() - t0 < 90000) {
   seen.add(g.phase);
   if (g.phase === 'end') break;
   if (g.spies || (g.spy && g.word)) leak = true;
-  const key = g.phase + g.circle + g.asked + g.asker + g.target;
+  const key = g.phase + g.circle + g.asked + g.asker + g.target + g.lastSpy;
   if (done === key) continue;
   const spyId = g.puppets && (Object.keys(g.puppets).find((id) => g.puppets[id].spy) || g.meId);
   const as = (id, act) => (id === g.meId ? send(act) : send({ type: 'as', id, act }));
@@ -41,6 +41,7 @@ while (Date.now() - t0 < 90000) {
   if (g.phase === 'answer' && g.target !== g.meId) { done = key; as(g.target, { type: 'answer', text: 'Ответ' }); continue; }
   if (g.phase === 'call') { done = key; for (const p of alive) if (!p.done) as(p.id, { type: 'call', go: true }); continue; }
   if (g.phase === 'vote') { done = key; for (const p of alive) if (!p.done) as(p.id, { type: 'vote', target: p.id === spyId ? alive.find((q) => q.id !== spyId).id : spyId }); continue; }
+  if (g.phase === 'last') { done = key; const w = g.list.find((x) => x !== g.word) || g.list[0]; if (g.lastSpy === g.meId) send({ type: 'guess', word: w }); else as(g.lastSpy, { type: 'guess', word: w }); continue; }
   if (g.phase === 'ask' && g.asker === g.meId) { done = key; const t = g.players.find((p) => p.id !== g.meId && !g.out[p.id] && p.id !== g.prevAsker); send({ type: 'ask', target: t.id, text: 'Это едят?' }); }
   if (g.phase === 'answer' && g.target === g.meId) { done = key; send({ type: 'answer', text: 'Иногда' }); }
   if (g.phase === 'call' && g.myCall === undefined && !g.out[g.meId]) { done = key; send({ type: 'call', go: g.circle >= 2 }); }

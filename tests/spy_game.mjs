@@ -83,11 +83,27 @@ t('больше половины - голосование, таймаут окн
   assert.equal(st.phase, 'vote');
 });
 const toVote = (st) => { st.phase = 'vote'; st.votes = {}; st.deadline = Date.now() + 60000; };
-t('выгнали шпиона - мирные победили', () => {
-  const st = mk(4); rig(st, ['p3'], 'p0'); toVote(st);
-  for (const i of [0, 1, 2]) vote(st, P(st, i), { target: 'p3' });
-  vote(st, P(st, 3), { target: 'p0' });
-  assert.equal(st.phase, 'end'); assert.equal(st.result.win, 'civ'); assert.equal(st.result.why, 'caught');
+const voteOut = (st, spy) => { for (const p of st.players) if (!st.out[p.id]) vote(st, p, { target: p.id === spy ? st.players.find((q) => q.id !== spy && !st.out[q.id]).id : spy }); };
+t('выгнали шпиона - последняя догадка, ошибся - мирные победили', () => {
+  const st = mk(4); rig(st, ['p3'], 'p0'); toVote(st); voteOut(st, 'p3');
+  assert.equal(st.phase, 'last'); assert.deepEqual(pending(st), ['p3']); assert.ok(st.deadline);
+  assert.equal(viewFor(st, 't0', new Set()).lastSpy, 'p3');
+  assert.ok(guess(st, P(st, 0), { word: st.word })); // угадывает только выгнанный
+  const miss = st.list.find((w) => w !== st.word);
+  assert.equal(guess(st, P(st, 3), { word: miss }), null);
+  assert.equal(st.phase, 'end'); assert.equal(st.result.win, 'civ'); assert.equal(st.result.why, 'caught'); assert.equal(st.result.guessWord, miss);
+});
+t('выгнали шпиона - угадал слово - шпион победил', () => {
+  const st = mk(4); rig(st, ['p3'], 'p0'); toVote(st); voteOut(st, 'p3');
+  assert.equal(guess(st, P(st, 3), { word: st.word }), null);
+  assert.equal(st.result.win, 'spies'); assert.equal(st.result.why, 'lastGuess');
+});
+t('последняя догадка: таймаут, уход, офлайн - промах', () => {
+  for (const how of ['timeout', 'leave', 'afk']) {
+    const st = mk(4); rig(st, ['p3'], 'p0'); toVote(st); voteOut(st, 'p3');
+    if (how === 'timeout') timeout(st); else if (how === 'leave') removePlayer(st, 3); else autoAct(st, P(st, 3));
+    assert.equal(st.phase, 'end', how); assert.equal(st.result.win, 'civ', how);
+  }
 });
 t('выгнали мирного: «шпион победил»', () => {
   const st = mk(4); rig(st, ['p3'], 'p0'); toVote(st);
@@ -133,8 +149,8 @@ t('два шпиона: ошибся один - игра идёт', () => {
   guess(st, P(st, 7), { word: st.list.find((w) => w !== st.word) });
   assert.equal(st.phase, 'ask'); assert.equal(st.out.p7, 'guess');
   toVote(st);
-  for (let i = 0; i < 6; i++) vote(st, P(st, i), { target: 'p6' });
-  vote(st, P(st, 6), { target: 'p0' });
+  voteOut(st, 'p6'); assert.equal(st.phase, 'last');
+  guess(st, P(st, 6), { word: st.list.find((w) => w !== st.word) });
   assert.equal(st.result.win, 'civ');
 });
 t('текстом: вопрос и ответ обязательны, лента', () => {
@@ -159,6 +175,11 @@ t('ушёл шпион - мирные победили', () => {
   const st = mk(4); rig(st, ['p3'], 'p0');
   removePlayer(st, 3);
   assert.equal(st.result.win, 'civ');
+});
+t('два шпиона: первого выгнали и он ошибся - игра идёт', () => {
+  const st = mk(8, { extra: true }); rig(st, ['p6', 'p7'], 'p0'); toVote(st); voteOut(st, 'p6');
+  guess(st, P(st, 6), { word: st.list.find((w) => w !== st.word) });
+  assert.equal(st.phase, 'ask'); assert.equal(st.out.p6, 'voted'); assert.equal(st.lastSpy, null);
 });
 t('выбывший ничего не может', () => {
   const st = mk(5, { wrong: 'out' }); rig(st, ['p4'], 'p0');
@@ -186,6 +207,7 @@ t('что видит игрок', () => {
   assert.deepEqual(v1.myVote, undefined); assert.ok(v1.players.find((p) => p.id === 'p0').done);
   assert.equal(v1.spies, null); assert.ok(v1.players.every((p) => !('spy' in p))); assert.equal(v1.lastVote, null);
   removePlayer(st, 3);
+  assert.equal(st.phase, 'end');
   const end = viewFor(st, 't1', new Set());
   assert.deepEqual(end.spies, ['p3']); assert.equal(end.word, st.word);
 });

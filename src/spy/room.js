@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { accOf, accMap } from '../acc.js';
 // Комната «Шпиона» (Durable Object SpyRoom, binding SPY). Лобби - общий Lobby с именем 'spy'.
 import { newGame, ask, answer, call, vote, guess, timeout, autoAct, pending, viewFor, removePlayer, defaultSettings, MIN_PLAYERS, MAX_PLAYERS, SETS, ASK_MODES, WRONG } from './game.js';
-import { botAsk, botAnswer, botCall, botVote, botGuess } from './bot.js';
+import { botAsk, botAnswer, botCall, botVote, botGuess, botLast } from './bot.js';
 import { THEME_ORDER } from '../../public/spy/words.js';
 
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -123,6 +123,7 @@ export class SpyRoom extends DurableObject {
       const g = botGuess(s, p); if (g && ['ask', 'answer', 'call'].includes(ph)) { guess(s, p, g); break; }
       if (ph === 'ask') { ask(s, p, botAsk(s, p)); break; }
       if (ph === 'answer') { answer(s, p, botAnswer(s, p)); break; }
+      if (ph === 'last') { guess(s, p, botLast(s)); break; }
       if (ph === 'call') call(s, p, botCall(s, p));
       else if (ph === 'vote') vote(s, p, botVote(s, p));
     }
@@ -243,7 +244,7 @@ export class SpyRoom extends DurableObject {
       }
       case 'toLobby':
         if (!isHost) { err = 'Только создатель комнаты'; break; }
-        s.phase = 'lobby'; s.deadline = null; s.result = null; s.lastVote = null; s.out = {}; s.qa = [];
+        s.phase = 'lobby'; s.deadline = null; s.result = null; s.lastVote = null; s.lastMiss = null; s.lastSpy = null; s.out = {}; s.qa = [];
         s.players = s.players.filter((q) => q.virtual || this.conn().has(q.token));
         break;
       case 'ask': err = ask(s, p, { target: msg.target, text: clean(msg.text, 160) }); break;

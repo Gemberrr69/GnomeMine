@@ -1,6 +1,6 @@
 // Партии «Шпиона» ботами без сервера: node tests/spy_sim.mjs [игроков|0=3..10] [партий]
 import { newGame, ask, answer, call, vote, guess, timeout, pending, autoAct, removePlayer, viewFor, defaultSettings, alive } from '../src/spy/game.js';
-import { botAsk, botAnswer, botCall, botVote, botGuess } from '../src/spy/bot.js';
+import { botAsk, botAnswer, botCall, botVote, botGuess, botLast } from '../src/spy/bot.js';
 import { THEME_ORDER } from '../public/spy/words.js';
 
 const N = +(process.argv[2] ?? 0), G = +process.argv[3] || 300;
@@ -48,6 +48,7 @@ for (let g = 0; g < G; g++) {
     else if (st.phase === 'answer') e = answer(st, p, botAnswer(st, p));
     else if (st.phase === 'call') e = call(st, p, botCall(st, p));
     else if (st.phase === 'vote') e = vote(st, p, botVote(st, p));
+    else if (st.phase === 'last') e = guess(st, p, botLast(st));
     if (e) fail('ход', `${st.phase}: ${e}`);
     check(st, g);
   }

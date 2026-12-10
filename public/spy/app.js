@@ -21,7 +21,7 @@ const RULES = `<ul class="rules">
   <li>По очереди задаёте друг другу вопросы. Кто ответил, спрашивает следующим. Нельзя сразу спросить того, кто спросил тебя.</li>
   <li>Спрашивай так, чтобы свои поняли, что ты в теме, а шпион не догадался, о чём речь.</li>
   <li>Когда каждый спросил по разу, круг закончен: можно начать голосование. Если за него больше половины, голосуете за любого или пропускаете.</li>
-  <li>Игрок выбывает, только если за него больше половины голосов. Выгнали шпиона - мирные победили. Выгнали мирного - смотря по настройке: шпион победил или мирный выбывает.</li>
+  <li>Игрок выбывает, только если за него больше половины голосов. Выгнали шпиона - у него последняя попытка: выбрать слово из списка (40 с). Угадал - шпион победил, нет - мирные. Выгнали мирного - смотря по настройке: шпион победил или мирный выбывает.</li>
   <li>Шпион в любой момент может назвать слово из списка. Угадал - победил, ошибся - проиграл.</li>
   <li><b>Классика:</b> загадано место, у каждого мирного там своя роль. <b>Классика+:</b> слова из выбранных тем, без ролей.</li>
   <li><b>Extra</b> (от 7 игроков): два шпиона, которые не знают друг друга, и личные пометки на игроках.</li>
@@ -115,7 +115,7 @@ const iAmOut = () => isOut(S.g?.meId);
 const chatOn = () => S.g?.settings.chat !== false;
 const sleft = () => (S.g?.deadline ? Math.max(0, Math.ceil((S.g.deadline - (Date.now() + S.off)) / 1000)) : null);
 const tok = (id, sz = 20, menu = true) => pAv(pname(id), S.g?.acc?.[id], sz, { pid: menu ? id : null, ring: pcolor(id) });
-const LIVE = ['ask', 'answer', 'call', 'vote'];
+const LIVE = ['ask', 'answer', 'call', 'vote', 'last'];
 const live = () => LIVE.includes(S.g?.phase);
 
 document.addEventListener('change', (e) => { if (e.target.matches?.('select, input[type=checkbox], input[type=radio]')) e.target.blur(); });
@@ -139,7 +139,8 @@ function onMsg(m) {
   const stepKey = (g) => g ? [g.phase, g.circle, g.asked, g.asker, g.target].join('|') : '';
   const stepChanged = stepKey(prev) !== stepKey(m);
   if (stepChanged) { S.pickT = null; if (prev?.phase !== m.phase && m.phase !== 'end') document.getElementById('modal').innerHTML = ''; }
-  if (prev && stepChanged && ((m.phase === 'ask' && m.asker === m.meId) || (m.phase === 'answer' && m.target === m.meId) || (m.phase !== prev.phase && (m.phase === 'call' || m.phase === 'vote')))) buzz();
+  if (stepChanged && m.phase === 'last' && m.lastSpy === m.meId) S.drawer = null; // список слов внизу, панель мешает
+  if (prev && stepChanged && ((m.phase === 'ask' && m.asker === m.meId) || (m.phase === 'answer' && m.target === m.meId) || (m.phase !== prev.phase && (m.phase === 'call' || m.phase === 'vote')) || (m.phase === 'last' && m.lastSpy === m.meId))) buzz();
   const ae = document.activeElement;
   if (!stepChanged && ae && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ae.tagName) && ae.closest('#app, #modal')) return softUpdate();
   if (!stepChanged && document.querySelector('#modal .ov') && m.phase !== 'lobby') return softUpdate();
@@ -245,6 +246,7 @@ function bannerHTML() {
   if (g.phase === 'answer') return g.target === g.meId ? [`${a} спрашивает тебя`, true] : g.asker === g.meId ? [`Ты спрашиваешь: ${t}`, false] : [`${a} спрашивает: ${t}`, false];
   if (g.phase === 'call') return [`Круг ${g.circle} закончен. Голосуем?` + tm, g.myCall === undefined && !iAmOut()];
   if (g.phase === 'vote') return ['Голосование: кто шпион?' + tm, g.myVote === undefined && !iAmOut()];
+  if (g.phase === 'last') return g.lastSpy === g.meId ? ['Тебя вычислили! Угадай слово' + tm, true] : [`${esc(pname(g.lastSpy))} - шпион. Последняя попытка угадать слово` + tm, false];
   if (g.phase === 'end') return ['Дело закрыто', false];
   return ['', false];
 }
@@ -279,6 +281,10 @@ function waitText() { const g = S.g, al = g.players.filter((p) => !isOut(p.id));
 function bottomHTML() {
   const g = S.g, text = g.settings.ask === 'text', mine = g.meId;
   if (g.phase === 'end') return `<button class="pri big" id="res">Итоги</button>`;
+  if (g.phase === 'last') {
+    if (g.lastSpy !== mine) return `<div class="note">Угадает слово - шпион победил. Ошибётся - ${g.nSpies > 1 ? 'игра идёт дальше' : 'победа мирных'}.</div>`;
+    return `<div class="note">Угадал - победа. Не успел или ошибся - ${g.nSpies > 1 ? 'игра идёт дальше без тебя' : 'победа мирных'}.</div><div class="words last">${g.list.map((w) => `<button data-g="${esc(w)}">${esc(w)}</button>`).join('')}</div>`;
+  }
   if (iAmOut()) return `<div class="note">Ты выбыл${g.out[mine] === 'guess' ? ' (не угадал слово)' : ''}. Смотри, чем кончится.</div>`;
   if (g.phase === 'ask' && g.asker === mine) {
     const ts = g.players.filter((p) => p.id !== mine && !isOut(p.id));
@@ -341,6 +347,7 @@ function bindGame() {
   document.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => send({ type: 'call', go: b.dataset.call === '1' })));
   document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { const id = b.dataset.v; if (id) ask(`Голосуешь против <b>${esc(pname(id))}</b>?`, () => send({ type: 'vote', target: id })); else send({ type: 'vote', target: null }); }));
   if (q('res')) q('res').onclick = showResult;
+  document.querySelectorAll('.bottom [data-g]').forEach((b) => (b.onclick = () => ask(`Это <b>«${esc(b.dataset.g)}»</b>?`, () => send({ type: 'guess', word: b.dataset.g }))));
   if (S.drawer) bindDrawer();
 }
 
@@ -369,7 +376,7 @@ function bindDrawer() {
   document.querySelectorAll('[data-ctrl]').forEach((b) => (b.onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: b.dataset.ctrl })));
   document.querySelectorAll('[data-as]').forEach((b) => (b.onclick = () => {
     const [id, kind, v] = b.dataset.as.split(':');
-    const act = kind === 'ask' ? { type: 'ask', target: v, text: 'Вопрос от бота' } : kind === 'answer' ? { type: 'answer', text: 'Ответ бота' } : kind === 'call' ? { type: 'call', go: v === '1' } : { type: 'vote', target: v || null };
+    const act = kind === 'ask' ? { type: 'ask', target: v, text: 'Вопрос от бота' } : kind === 'answer' ? { type: 'answer', text: 'Ответ бота' } : kind === 'call' ? { type: 'call', go: v === '1' } : kind === 'last' ? { type: 'guess', word: v === 'ok' ? S.g.word : S.g.list.find((w) => w !== S.g.word) } : { type: 'vote', target: v || null };
     send({ type: 'as', id, act });
   }));
   const db = document.getElementById('db'); if (S.drawer === 'chat') db.scrollTop = db.scrollHeight;
@@ -381,10 +388,11 @@ function botsHTML() {
   const rows = bots.map((p) => {
     const pp = g.puppets?.[p.id] || {};
     let acts = '';
-    if (!self && !isOut(p.id)) {
+    if (!self && (!isOut(p.id) || g.lastSpy === p.id)) {
       if (g.phase === 'ask' && g.asker === p.id) acts = al.filter((x) => x.id !== p.id && x.id !== g.prevAsker).map((x) => `<button class="sm" data-as="${p.id}:ask:${x.id}">${esc(x.name)}</button>`).join('');
       else if (g.phase === 'answer' && g.target === p.id) acts = `<button class="sm" data-as="${p.id}:answer:">Ответить</button>`;
       else if (g.phase === 'call' && !p.done) acts = `<button class="sm" data-as="${p.id}:call:1">Голосовать</button><button class="sm" data-as="${p.id}:call:0">Дальше</button>`;
+      else if (g.phase === 'last' && g.lastSpy === p.id && g.word) acts = `<button class="sm" data-as="${p.id}:last:ok">Угадал</button><button class="sm" data-as="${p.id}:last:no">Ошибся</button>`;
       else if (g.phase === 'vote' && !p.done) acts = al.filter((x) => x.id !== p.id).map((x) => `<button class="sm" data-as="${p.id}:vote:${x.id}">${esc(x.name)}</button>`).join('') + `<button class="sm" data-as="${p.id}:vote:">Пропуск</button>`;
     }
     return `<div class="botrow"><div>${tok(p.id, 18, false)} <b>${esc(p.name)}</b>${pp.spy ? ' <span style="color:var(--red)">шпион</span>' : pp.role ? ` <span class="muted">${esc(pp.role)}</span>` : ''}${isOut(p.id) ? ' · выбыл' : p.done ? ' ✓' : ''}</div><div class="pcs">${acts}</div></div>`;
@@ -394,7 +402,8 @@ function botsHTML() {
 
 const WHY = {
   guess: (r) => `${esc(pname(r.by))} угадал слово.`, wrongGuess: (r) => `${esc(pname(r.by))} назвал «${esc(r.guessWord)}» и ошибся.`,
-  caught: () => 'Шпиона вычислили голосованием.', wrongVote: (r) => `Выгнали мирного: ${esc(pname(r.by))}.`,
+  caught: (r) => 'Шпиона вычислили голосованием' + (r.guessWord ? `, он назвал «${esc(r.guessWord)}» и ошибся.` : ' и он не угадал слово.'),
+  lastGuess: (r) => `${esc(pname(r.by))} вычислили, но он угадал слово.`, wrongVote: (r) => `Выгнали мирного: ${esc(pname(r.by))}.`,
   parity: () => 'Шпионов осталось не меньше, чем мирных.', left: (r) => `${esc(pname(r.by))} ушёл из игры.`,
 };
 function showResult() {

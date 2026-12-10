@@ -18,3 +18,5 @@ export function botGuess(st, p) {
   if (!st.spies.includes(p.id) || st.out[p.id] || Math.random() > 0.012) return null;
   return { word: Math.random() < 0.3 ? st.word : pick(st.list) };
 }
+// выгнанный шпион называет слово: иногда угадывает
+export const botLast = (st) => ({ word: Math.random() < 0.3 ? st.word : pick(st.list) });
