@@ -7,6 +7,7 @@ import { ColorRoom } from './color/room.js';
 import { IzdatelRoom } from './izdatel/room.js';
 import { AssocRoom } from './assoc/room.js';
 import { Accounts } from './accounts.js';
+import { adminAllowed } from './admin.js';
 export { Room, Lobby, Stats, MonoRoom, OtsekRoom, ColorRoom, IzdatelRoom, AssocRoom, Accounts };
 
 const OLD_HOST = 'gnome-mine.hurch.workers.dev';
@@ -39,6 +40,17 @@ export default {
     if (url.hostname === OLD_HOST && !p.startsWith('/api/') && req.method === 'GET') {
       url.hostname = NEW_HOST;
       return Response.redirect(url.toString(), 302);
+    }
+
+    // перенос данных между серверами (src/admin.js), только с ключом ADMIN_KEY
+    if (p === '/api/admin/sql') {
+      if (!adminAllowed(req, env)) return new Response('Not found', { status: 404 });
+      const obj = url.searchParams.get('obj');
+      const stub = obj === 'acc' ? env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main'))
+        : obj === 'stats' ? env.STATS.get(env.STATS.idFromName('main'))
+        : obj === 'monostats' ? env.STATS.get(env.STATS.idFromName('mono')) : null;
+      if (!stub) return new Response('bad obj', { status: 400 });
+      return stub.fetch('https://admin/admin-sql' + url.search, { method: req.method, body: req.method === 'POST' ? await req.text() : undefined });
     }
 
     // общий профиль игрока: /api/auth/register|login|logout, /api/me (GET/POST), /api/me/password, /api/avatar/ID

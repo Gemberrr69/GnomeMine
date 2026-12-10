@@ -26,6 +26,7 @@ git archive --format=tar.gz HEAD | "${SSH[@]}" "set -e
   fi
   rm -rf ~/ginger/old && { [ -d ~/ginger/site ] && mv ~/ginger/site ~/ginger/old || true; }
   mv ~/ginger/new ~/ginger/site
+  [ -f ~/ginger/.dev.vars ] && cp ~/ginger/.dev.vars ~/ginger/site/.dev.vars
   echo $SHA > ~/ginger/site/VERSION"
 
 if [[ "${1:-}" == "--setup" ]]; then

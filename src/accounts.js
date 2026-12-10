@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { adminSql } from './admin.js';
 
 // Общие профили игроков: вход по логину и паролю, ник и аватарка для всех игр.
 // Один экземпляр 'main'. Пароли - только PBKDF2-хэш с солью, токены входа - только SHA-256 хэш. IP не храним.
@@ -136,6 +137,7 @@ export class Accounts extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname, method = req.method;
+    if (p === '/admin-sql') return adminSql(this.sql, req); // ключ проверяет worker
     // картинка фона или витрины: тело - сами байты, ?slot=bg|s0..s5, ?del=1 - убрать
     if (p === '/media' && method === 'POST') {
       const s = await this.session(req);

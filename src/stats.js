@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { summarizeMono } from './mono/stats.js';
+import { adminSql } from './admin.js';
 
 // Статистика реальных матчей: раунды и партии хранятся в SQLite этого объекта
 export class Stats extends DurableObject {
@@ -13,6 +14,7 @@ export class Stats extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === '/admin-sql') return adminSql(this.sql, req); // ключ проверяет worker
     // Monochrome (экземпляр 'mono')
     if (url.pathname === '/mono/record' && req.method === 'POST') {
       const items = await req.json();
