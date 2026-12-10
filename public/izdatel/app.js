@@ -242,6 +242,7 @@ function pickSpots() {
   const g = S.g, av = actorView();
   if (!av.mine || g.step !== 'pick' || !g.pick) return null;
   const me = g.players.find((p) => p.id === av.id);
+  if (g.pick.kind === 'card') return Object.fromEntries(g.pick.opts.map((c) => [c, c])); // «Патч»: три клетки
   return g.pick.kind === 'any' ? null : Object.fromEntries(g.pick.opts.map((n) => [(me.pos + n) % 40, n]));
 }
 function cellHTML(pos) {
@@ -276,17 +277,38 @@ function placeTokens() {
   document.querySelectorAll('[data-tok]').forEach((el) => { const s = sp[el.dataset.tok]; if (s) { el.style.left = s[0] + '%'; el.style.top = s[1] + '%'; } });
 }
 const STEP_MS = 280, THROW_MS = 1100; // шаг фишки медленнее, чтобы было видно путь
+const CARD_PAUSE = 900; // постоять на карточке, прежде чем идти дальше
+const goal = (p) => (S.way?.[p.id] != null ? S.way[p.id] : p.pos);
+const stepMs = (n) => (n > 12 ? 130 : STEP_MS); // длинный путь - быстрее
+// сколько ещё идти фишкам (мс), чтобы окна и звуки ждали конца хода
+function travelMs() {
+  let ms = 0;
+  for (const p of S.g.players) {
+    const cur = S.shown[p.id]; if (cur == null || p.out) continue;
+    const w = S.way?.[p.id];
+    const leg = (a, b) => { const f = (b - a + 40) % 40, back = (a - b + 40) % 40; return back > 0 && back <= 3 ? back * STEP_MS : f > 0 && f <= 30 ? f * stepMs(f) : 0; };
+    ms = Math.max(ms, w != null ? leg(cur, w) + CARD_PAUSE + leg(w, p.pos) : leg(cur, p.pos));
+  }
+  return ms;
+}
 function stepTick() {
   clearTimeout(S.stepT);
-  let moving = false;
+  let moving = false, pause = false, ms = STEP_MS;
   for (const p of S.g.players) {
     const cur = S.shown[p.id];
-    if (cur == null || p.out || cur === p.pos) continue;
-    const fwd = (p.pos - cur + 40) % 40;
-    S.shown[p.id] = fwd <= 12 ? (cur + 1) % 40 : p.pos; // ход по кубикам - шагом, переносы (бан, карточки) - сразу
+    if (cur == null || p.out) continue;
+    const to = goal(p);
+    if (cur === to) { if (S.way?.[p.id] != null) { delete S.way[p.id]; if (to !== p.pos) { pause = true; moving = true; } } continue; }
+    const fwd = (to - cur + 40) % 40, back = (cur - to + 40) % 40;
+    if (back <= 3) S.shown[p.id] = (cur + 39) % 40; // «Откатили патч» - назад
+    else if (fwd > 30 || (p.jail && to === p.pos && S.way?.[p.id] == null && to === 10)) S.shown[p.id] = to; // бан и прочее - сразу
+    else { S.shown[p.id] = (cur + 1) % 40; ms = Math.min(ms, stepMs(fwd)); }
     moving = true;
   }
-  if (moving) { placeTokens(); sfx('step'); S.stepT = setTimeout(stepTick, STEP_MS); }
+  if (!moving) return;
+  placeTokens();
+  if (pause) { S.stepT = setTimeout(stepTick, CARD_PAUSE); return; }
+  sfx('step'); S.stepT = setTimeout(stepTick, ms);
 }
 // новое состояние: запустить кубики, если в журнале новый бросок, и шаги фишек
 // звуки по новым записям журнала: покупка, оплата, доход, карточки, бан, ставки (после того как дойдёт фишка)
@@ -322,8 +344,10 @@ function onMotion(prev) {
   }
   const last = S.fxq?.[S.fxq.length - 1];
   if (last) wait = Math.max(0, last.t + THROW_MS - Date.now());
-  const steps = Math.max(0, ...g.players.map((p) => { const f = (p.pos - (S.shown[p.id] ?? p.pos) + 40) % 40; return f <= 12 ? f : 1; }));
-  S.busyUntil = Math.max(S.busyUntil || 0, Date.now() + wait + steps * STEP_MS);
+  // новая карточка: фишка сначала дойдёт до её клетки
+  if (!prev) S.cardN = Math.max(0, ...g.log.map((l) => l.n || 0));
+  for (const l of g.log) if (l.card && l.at != null && l.pid && (l.n || 0) > (S.cardN || 0)) { (S.way ||= {})[l.pid] = l.at; S.cardN = l.n; }
+  S.busyUntil = Math.max(S.busyUntil || 0, Date.now() + wait + travelMs());
   clearTimeout(S.stepT); S.stepT = setTimeout(stepTick, wait);
 }
 
@@ -370,6 +394,7 @@ function promptHTML() {
       acts = `<button class="acc" data-a="buy" ${meP.money < c.price ? 'disabled' : ''}>Купить за ${$(c.price)}</button><button data-a="decline">На аукцион</button>`;
     } else if (g.step === 'pick' && g.pick) {
       if (g.pick.kind === 'any') { t = `${who}Трипл!`; sub = 'Нажми на любую клетку поля - туда и пойдёшь. Не выберешь - на «Релиз».'; }
+      else if (g.pick.kind === 'card') { t = `${who}Куда идти?`; sub = 'Выбери одну из трёх клеток, они подсвечены на поле. Фишка пойдёт туда пешком.'; acts = g.pick.opts.map((c, k) => `<button class="${k === 0 ? 'acc' : ''}" data-pk="${c}" data-n="${c}">${esc(BOARD[L(c)].name)}</button>`).join(''); }
       else { t = `${who}Автобус`; sub = 'На сколько клеток идти? Варианты подсвечены на поле.'; acts = g.pick.opts.map((n) => `<button class="${n === Math.max(...g.pick.opts) ? 'acc' : ''}" data-pk="${(meP.pos + n) % 40}" data-n="${n}">На ${n}</button>`).join(''); }
     } else if (g.step === 'done') { t = `${who}Ход сделан`; }
   } else return `<div class="pill" style="--c:${pcolor(cur?.id)}">Ходит ${esc(cur?.name || '')}</div>`;

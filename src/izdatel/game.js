@@ -124,7 +124,7 @@ function newRound(st) {
 // после покупки/аукциона/оплаты: ещё бросок за дубль или можно заканчивать ход
 function settle(st) {
   if (st.phase !== 'playing') return;
-  if (st.auction || st.debt || st.step === 'buy') return;
+  if (st.auction || st.debt || st.step === 'buy' || st.step === 'pick') return;
   const p = st.players[st.turn];
   if (st.m1 && !p.out && !p.jail) { // «Хайп»: в конце хода - на ближайшую свободную игру
     st.m1 = false;
@@ -132,7 +132,7 @@ function settle(st) {
     if (to != null) {
       log(st, `${p.name}: хайп переносит на ${BOARD[cellAt(st, to)].name}.`);
       st.step = null; moveTo(st, p, to);
-      if (st.step === 'buy' || st.debt || st.auction || st.phase !== 'playing') return;
+      if (st.step === 'buy' || st.step === 'pick' || st.debt || st.auction || st.phase !== 'playing') return;
     }
   }
   st.step = st.again && !p.out && !p.jail ? 'roll' : 'done';
@@ -228,10 +228,15 @@ function drawCard(st, p, kind) {
   const card = CARD[id];
   if (st.mode === 'retro' && card.do.type !== 'money') { deck.push(id); return; }
   if (card.do.type !== 'unjail') deck.push(id); // «Разбан» возвращается в колоду, когда его используют
-  log(st, `${p.name}, ${kind === 'chance' ? 'Патч' : 'Раздача'}: ${card.text}`, { card: id });
+  log(st, `${p.name}, ${kind === 'chance' ? 'Патч' : 'Раздача'}: ${card.text}`, { card: id, at: p.pos, pid: p.id }); // at: клиент сначала доводит фишку до карточки
   const d = card.do;
   if (d.type === 'money') { if (d.amount > 0) p.money += d.amount; else charge(st, p, -d.amount); }
   else if (d.type === 'move') moveTo(st, p, d.to ? posOf(st, d.to) : 0);
+  else if (d.type === 'pick3') { // три случайные клетки поля на выбор, туда фишка идёт пешком
+    const opts = [];
+    while (opts.length < 3) { const c = Math.floor(Math.random() * 40); if (c !== p.pos && !opts.includes(c)) opts.push(c); }
+    st.step = 'pick'; st.pick = { kind: 'card', opts };
+  }
   else if (d.type === 'moveBy') moveTo(st, p, (p.pos + d.n + 40) % 40, false);
   else if (d.type === 'jail') toJail(st, p);
   else if (d.type === 'unjail') { p.unjail++; (p.unjailFrom ||= []).push(id); }
@@ -241,6 +246,11 @@ function drawCard(st, p, kind) {
     charge(st, p, sum);
   } else if (d.type === 'each') {
     for (const q of alive(st)) if (q !== p) { const x = Math.min(q.money, d.amount); q.money -= x; p.money += x; }
+  } else if (d.type === 'payEach') { // платишь каждому, не хватает - долг на всю сумму
+    const others = alive(st).filter((q) => q !== p);
+    const sum = d.amount * others.length;
+    if (p.money >= sum) for (const q of others) { p.money -= d.amount; q.money += d.amount; }
+    else charge(st, p, sum);
   }
 }
 
@@ -301,6 +311,7 @@ export function pick(st, pIdx, v) {
   v = Math.floor(Number(v));
   let to;
   if (st.pick.kind === 'any') { if (!(v >= 0 && v < 40)) return 'Такой клетки нет'; to = v; }
+  else if (st.pick.kind === 'card') { if (!st.pick.opts.includes(v)) return 'Туда идти нельзя'; to = v; }
   else { if (!st.pick.opts.includes(v)) return 'Так идти нельзя'; to = (p.pos + v) % 40; }
   st.pick = null; st.step = null;
   moveTo(st, p, to);

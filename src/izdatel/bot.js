@@ -44,6 +44,7 @@ function spotScore(st, p, pos) {
 }
 // трипл - лучшая клетка поля (или «Релиз»), автобус - лучший из вариантов шага
 function choosePick(st, p) {
+  if (st.pick.kind === 'card') return st.pick.opts.reduce((b, c) => (spotScore(st, p, c) > spotScore(st, p, b) ? c : b), st.pick.opts[0]);
   if (st.pick.kind === 'bus') return st.pick.opts.reduce((b, n) => (spotScore(st, p, (p.pos + n) % 40) > spotScore(st, p, (p.pos + b) % 40) ? n : b), st.pick.opts[st.pick.opts.length - 1]);
   let best = 0, score = 50; // «Релиз» - +200
   for (let pos = 1; pos < 40; pos++) { const sc = spotScore(st, p, pos); if (sc > score) { score = sc; best = pos; } }

@@ -410,5 +410,24 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   eq([st.turn, st.step], [1, 'roll'], 'автоматически ходит следующий');
 }
 
+// «Патч»: выбор из трёх клеток, день рождения, мороженое
+{
+  const st = game(); P(st, 0).pos = 0;
+  st.chance = ['c1', 'c3', 'c4'];
+  G.roll(st, 0, [3, 4]); // клетка 7 - «Патч»
+  eq([st.step, st.pick?.kind, st.pick?.opts.length, P(st, 0).pos], ['pick', 'card', 3, 7], 'патч: выбор из трёх');
+  eq(st.log.findLast((l) => l.card)?.at, 7, 'в журнале клетка карточки');
+  bad(G.pick(st, 0, [...Array(40).keys()].find((c) => !st.pick.opts.includes(c))), 'чужая клетка нельзя');
+  const to = st.pick.opts[0];
+  ok(G.pick(st, 0, to), 'выбрал клетку');
+  eq([P(st, 0).pos, st.pick], [to, null], 'пошёл туда');
+  const s2 = game(); P(s2, 0).pos = 0; s2.chance = ['c3'];
+  G.roll(s2, 0, [3, 4]);
+  eq([P(s2, 0).money, P(s2, 1).money, P(s2, 2).money], [16000, 14500, 14500], 'день рождения: по 500');
+  const s3 = game(); P(s3, 0).pos = 0; s3.chance = ['c4'];
+  G.roll(s3, 0, [3, 4]);
+  eq([P(s3, 0).money, P(s3, 1).money, P(s3, 2).money], [14500, 15250, 15250], 'мороженое: по 250');
+}
+
 console.log(fails ? `ОШИБОК: ${fails}` : 'всё ок');
 process.exit(fails ? 1 : 0);

@@ -69,11 +69,11 @@ export const LEVEL_NAME = ['', 'DLC 1', 'DLC 2', 'DLC 3', 'Ремастер'];
 // «Патч» (шанс). Первая карточка - деньги (на неё опираются тесты).
 export const CHANCE = [
   { text: 'Хотфикс вышел вовремя. Игроки довольны: +500', do: { type: 'money', amount: 500 } },
-  { text: 'Срочный релиз: иди на «Релиз»', do: { type: 'move', to: 0 } },
-  { text: 'Едешь на выставку к Valve: иди на Deadlock', do: { type: 'move', to: 39 } },
-  { text: 'Обзор от стримера: иди на Twitch', do: { type: 'move', to: 28 } },
-  { text: 'Подписал эксклюзив: иди в Epic Games Store', do: { type: 'move', to: 15 } },
-  { text: 'Переезд на новый движок: иди на Elden Ring', do: { type: 'move', to: 26 } },
+  { text: 'Алгоритм Steam тебя заметил: выбери одну из трёх клеток и иди туда', do: { type: 'pick3' } },
+  { text: 'Едешь на выставку: выбери одну из трёх клеток и иди туда', do: { type: 'pick3' } },
+  { text: 'У тебя день рождения: каждый игрок дарит тебе по 500', do: { type: 'each', amount: 500 } },
+  { text: 'Купил друзьям мороженое: даёшь каждому игроку по 250', do: { type: 'payEach', amount: 250 } },
+  { text: 'Скидка 90% в честь годовщины: +700', do: { type: 'money', amount: 700 } },
   { text: 'Откатили патч: вернись на 3 клетки', do: { type: 'moveBy', n: -3 } },
   { text: 'Нашли читы в твоей игре: получи бан', do: { type: 'jail' } },
   { text: 'Модератор простил: карточка «Разбан»', do: { type: 'unjail' } },
@@ -83,7 +83,7 @@ export const CHANCE = [
   { text: 'Оплатил локализацию: -500', do: { type: 'money', amount: -500 } },
   { text: 'Выиграл геймджем: +1000', do: { type: 'money', amount: 1000 } },
   { text: 'Штраф за лутбоксы: -200', do: { type: 'money', amount: -200 } },
-  { text: 'Взял инди-грант: иди на The Binding of Isaac', do: { type: 'move', to: 1 } },
+  { text: 'Заказал пиццу всей команде на кранч: -300', do: { type: 'money', amount: -300 } },
 ].map((c, i) => ({ id: 'c' + i, ...c }));
 
 // «Раздача» (казна). Первая карточка - деньги.
