@@ -2,7 +2,7 @@
 // Выключатель хранится в localStorage izd_snd ('0' - без звука).
 const SET = {
   dice: [['dice-throw-1', 'dice-throw-2', 'dice-throw-3'], 0.9],
-  step: [['chip-lay-1', 'chip-lay-2', 'chip-lay-3'], 0.35],
+  step: [['chip-lay-1', 'chip-lay-2'], 0.35],
   buy: [['handleCoins'], 0.8],
   pay: [['chips-handle-1', 'chips-handle-3'], 0.8],
   gain: [['handleCoins2'], 0.8],

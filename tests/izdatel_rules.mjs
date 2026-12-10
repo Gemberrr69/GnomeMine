@@ -170,14 +170,15 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   eq([st.step, st.auction?.cell], ['auction', 3], 'аукцион начался');
   bad(G.bid(st, 1, 50), 'ставка меньше шага');
   bad(G.bid(st, 1, 50000), 'ставка больше денег');
-  ok(G.bid(st, 1, 100), 'ставка 100');
-  bad(G.bid(st, 2, 150), 'ставка не выше на 100');
-  ok(G.bid(st, 2, 400), 'ставка 400');
-  ok(G.bid(st, 0, 500), 'отказавшийся тоже торгуется');
+  bad(G.bid(st, 1, 500), 'ставка ниже цены клетки');
+  ok(G.bid(st, 1, 600), 'ставка 600 (цена клетки)');
+  bad(G.bid(st, 2, 650), 'ставка не выше на 100');
+  ok(G.bid(st, 2, 800), 'ставка 800');
+  ok(G.bid(st, 0, 900), 'отказавшийся тоже торгуется');
   G.auctionTick(st, Date.now() + 1000);
-  eq(st.auction?.high, 500, 'рано закрывать');
+  eq(st.auction?.high, 900, 'рано закрывать');
   G.auctionTick(st, st.auction.endsAt + 1);
-  eq([st.auction, st.own[3]?.by, P(st, 0).money, st.step], [null, 'p0', 14500, 'done'], 'клетка лучшему');
+  eq([st.auction, st.own[3]?.by, P(st, 0).money, st.step], [null, 'p0', 14100, 'done'], 'клетка лучшему');
   // без ставок - ничья, после дубля - ещё бросок
   const s2 = game(); P(s2, 0).pos = 0;
   G.roll(s2, 0, [3, 3]); // Hades (6)
@@ -187,10 +188,10 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   // все отказались - закрыт сразу
   const s3 = game(); P(s3, 0).pos = 0;
   G.roll(s3, 0, [1, 2]); G.decline(s3, 0);
-  ok(G.bid(s3, 1, 200), 'ставка');
+  ok(G.bid(s3, 1, 600), 'ставка');
   ok(G.bid(s3, 0, 0), 'пас');
   ok(G.bid(s3, 2, 0), 'пас 2');
-  eq([s3.auction, s3.own[3]?.by, P(s3, 1).money], [null, 'p1', 14800], 'все спасовали - продано сразу');
+  eq([s3.auction, s3.own[3]?.by, P(s3, 1).money], [null, 'p1', 14400], 'все спасовали - продано сразу');
 }
 
 // ---- сделки ----
@@ -252,11 +253,11 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   st.turn = 2; ok(G.propose(st, 2, { to: 'p0', give: { cells: [1], money: 0, unjail: 0 }, get: { cells: [], money: 400, unjail: 0 } }), 'p2 предлагает'); st.turn = 0;
   P(st, 0).pos = 4; G.roll(st, 0, [1, 1]); // Hades 6
   G.decline(st, 0);
-  G.bid(st, 2, 300);
+  G.bid(st, 2, 1100);
   G.removePlayer(st, 2);
   eq([P(st, 2).out, st.offers.p2, st.own[1], st.own[3]], [true, undefined, undefined, undefined], 'ушёл: всё ничьё, предложения убраны');
   eq(st.auction?.by, null, 'ставка ушедшего снята');
-  ok(G.bid(st, 1, 100), 'аукцион идёт');
+  ok(G.bid(st, 1, 1000), 'аукцион идёт');
   G.auctionTick(st, st.auction.endsAt + 1);
   eq(st.own[6]?.by, 'p1', 'аукцион закончился');
   // ушёл тот, чей ход

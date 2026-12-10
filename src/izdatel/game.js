@@ -329,7 +329,8 @@ export function decline(st, pIdx) {
   const p = st.players[pIdx];
   const ci = cellAt(st, p.pos);
   if (st.mode === 'retro') { log(st, `${p.name} не покупает ${BOARD[ci].name}.`); st.step = null; settle(st); return null; } // в ретро без аукционов
-  st.auction = { cell: ci, high: 0, by: null, endsAt: Date.now() + AUCTION_MS, out: [] };
+  const base = BOARD[ci].price - AUCTION_STEP; // первая ставка - от цены клетки
+  st.auction = { cell: ci, high: base, start: base, by: null, endsAt: Date.now() + AUCTION_MS, out: [] };
   st.step = 'auction';
   log(st, `${BOARD[ci].name} уходит с молотка.`, { sys: true, cell: ci });
   return null;
@@ -344,7 +345,7 @@ export function sellMort(st, pIdx, c) {
   if (!o || o.by !== p.id || p.out) return 'Это не твоё';
   if (!o.mort) return 'Выставлять можно только заложенную игру';
   const start = BOARD[c].price - mortValue(c);
-  st.auction = { cell: c, high: start - AUCTION_STEP, by: null, endsAt: Date.now() + AUCTION_MS, out: [p.id], seller: p.id, prevStep: st.step };
+  st.auction = { cell: c, high: start - AUCTION_STEP, start: start - AUCTION_STEP, by: null, endsAt: Date.now() + AUCTION_MS, out: [p.id], seller: p.id, prevStep: st.step };
   st.step = 'auction';
   log(st, `${p.name} выставляет заложенную ${BOARD[c].name} на торги от $${start}.`, { sys: true, cell: c });
   return null;
@@ -644,7 +645,7 @@ export function removePlayer(st, idx) {
   const other = st.debt && st.debt.pid !== p.id ? st.debt : null; // чужой долг остаётся
   if (other && other.to === p.id) other.to = null; // кредитор ушёл - платить банку
   const a = st.auction;
-  if (a && a.by === p.id) { a.by = null; a.high = 0; a.endsAt = Date.now() + AUCTION_MS; } // его ставка снята
+  if (a && a.by === p.id) { a.by = null; a.high = a.start ?? 0; a.endsAt = Date.now() + AUCTION_MS; } // его ставка снята
   st.debt = { pid: p.id, to: null, amount: 0 }; // банкротство перед банком
   bankrupt(st, idx);
   if (st.phase !== 'playing') return;

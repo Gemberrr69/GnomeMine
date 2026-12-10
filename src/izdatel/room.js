@@ -61,7 +61,7 @@ export class IzdatelRoom extends DurableObject {
         code: b.code, name: clean(b.name, 30) || 'Студия', isPublic: !!b.isPublic,
         pwHash: b.password ? await hashPw(b.code, b.password) : null, inviteKey: rid() + rid(),
         maxPlayers: MAXP, hostId: null, phase: 'lobby', players: [],
-        log: [], chat: [], emptySince: Date.now(), turnTime: 90, startMoney: 1500, banned: [],
+        log: [], chat: [], emptySince: Date.now(), turnTime: 90, startMoney: 15000, banned: [],
       };
       await this.save(); await this.schedule(); await this.report();
       return Response.json({ code: this.st.code, invite: this.st.inviteKey });

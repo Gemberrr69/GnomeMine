@@ -78,12 +78,12 @@ function develop(st, p) {
   return null;
 }
 
-// аукцион: платит до цены (x1.5, если жанр замкнётся), держит запас
+// аукцион (ставки от цены клетки): платит до цены (x1.5, если жанр замкнётся), держит запас
 export function botBid(st, i) {
   const a = st.auction, p = st.players[i];
   if (!a || !p || p.out || a.out.includes(p.id) || a.by === p.id) return null;
   const cell = BOARD[a.cell];
-  const worth = Math.floor(cell.price * (completes(st, a.cell, p.id) ? 1.5 : cell.group && groupCount(st, cell.group, p.id) ? 1.1 : 0.8));
+  const worth = Math.floor(cell.price * (completes(st, a.cell, p.id) ? 1.5 : cell.group && groupCount(st, cell.group, p.id) ? 1.1 : 1));
   const next = a.high + 100;
   if (next <= Math.min(worth, p.money - RESERVE / 2)) return { type: 'bid', amount: next };
   return { type: 'bid', amount: 0 };
