@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Caddy: /api/* -> wrangler dev (127.0.0.1:8787), остальное - статика /srv/ginger/public.
 # Выкладка сайта на сервер Oracle (см. CLAUDE.md, раздел «Выкладка»).
 #   bash tools/oracle_deploy.sh            - выложить закоммиченный HEAD
 #   bash tools/oracle_deploy.sh --setup    - первый раз: ещё и служба systemd + Caddy
@@ -27,7 +28,11 @@ git archive --format=tar.gz HEAD | "${SSH[@]}" "set -e
   rm -rf ~/ginger/old && { [ -d ~/ginger/site ] && mv ~/ginger/site ~/ginger/old || true; }
   mv ~/ginger/new ~/ginger/site
   [ -f ~/ginger/.dev.vars ] && cp ~/ginger/.dev.vars ~/ginger/site/.dev.vars
-  echo $SHA > ~/ginger/site/VERSION"
+  echo $SHA > ~/ginger/site/VERSION
+  # статику отдаёт сам Caddy из /srv/ginger/public (быстрее, чем через wrangler dev)
+  sudo rm -rf /srv/ginger/public.new && sudo mkdir -p /srv/ginger && sudo cp -r ~/ginger/site/public /srv/ginger/public.new
+  sudo rm -rf /srv/ginger/public.old && { [ -d /srv/ginger/public ] && sudo mv /srv/ginger/public /srv/ginger/public.old || true; }
+  sudo mv /srv/ginger/public.new /srv/ginger/public && sudo rm -rf /srv/ginger/public.old"
 
 if [[ "${1:-}" == "--setup" ]]; then
   "${SSH[@]}" "set -e
@@ -50,9 +55,21 @@ WantedBy=multi-user.target
 UNIT
   sudo tee /etc/caddy/Caddyfile >/dev/null <<CADDY
 $DOMAIN {
-  encode gzip
-  reverse_proxy 127.0.0.1:8787 {
-    header_up CF-Connecting-IP {remote_host}
+  encode zstd gzip
+  # API и WebSocket - в воркер
+  handle /api/* {
+    reverse_proxy 127.0.0.1:8787 {
+      header_up CF-Connecting-IP {remote_host}
+    }
+  }
+  # остальное - статика из public/ (как assets у Cloudflare: /mono -> mono.html)
+  handle {
+    root * /srv/ginger/public
+    @media path *.webp *.png *.jpg *.gif *.svg *.ogg *.mp3 *.woff2
+    header @media Cache-Control \"public, max-age=86400\"
+    header -Server
+    try_files {path}.html {path} {path}/index.html
+    file_server
   }
 }
 CADDY
