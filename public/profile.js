@@ -230,31 +230,26 @@ function streaks(days) {
   return [cur, Math.max(best, cur)];
 }
 const level = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
-function heatHTML(days, W) {
+// квадратики активности: C столбцов x 5 строк, слева сверху самый старый день, справа снизу сегодня
+const HEAT_ROWS = 5;
+function heatHTML(days, C) {
   const end = new Date(); end.setHours(12, 0, 0, 0);
-  const start = new Date(end); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (W - 1) * 7); // понедельник W недель назад
-  let cols = '', months = '', lastM = -1;
-  for (let w = 0; w < W; w++) {
-    let cells = '';
-    for (let r = 0; r < 7; r++) {
-      const d = new Date(start); d.setDate(start.getDate() + w * 7 + r);
-      if (r === 0 && d.getMonth() !== lastM) { lastM = d.getMonth(); months += `<span style="grid-column:${w + 1}">${MONTHS[lastM]}</span>`; }
-      if (d > end) { cells += '<i class="fut"></i>'; continue; }
-      const k = dayKey(d), n = days.get(k) || 0;
-      cells += `<i class="l${level(n)} ${k === pickedDay ? 'pick' : ''}" data-d="${k}"></i>`;
-    }
-    cols += `<div class="wk">${cells}</div>`;
+  let cells = '';
+  for (let i = C * HEAT_ROWS - 1; i >= 0; i--) {
+    const d = new Date(end); d.setDate(end.getDate() - i);
+    const k = dayKey(d);
+    cells += `<i class="l${level(days.get(k) || 0)}" data-d="${k}"></i>`;
   }
-  return `<div class="heat"><div class="dn"><span></span><span>пн</span><span></span><span>ср</span><span></span><span>пт</span><span></span></div>
-    <div class="hw"><div class="mo" style="grid-template-columns:repeat(${W},11px)">${months}</div><div class="grid">${cols}</div></div></div>`;
+  return `<div class="heat"><div class="grid" style="grid-template-columns:repeat(${C},minmax(0,1fr))">${cells}</div><div class="htip" id="htip" hidden></div></div>`;
 }
-function dayText(k) {
-  const rows = stats.rows.filter((r) => r[0] === k);
-  const d = new Date(k + 'T12:00:00');
-  const head = `${d.getDate()} ${MONTHS_G[d.getMonth()]}`;
-  if (!rows.length) return `${head}: не играл`;
-  const games = rows.reduce((a, r) => a + r[3], 0), rooms = rows.reduce((a, r) => a + r[2], 0);
-  return `${head}: ${games ? `${games} ${plural(games, 'партия', 'партии', 'партий')}` : `${rooms} ${plural(rooms, 'комната', 'комнаты', 'комнат')}`} · ${rows.map((r) => GAME_INFO[r[1]]?.[0] || r[1]).join(', ')}`;
+const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} ч${m % 60 ? ` ${m % 60} мин` : ''}` : `${m} мин`);
+// подсказка к дню: «3 партии | 1 ч 12 мин | 9 дек»
+function dayTip(k) {
+  const rows = stats.rows.filter((r) => r[0] === k), d = new Date(k + 'T12:00:00');
+  const date = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  if (!rows.length) return `Не играл | ${date}`;
+  const games = rows.reduce((a, r) => a + r[3], 0), mins = rows.reduce((a, r) => a + (r[5] || 0), 0);
+  return `${games} ${plural(games, 'партия', 'партии', 'партий')} | ${fmtMin(mins)} | ${date}`;
 }
 function donutHTML(parts, total, label) {
   const R = 52, C = 2 * Math.PI * R; let off = 0;
@@ -262,25 +257,38 @@ function donutHTML(parts, total, label) {
   return `<svg class="donut" viewBox="0 0 140 140" width="140" height="140"><circle r="${R}" cx="70" cy="70" fill="none" stroke="#2c2925" stroke-width="22"/>${segs}
     <text x="70" y="68" text-anchor="middle" class="dn1">${total}</text><text x="70" y="86" text-anchor="middle" class="dn2">${label}</text></svg>`;
 }
-// маленькая активность в шапке: последние недели квадратиками и серия дней, без акцента
+// активность в шапке: квадратики последних дней и серия дней
 function activityHTML() {
+  pickedDay = null; // после перерисовки подсказка закрыта
   const days = perDay(), [cur, best] = streaks(days);
-  const wide = innerWidth >= 900;
-  // на телефоне (до 600) серия строкой под квадратиками, им достаётся вся ширина
-  const W = Math.max(10, Math.min(24, Math.floor(((wide ? 460 : app.clientWidth - (innerWidth <= 600 ? 64 : 140))) / 14)));
-  return `<div class="mini">${heatHTML(days, W)}
+  const wide = innerWidth >= 900, phone = innerWidth <= 600;
+  // на ПК справа «Во что играет» (460) и серия дней (~100)
+  const room = wide ? Math.min(440, app.clientWidth - 460 - 24 - 40 - 110) : app.clientWidth - (phone ? 48 : 140);
+  const C = Math.max(10, Math.min(20, Math.floor((room + 4) / (phone ? 22 : 24))));
+  return `<div class="mini">${heatHTML(days, C)}
       <div class="streak" title="Лучшая серия: ${best}"><b>🔥 ${cur}</b><span>${plural(cur, 'день', 'дня', 'дней')} подряд</span></div></div>
-    <div class="muted dtxt" id="dtxt">${pickedDay ? esc(dayText(pickedDay)) : `Лучшая серия: ${best} ${plural(best, 'день', 'дня', 'дней')}`}</div>`;
+    <div class="muted dtxt">Лучшая серия: ${best} ${plural(best, 'день', 'дня', 'дней')}</div>`;
 }
+// «Во что играет»: по 6 игр на странице (2 столбца x 3 строки), стрелки листают, справа кольцо
+const G_PER = 6;
+let gPage = 0;
 function gamesHTML() {
-  const tot = stats.total || {}, list = Object.keys(GAME_INFO).map((g) => [g, tot[g] || { rooms: 0, games: 0, wins: 0, days: 0 }]);
-  const G = list.reduce((a, [, t]) => a + t.games, 0), Wn = list.reduce((a, [, t]) => a + t.wins, 0), Rm = list.reduce((a, [, t]) => a + t.rooms, 0);
+  const tot = stats.total || {}, list = Object.keys(GAME_INFO).map((g) => [g, tot[g] || { rooms: 0, games: 0, wins: 0, mins: 0, days: 0 }]);
+  const G = list.reduce((a, [, t]) => a + t.games, 0), Wn = list.reduce((a, [, t]) => a + t.wins, 0), Rm = list.reduce((a, [, t]) => a + t.rooms, 0), M = list.reduce((a, [, t]) => a + (t.mins || 0), 0);
   const byGames = G > 0;
   const parts = list.map(([g, t]) => [g, byGames ? t.games : t.rooms]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   if (!parts.length) return '<div class="gempty muted">Во что играешь - появится после первой игры.</div>';
-  return `<div class="games"><div class="glist"><div class="gh">Во что играет</div>${list.filter(([, t]) => t.rooms || t.games).sort((a, b) => b[1].games - a[1].games || b[1].rooms - a[1].rooms).map(([g, t]) => `<div class="gi"><i style="background:${GAME_INFO[g][1]}"></i><b>${GAME_INFO[g][0]}</b>
-      <span>${t.games} ${plural(t.games, 'партия', 'партии', 'партий')}${t.games ? ` · ${Math.round((t.wins / t.games) * 100)}% побед` : ''}</span></div>`).join('')}
-      <div class="muted gsum">${G} ${plural(G, 'партия', 'партии', 'партий')} · ${Wn} ${plural(Wn, 'победа', 'победы', 'побед')} · ${Rm} ${plural(Rm, 'комната', 'комнаты', 'комнат')}</div></div>
+  const shown = list.filter(([, t]) => t.rooms || t.games).sort((a, b) => b[1].games - a[1].games || b[1].rooms - a[1].rooms);
+  const pages = Math.ceil(shown.length / G_PER);
+  gPage = Math.min(Math.max(0, gPage), pages - 1);
+  const items = shown.slice(gPage * G_PER, (gPage + 1) * G_PER).map(([g, t]) => {
+    const tip = `${t.games} ${plural(t.games, 'партия', 'партии', 'партий')}${t.games ? `, ${Math.round((t.wins / t.games) * 100)}% побед` : ''}${t.mins ? `, ${fmtMin(t.mins)}` : ''}`;
+    return `<div class="gi" title="${esc(tip)}"><i style="background:${GAME_INFO[g][1]}"></i><b>${GAME_INFO[g][0]}</b><span>${byGames ? t.games : t.rooms}</span></div>`;
+  }).join('');
+  const nav = (d, ch) => (pages > 1 ? `<button class="gnav" data-gp="${d}" aria-label="${d < 0 ? 'Назад' : 'Дальше'}" ${(d < 0 ? gPage === 0 : gPage === pages - 1) ? 'disabled' : ''}>${ch}</button>` : '');
+  return `<div class="games"><div class="gwrap"><div class="gh">Во что играет</div>
+      <div class="gpage">${nav(-1, '‹')}<div class="glist">${items}</div>${nav(1, '›')}</div>
+      <div class="muted gsum">${G} ${plural(G, 'партия', 'партии', 'партий')} · ${Wn} ${plural(Wn, 'победа', 'победы', 'побед')}${M ? ` · ${fmtMin(M)} в играх` : ''}</div></div>
     ${donutHTML(parts, byGames ? G : Rm, byGames ? plural(G, 'партия', 'партии', 'партий') : plural(Rm, 'комната', 'комнаты', 'комнат'))}</div>`;
 }
 const loading = {};
@@ -294,11 +302,30 @@ async function loadFriends() {
   try { myFriends = await api('/api/me/friends'); dispatchEvent(new CustomEvent('gg-friends', { detail: myFriends })); } catch { myFriends = { friends: [], incoming: [], outgoing: [], rooms: [] }; }
   loading.f = 0; render();
 }
+function hideTip() {
+  pickedDay = null;
+  document.querySelectorAll('.heat .pick').forEach((x) => x.classList.remove('pick'));
+  const t = $('htip'); if (t) t.hidden = true;
+}
+let tipOff = false;
 function bindStats() {
-  document.querySelectorAll('.heat [data-d]').forEach((c) => (c.onclick = () => {
-    pickedDay = c.dataset.d;
-    document.querySelectorAll('.heat .pick').forEach((x) => x.classList.remove('pick')); c.classList.add('pick');
-    $('dtxt').textContent = dayText(pickedDay);
+  document.querySelectorAll('.heat [data-d]').forEach((c) => (c.onclick = (e) => {
+    e.stopPropagation();
+    if (pickedDay === c.dataset.d) return hideTip();
+    hideTip(); pickedDay = c.dataset.d; c.classList.add('pick');
+    const t = $('htip'), box = c.closest('.heat');
+    t.textContent = dayTip(pickedDay); t.hidden = false;
+    // над квадратиком, но не за краями блока
+    const x = c.offsetLeft + c.offsetWidth / 2 - t.offsetWidth / 2;
+    t.style.left = Math.max(0, Math.min(box.clientWidth - t.offsetWidth, x)) + 'px';
+    t.style.top = c.offsetTop - t.offsetHeight - 6 + 'px';
+  }));
+  // нажатие мимо квадратиков снимает выделение
+  if (!tipOff) { tipOff = true; document.addEventListener('click', (e) => { if (pickedDay && !e.target.closest('.htip')) hideTip(); }); }
+  document.querySelectorAll('[data-gp]').forEach((b) => (b.onclick = () => {
+    gPage += +b.dataset.gp;
+    const box = b.closest('.hright'); if (!box) return;
+    box.innerHTML = gamesHTML(); bindStats();
   }));
 }
 function bindOther() {

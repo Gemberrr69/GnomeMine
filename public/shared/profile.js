@@ -101,14 +101,39 @@ export function mountName(input, box = input?.closest('label') || input) {
 // ---------- активность для статистики профиля (только если вошёл) ----------
 const pad = (n) => String(n).padStart(2, '0');
 export const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-function act(game, kind, won) {
+function act(game, kind, won, mins, day = today()) {
   if (!profile()) return;
   fetch('/api/me/act', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
-    body: JSON.stringify({ game, kind, won: !!won, day: today() }) }).catch(() => {});
+    body: JSON.stringify({ game, kind, won: !!won, mins, day }) }).catch(() => {});
+}
+// время в игре: минута считается, если вкладка видна и комната присылала состояние за последние 5 минут.
+// Копим в localStorage, отправляем по 5 минут и при уходе со страницы.
+const TM = { game: null, last: 0, iv: 0 };
+function tmGet() { try { const t = JSON.parse(ls.get('gg_tm') || 'null'); return t && t.g && t.m > 0 ? t : null; } catch { return null; } }
+function flushTime() {
+  const t = tmGet(); if (!t) return;
+  ls.del('gg_tm'); act(t.g, 'time', false, Math.min(30, t.m), t.d);
+}
+function tickTime() {
+  if (!TM.game || document.hidden || Date.now() - TM.last > 5 * 60e3 || !profile()) return;
+  let t = tmGet();
+  if (t && (t.g !== TM.game || t.d !== today())) { flushTime(); t = null; }
+  t = t || { g: TM.game, d: today(), m: 0 };
+  t.m++; ls.set('gg_tm', JSON.stringify(t));
+  if (t.m >= 5) flushTime();
+}
+function trackTime(game) {
+  TM.game = game; TM.last = Date.now();
+  if (TM.iv) return;
+  flushTime(); // остаток с прошлого раза, если не успел уйти
+  TM.iv = setInterval(tickTime, 60e3);
+  addEventListener('pagehide', flushTime);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushTime(); });
 }
 // зашёл в комнату: считаем один раз в день на комнату
 export function entered(game, code) {
   if (!profile() || !code) return;
+  trackTime(game);
   const d = today(); let seen = {};
   try { seen = JSON.parse(ls.get('gg_seen') || '{}') || {}; } catch {}
   const k = game + ':' + code;

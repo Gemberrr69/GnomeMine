@@ -63,6 +63,13 @@ r = await call('/api/me/act', { game: 'mine', kind: 'game', day: '2001-01-01' },
 ok(r.s === 400, 'старая дата отклонена');
 r = await call('/api/me/stats', null, t1);
 ok(r.s === 200 && r.d.total.mine.games === 1 && r.d.total.mine.wins === 1 && r.d.total.mine.rooms === 1 && r.d.total.color.games === 1 && r.d.rows.length === 2, 'статистика сходится');
+// время в игре: минуты копятся по дням, больше 30 за раз не принимаются
+await call('/api/me/act', { game: 'mine', kind: 'time', mins: 7, day }, t1);
+await call('/api/me/act', { game: 'mine', kind: 'time', mins: 500, day }, t1);
+r = await call('/api/me/act', { game: 'mine', kind: 'time', mins: 0, day }, t1);
+ok(r.s === 400, 'пустое время отклонено');
+r = await call('/api/me/stats', null, t1);
+ok(r.d.total.mine.mins === 37 && r.d.rows.find((x) => x[1] === 'mine')[5] === 37 && r.d.total.mine.games === 1, 'время в игре по дням');
 // фон и витрина: тело - байты
 const pngBytes = Buffer.from(png.split(',')[1], 'base64');
 const gif = Buffer.from('47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b', 'hex');

@@ -70,6 +70,8 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS sessions (th TEXT PRIMARY KEY, uid TEXT, created INTEGER, seen INTEGER)`);
     // активность по дням (день - местная дата игрока): заходы в комнаты, сыгранные партии, победы
     this.sql.exec(`CREATE TABLE IF NOT EXISTS acts (uid TEXT, day TEXT, game TEXT, rooms INTEGER DEFAULT 0, games INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, PRIMARY KEY (uid, day, game))`);
+    // время в игре, минут (добавлено в декабре 2026)
+    if (!this.sql.exec(`PRAGMA table_info(acts)`).toArray().some((c) => c.name === 'mins')) this.sql.exec(`ALTER TABLE acts ADD COLUMN mins INTEGER DEFAULT 0`);
     // фон профиля (slot 'bg') и витрина ('s0'..'s5'): картинки и GIF
     this.sql.exec(`CREATE TABLE IF NOT EXISTS media (uid TEXT, slot TEXT, mime TEXT, data BLOB, v INTEGER, PRIMARY KEY (uid, slot))`);
     // друзья: строка a -> b, ok = 0 - заявка от a, ok = 1 - дружат (тогда есть и b -> a)
@@ -87,11 +89,11 @@ export class Accounts extends DurableObject {
     return { id: u.id, login: u.login, nick: u.nick, av: u.av || 0, since: u.created || 0, bg: bg ? bg.v : 0, banner: banner ? banner.v : 0, show };
   }
   stats(uid) {
-    // за последние 400 дней: [день, игра, комнат, партий, побед]
+    // за последние 400 дней: [день, игра, комнат, партий, побед, минут]
     const from = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
-    const rows = this.sql.exec('SELECT day, game, rooms, games, wins FROM acts WHERE uid = ? AND day >= ? ORDER BY day', uid, from).toArray().map((r) => [r.day, r.game, r.rooms, r.games, r.wins]);
-    const tot = this.sql.exec('SELECT game, SUM(rooms) AS rooms, SUM(games) AS games, SUM(wins) AS wins, COUNT(DISTINCT day) AS days FROM acts WHERE uid = ? GROUP BY game', uid).toArray();
-    return { rows, total: Object.fromEntries(tot.map((r) => [r.game, { rooms: r.rooms, games: r.games, wins: r.wins, days: r.days }])) };
+    const rows = this.sql.exec('SELECT day, game, rooms, games, wins, mins FROM acts WHERE uid = ? AND day >= ? ORDER BY day', uid, from).toArray().map((r) => [r.day, r.game, r.rooms, r.games, r.wins, r.mins || 0]);
+    const tot = this.sql.exec('SELECT game, SUM(rooms) AS rooms, SUM(games) AS games, SUM(wins) AS wins, SUM(mins) AS mins, COUNT(DISTINCT day) AS days FROM acts WHERE uid = ? GROUP BY game', uid).toArray();
+    return { rows, total: Object.fromEntries(tot.map((r) => [r.game, { rooms: r.rooms, games: r.games, wins: r.wins, mins: r.mins || 0, days: r.days }])) };
   }
   mini(u) { return { id: u.id, nick: u.nick, av: u.av || 0 }; }
   friendsOf(uid) {
@@ -236,15 +238,18 @@ export class Accounts extends DurableObject {
       return json(this.pub(this.user(u.id)));
     }
     if (p === '/act' && method === 'POST') {
-      const game = String(b.game || ''), kind = b.kind === 'game' ? 'game' : 'room', day = String(b.day || '');
+      const game = String(b.game || ''), kind = ['game', 'time'].includes(b.kind) ? b.kind : 'room', day = String(b.day || '');
       if (!GAMES.includes(game)) return fail('Нет такой игры');
       // местная дата игрока, но не дальше суток от UTC
       const t = Date.parse(day + 'T12:00:00Z');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !(Math.abs(t - Date.now()) < 1.6 * 864e5)) return fail('Странная дата');
       const won = kind === 'game' && b.won ? 1 : 0;
-      this.sql.exec(`INSERT INTO acts (uid, day, game, rooms, games, wins) VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT (uid, day, game) DO UPDATE SET rooms = rooms + excluded.rooms, games = games + excluded.games, wins = wins + excluded.wins`,
-      u.id, day, game, kind === 'room' ? 1 : 0, kind === 'game' ? 1 : 0, won);
+      // время в игре: клиент шлёт накопленные минуты, не больше 30 за раз
+      const mins = kind === 'time' ? Math.min(30, Math.max(0, Math.floor(+b.mins || 0))) : 0;
+      if (kind === 'time' && !mins) return fail('Нет минут');
+      this.sql.exec(`INSERT INTO acts (uid, day, game, rooms, games, wins, mins) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (uid, day, game) DO UPDATE SET rooms = rooms + excluded.rooms, games = games + excluded.games, wins = wins + excluded.wins, mins = mins + excluded.mins`,
+      u.id, day, game, kind === 'room' ? 1 : 0, kind === 'game' ? 1 : 0, won, mins);
       return json({ ok: true });
     }
     // друзья: список, заявки, комнаты друзей (живы ли комнаты, проверяет worker)
