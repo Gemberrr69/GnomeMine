@@ -50,6 +50,8 @@
   .spy .stamp { position: absolute; right: 16px; top: 18px; border: 3px solid #c8463b; color: #c8463b; font: 700 16px/1 'PT Sans Narrow', sans-serif; letter-spacing: 2px; padding: 5px 8px; transform: rotate(-9deg); border-radius: 3px; }
   .wave .pic { background: #f3eee4; color: #1f1d1a; position: relative; overflow: hidden; }
   .wave .pic svg { position: absolute; right: 12px; top: 14px; width: 130px; }
+  .krai .pic { background: #3d7795; color: #efe6d2; position: relative; overflow: hidden; }
+  .krai .pic svg { position: absolute; right: 14px; top: 10px; width: 120px; }
   .info { padding: 10px 14px 12px; background: #1b1917; display: flex; justify-content: space-between; gap: 10px; }
   .info span { color: #a39b8f; }
   .info i { font-style: normal; color: #6f685e; white-space: nowrap; }
@@ -93,6 +95,10 @@
     <div class="pic"><svg viewBox="0 0 220 122"><path d="M110 112L10 112A100 100 0 0 1 210 112Z" fill="#fffdf8"/><path d="M110 112L170.2 32.2A100 100 0 0 1 192.2 55.6Z" fill="#b8ddd3"/><path d="M110 112L177.8 38.5A100 100 0 0 1 187.9 49.1Z" fill="#1f8a7a"/><path d="M10 112A100 100 0 0 1 210 112Z" fill="none" stroke="#1f1d1a" stroke-width="3"/><line x1="110" y1="112" x2="168" y2="40" stroke="#ff5a3c" stroke-width="5" stroke-linecap="round"/><circle cx="110" cy="112" r="8" fill="#1f1d1a"/></svg><b>Шкала</b></div>
     <div class="info"><span>Ведущий знает точку на шкале и даёт подсказку. Угадай место</span><i>3-10</i></div>
   </a>
+  <a class="game krai" href="/krai">
+    <div class="pic"><svg viewBox="0 0 150 105"><polygon points="74.7,17.5 74.7,34.5 60.0,43.0 45.3,34.5 45.3,17.5 60.0,9.0" fill="#e8c25a" stroke="#efe6d2" stroke-width="2"/><polygon points="104.2,17.5 104.2,34.5 89.4,43.0 74.7,34.5 74.7,17.5 89.4,9.0" fill="#4c8a4a" stroke="#efe6d2" stroke-width="2"/><polygon points="60.0,43.0 60.0,60.0 45.3,68.5 30.6,60.0 30.6,43.0 45.3,34.5" fill="#c46a3f" stroke="#efe6d2" stroke-width="2"/><polygon points="89.4,43.0 89.4,60.0 74.7,68.5 60.0,60.0 60.0,43.0 74.7,34.5" fill="#a9cf6e" stroke="#efe6d2" stroke-width="2"/><polygon points="118.9,43.0 118.9,60.0 104.2,68.5 89.4,60.0 89.4,43.0 104.2,34.5" fill="#8d95a2" stroke="#efe6d2" stroke-width="2"/><polygon points="74.7,68.5 74.7,85.5 60.0,94.0 45.3,85.5 45.3,68.5 60.0,60.0" fill="#e8c25a" stroke="#efe6d2" stroke-width="2"/><polygon points="104.2,68.5 104.2,85.5 89.4,94.0 74.7,85.5 74.7,68.5 89.4,60.0" fill="#4c8a4a" stroke="#efe6d2" stroke-width="2"/><path d="M80 55l8-6 8 6v9h-16z" fill="#d6453d" stroke="#26302f" stroke-width="2"/></svg><b>Хлебный край</b></div>
+    <div class="info"><span>Ставь поселения у полей и рощ, собирай урожай по кубикам, торгуйся и строй</span><i>3-6</i></div>
+  </a>
   </div>
 </main>
 <script type="module">
@@ -100,7 +106,7 @@
   import { mountHeader } from '/shared/header.js';
   mountHeader();
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const GAME = { mine: 'Гномья шахта', mono: 'Monochrome', otsek: 'Шлюз', color: 'Colorist', izdatel: 'Издатель', assoc: 'Ассоциации', spy: 'Шпион', wave: 'Шкала' };
+  const GAME = { mine: 'Гномья шахта', mono: 'Monochrome', otsek: 'Шлюз', color: 'Colorist', izdatel: 'Издатель', assoc: 'Ассоциации', spy: 'Шпион', wave: 'Шкала', krai: 'Хлебный край' };
   // комнаты друзей «только для друзей»
   async function friendsRooms() {
     if (!profile()) return;

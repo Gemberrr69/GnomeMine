@@ -6,7 +6,7 @@ const app = $('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const backParam = new URLSearchParams(location.search).get('back') || '';
 const back = /^\/(?!\/)[^\s]*$/.test(backParam) ? backParam : '/';
-const GAMES = { '/mine': 'в шахту', '/mono': 'в Monochrome', '/otsek': 'в Шлюз', '/color': 'в Colorist', '/izdatel': 'в Издателя', '/assoc': 'в Ассоциации', '/spy': 'в Шпиона', '/wave': 'в Шкалу' };
+const GAMES = { '/mine': 'в шахту', '/mono': 'в Monochrome', '/otsek': 'в Шлюз', '/color': 'в Colorist', '/izdatel': 'в Издателя', '/assoc': 'в Ассоциации', '/spy': 'в Шпиона', '/wave': 'в Шкалу', '/krai': 'в Хлебный край' };
 const backName = back === '/' ? 'К играм' : 'Назад ' + (GAMES[back.split('?')[0]] || '');
 
 // рисованная аватарка в формате Colorist: штрихи {c, w, p:[x,y,...], e?} на листе 400x400
@@ -95,7 +95,7 @@ function bindGuest() {
 
 // ---------- свой профиль ----------
 function clrStrokes() { try { const a = JSON.parse(localStorage.getItem('clr_avatar') || 'null'); return Array.isArray(a) && a.length ? a : null; } catch { return null; } }
-const GAME_INFO = { mine: ['Гномья шахта', '#e2b25e'], mono: ['Monochrome', '#d9d6cf'], otsek: ['Шлюз', '#4aa3df'], color: ['Colorist', '#d4509b'], izdatel: ['Издатель', '#7bd88f'], assoc: ['Ассоциации', '#a28bc6'], spy: ['Шпион', '#c8463b'], wave: ['Шкала', '#f0b429'] };
+const GAME_INFO = { mine: ['Гномья шахта', '#e2b25e'], mono: ['Monochrome', '#d9d6cf'], otsek: ['Шлюз', '#4aa3df'], color: ['Colorist', '#d4509b'], izdatel: ['Издатель', '#7bd88f'], assoc: ['Ассоциации', '#a28bc6'], spy: ['Шпион', '#c8463b'], wave: ['Шкала', '#f0b429'], krai: ['Хлебный край', '#c9a227'] };
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const MONTHS_G = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const plural = (n, a, b, c) => { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; };
