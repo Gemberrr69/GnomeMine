@@ -52,6 +52,8 @@
   .wave .pic svg { position: absolute; right: 12px; top: 14px; width: 130px; }
   .krai .pic { background: #3d7795; color: #efe6d2; position: relative; overflow: hidden; }
   .krai .pic svg { position: absolute; right: 14px; top: 10px; width: 120px; }
+  .delve .pic { background: #262c33; color: #e9dfc9; position: relative; overflow: hidden; }
+  .delve .pic svg { position: absolute; right: 12px; top: 10px; width: 124px; }
   .info { padding: 10px 14px 12px; background: #1b1917; display: flex; justify-content: space-between; gap: 10px; }
   .info span { color: #a39b8f; }
   .info i { font-style: normal; color: #6f685e; white-space: nowrap; }
@@ -99,6 +101,10 @@
     <div class="pic"><svg viewBox="0 0 150 105"><polygon points="74.7,17.5 74.7,34.5 60.0,43.0 45.3,34.5 45.3,17.5 60.0,9.0" fill="#e8c25a" stroke="#efe6d2" stroke-width="2"/><polygon points="104.2,17.5 104.2,34.5 89.4,43.0 74.7,34.5 74.7,17.5 89.4,9.0" fill="#4c8a4a" stroke="#efe6d2" stroke-width="2"/><polygon points="60.0,43.0 60.0,60.0 45.3,68.5 30.6,60.0 30.6,43.0 45.3,34.5" fill="#c46a3f" stroke="#efe6d2" stroke-width="2"/><polygon points="89.4,43.0 89.4,60.0 74.7,68.5 60.0,60.0 60.0,43.0 74.7,34.5" fill="#a9cf6e" stroke="#efe6d2" stroke-width="2"/><polygon points="118.9,43.0 118.9,60.0 104.2,68.5 89.4,60.0 89.4,43.0 104.2,34.5" fill="#8d95a2" stroke="#efe6d2" stroke-width="2"/><polygon points="74.7,68.5 74.7,85.5 60.0,94.0 45.3,85.5 45.3,68.5 60.0,60.0" fill="#e8c25a" stroke="#efe6d2" stroke-width="2"/><polygon points="104.2,68.5 104.2,85.5 89.4,94.0 74.7,85.5 74.7,68.5 89.4,60.0" fill="#4c8a4a" stroke="#efe6d2" stroke-width="2"/><path d="M80 55l8-6 8 6v9h-16z" fill="#d6453d" stroke="#26302f" stroke-width="2"/></svg><b>Хлебный край</b></div>
     <div class="info"><span>Ставь поселения у полей и рощ, собирай урожай по кубикам, торгуйся и строй</span><i>3-6</i></div>
   </a>
+  <a class="game delve" href="/delve">
+    <div class="pic"><svg viewBox="0 0 124 92"><rect x="2" y="6" width="30" height="40" rx="3" fill="#3d4650"/><text x="17" y="22" font-size="11" font-weight="700" text-anchor="middle" fill="#f2c14e">9</text><ellipse cx="17" cy="34" rx="7" ry="3" fill="#f2c14e"/><rect x="34" y="20" width="30" height="40" rx="3" fill="#4a4042"/><path d="M49 28c2 5 7 7 7 14 0 5-3 8-7 8s-7-3-7-8c0-4 2-6 4-8 0 3 1 4 3 4-1-4 0-7 0-10z" fill="#e8892b"/><rect x="66" y="34" width="30" height="40" rx="3" fill="#4d4636" stroke="#f2c14e" stroke-width="2"/><path d="M71 64l-1-16 7 6 4-9 4 9 7-6-1 16z" fill="#f2c14e"/><rect x="98" y="48" width="24" height="40" rx="3" fill="#323a42"/></svg><b>Подземелья</b></div>
+    <div class="info"><span>Спускайся за сокровищами всё глубже или уходи с добычей, пока цел</span><i>3-8</i></div>
+  </a>
   </div>
 </main>
 <script type="module">
@@ -106,7 +112,7 @@
   import { mountHeader } from '/shared/header.js';
   mountHeader();
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const GAME = { mine: 'Гномья шахта', mono: 'Monochrome', otsek: 'Шлюз', color: 'Colorist', izdatel: 'Издатель', assoc: 'Ассоциации', spy: 'Шпион', wave: 'Шкала', krai: 'Хлебный край' };
+  const GAME = { mine: 'Гномья шахта', mono: 'Monochrome', otsek: 'Шлюз', color: 'Colorist', izdatel: 'Издатель', assoc: 'Ассоциации', spy: 'Шпион', wave: 'Шкала', krai: 'Хлебный край', delve: 'Подземелья' };
   // комнаты друзей «только для друзей»
   async function friendsRooms() {
     if (!profile()) return;
