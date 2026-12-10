@@ -230,7 +230,7 @@ function streaks(days) {
   return [cur, Math.max(best, cur)];
 }
 const level = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
-// квадратики активности: C столбцов x 5 строк, слева сверху самый старый день, справа снизу сегодня
+// квадратики активности: C столбцов по 5 дней сверху вниз, слева самый старый день, справа внизу сегодня
 const HEAT_ROWS = 5;
 function heatHTML(days, C) {
   const end = new Date(); end.setHours(12, 0, 0, 0);
@@ -240,16 +240,17 @@ function heatHTML(days, C) {
     const k = dayKey(d);
     cells += `<i class="l${level(days.get(k) || 0)}" data-d="${k}"></i>`;
   }
-  return `<div class="heat"><div class="grid" style="grid-template-columns:repeat(${C},minmax(0,1fr))">${cells}</div><div class="htip" id="htip" hidden></div></div>`;
+  return `<div class="heat"><div class="grid" style="grid-template-columns:repeat(${C},minmax(0,1fr));grid-template-rows:repeat(${HEAT_ROWS},auto);grid-auto-flow:column">${cells}</div><div class="htip" id="htip" hidden></div></div>`;
 }
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} ч${m % 60 ? ` ${m % 60} мин` : ''}` : `${m} мин`);
 // подсказка к дню: «3 партии | 1 ч 12 мин | 9 дек»
 function dayTip(k) {
   const rows = stats.rows.filter((r) => r[0] === k), d = new Date(k + 'T12:00:00');
-  const date = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  const ago = Math.round((new Date().setHours(12, 0, 0, 0) - d.getTime()) / 864e5);
+  const date = ago === 0 ? 'сегодня' : ago === 1 ? 'вчера' : `${d.getDate()} ${MONTHS[d.getMonth()]}`;
   if (!rows.length) return `Не играл | ${date}`;
   const games = rows.reduce((a, r) => a + r[3], 0), mins = rows.reduce((a, r) => a + (r[5] || 0), 0);
-  return `${games} ${plural(games, 'партия', 'партии', 'партий')} | ${fmtMin(mins)} | ${date}`;
+  return `${games} ${plural(games, 'партия', 'партии', 'партий')}${mins ? ` | ${fmtMin(mins)}` : ''} | ${date}`;
 }
 function donutHTML(parts, total, label) {
   const R = 52, C = 2 * Math.PI * R; let off = 0;
