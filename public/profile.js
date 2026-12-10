@@ -229,16 +229,24 @@ function streaks(days) {
   }
   return [cur, Math.max(best, cur)];
 }
-const level = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
+// цвет дня по времени в играх: каждые 15 минут краснее, от часа - самый красный.
+// Дни до учёта времени (минут нет, но играл) - самый бледный.
+function minsPerDay() {
+  const m = new Map();
+  for (const r of stats.rows) m.set(r[0], (m.get(r[0]) || 0) + (r[5] || 0));
+  return m;
+}
+const level = (mins, any) => (mins >= 60 ? 5 : mins >= 45 ? 4 : mins >= 30 ? 3 : mins >= 15 ? 2 : mins > 0 || any ? 1 : 0);
 // квадратики активности: C столбцов по 5 дней сверху вниз, слева самый старый день, справа внизу сегодня
 const HEAT_ROWS = 5;
 function heatHTML(days, C) {
   const end = new Date(); end.setHours(12, 0, 0, 0);
   let cells = '';
+  const mins = minsPerDay();
   for (let i = C * HEAT_ROWS - 1; i >= 0; i--) {
     const d = new Date(end); d.setDate(end.getDate() - i);
     const k = dayKey(d);
-    cells += `<i class="l${level(days.get(k) || 0)}" data-d="${k}"></i>`;
+    cells += `<i class="l${level(mins.get(k) || 0, days.get(k) > 0)}" data-d="${k}"></i>`;
   }
   return `<div class="heat"><div class="grid" style="grid-template-columns:repeat(${C},minmax(0,1fr));grid-template-rows:repeat(${HEAT_ROWS},auto);grid-auto-flow:column">${cells}</div><div class="htip" id="htip" hidden></div></div>`;
 }
@@ -248,9 +256,8 @@ function dayTip(k) {
   const rows = stats.rows.filter((r) => r[0] === k), d = new Date(k + 'T12:00:00');
   const ago = Math.round((new Date().setHours(12, 0, 0, 0) - d.getTime()) / 864e5);
   const date = ago === 0 ? 'сегодня' : ago === 1 ? 'вчера' : `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  if (!rows.length) return `Не играл | ${date}`;
   const games = rows.reduce((a, r) => a + r[3], 0), mins = rows.reduce((a, r) => a + (r[5] || 0), 0);
-  return `${games} ${plural(games, 'партия', 'партии', 'партий')}${mins ? ` | ${fmtMin(mins)}` : ''} | ${date}`;
+  return `${games} ${plural(games, 'партия', 'партии', 'партий')} | ${fmtMin(mins)} | ${date}`;
 }
 function donutHTML(parts, total, label) {
   const R = 52, C = 2 * Math.PI * R; let off = 0;
