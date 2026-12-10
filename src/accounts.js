@@ -20,7 +20,7 @@ function sniff(b) {
   return null;
 }
 const ITER = 100000;
-export const GAMES = ['mine', 'mono', 'otsek', 'color', 'izdatel', 'assoc', 'spy', 'wave', 'krai'];
+export const GAMES = ['mine', 'mono', 'otsek', 'color', 'izdatel', 'assoc', 'spy', 'wave', 'krai', 'kosti'];
 const LOGIN_RE = /^[\p{L}\p{N}_.-]{3,20}$/u;
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');

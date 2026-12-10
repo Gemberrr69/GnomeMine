@@ -4,7 +4,7 @@ mountHeader();
 const $ = (id) => document.getElementById(id);
 const app = $('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const GAME = { mine: 'Гномья шахта', mono: 'Monochrome', otsek: 'Шлюз', color: 'Colorist', izdatel: 'Издатель', assoc: 'Ассоциации', spy: 'Шпион', wave: 'Шкала', krai: 'Хлебный край' };
+const GAME = { mine: 'Гномья шахта', mono: 'Monochrome', otsek: 'Шлюз', color: 'Colorist', izdatel: 'Издатель', assoc: 'Ассоциации', spy: 'Шпион', wave: 'Шкала', krai: 'Хлебный край', kosti: 'Лживые кости' };
 const av = (p) => p.av ? `<img class="av" src="/api/avatar/${p.id || p.uid}?v=${p.av}" alt="">` : `<span class="av">${esc((p.nick[0] || '?').toUpperCase())}</span>`;
 const who = (p, sub = '') => `<a class="who" href="/profile?u=${p.id}">${av(p)}<span style="min-width:0"><b>${esc(p.nick)}</b>${sub ? `<small>${sub}</small>` : ''}</span></a>`;
 let D = null, found = null, q = '';
