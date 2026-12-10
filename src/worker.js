@@ -7,16 +7,17 @@ import { ColorRoom } from './color/room.js';
 import { IzdatelRoom } from './izdatel/room.js';
 import { AssocRoom } from './assoc/room.js';
 import { SpyRoom } from './spy/room.js';
+import { WaveRoom } from './wave/room.js';
 import { Accounts } from './accounts.js';
 import { adminAllowed } from './admin.js';
-export { Room, Lobby, Stats, MonoRoom, OtsekRoom, ColorRoom, IzdatelRoom, AssocRoom, SpyRoom, Accounts };
+export { Room, Lobby, Stats, MonoRoom, OtsekRoom, ColorRoom, IzdatelRoom, AssocRoom, SpyRoom, WaveRoom, Accounts };
 
 const OLD_HOST = 'gnome-mine.hurch.workers.dev';
 const NEW_HOST = 'ginger-games.hurch.workers.dev';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const genCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
 
-const roomNs = (env, game) => ({ mine: env.ROOM, mono: env.MONO, otsek: env.OTSEK, color: env.COLOR, izdatel: env.IZDATEL, assoc: env.ASSOC, spy: env.SPY }[game]);
+const roomNs = (env, game) => ({ mine: env.ROOM, mono: env.MONO, otsek: env.OTSEK, color: env.COLOR, izdatel: env.IZDATEL, assoc: env.ASSOC, spy: env.SPY, wave: env.WAVE }[game]);
 // друзья + их комнаты «для друзей», только живые (есть люди внутри)
 async function friendsWithRooms(env, stub, req) {
   const res = await stub.fetch('https://acc/friends', { headers: { Authorization: req.headers.get('Authorization') || '' } });
@@ -68,9 +69,9 @@ export default {
       } catch (e) { return Response.json({ error: 'Ошибка сервера профилей: ' + (e?.message || e) }, { status: 500 }); }
     }
 
-    // другие игры: те же адреса под /api/<игра>/ (Monochrome - /api/mono/, Шлюз - /api/otsek/, Colorist - /api/color/, Издатель - /api/izdatel/, Ассоциации - /api/assoc/, Шпион - /api/spy/)
-    const sub = p.match(/^\/api\/(mono|otsek|color|izdatel|assoc|spy)\//)?.[1] || null;
-    const ns = sub === 'mono' ? env.MONO : sub === 'otsek' ? env.OTSEK : sub === 'color' ? env.COLOR : sub === 'izdatel' ? env.IZDATEL : sub === 'assoc' ? env.ASSOC : sub === 'spy' ? env.SPY : env.ROOM;
+    // другие игры: те же адреса под /api/<игра>/ (Monochrome - /api/mono/, Шлюз - /api/otsek/, Colorist - /api/color/, Издатель - /api/izdatel/, Ассоциации - /api/assoc/, Шпион - /api/spy/, Шкала - /api/wave/)
+    const sub = p.match(/^\/api\/(mono|otsek|color|izdatel|assoc|spy|wave)\//)?.[1] || null;
+    const ns = sub === 'mono' ? env.MONO : sub === 'otsek' ? env.OTSEK : sub === 'color' ? env.COLOR : sub === 'izdatel' ? env.IZDATEL : sub === 'assoc' ? env.ASSOC : sub === 'spy' ? env.SPY : sub === 'wave' ? env.WAVE : env.ROOM;
     const rp = sub ? '/api' + p.slice(('/api/' + sub).length) : p; // путь без /<игра>
     if (sub && rp === '/api/rooms' && req.method === 'GET') {
       return env.LOBBY.get(env.LOBBY.idFromName(sub)).fetch('https://lobby/list');

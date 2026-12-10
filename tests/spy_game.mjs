@@ -12,7 +12,11 @@ const mk = (n, set = {}) => {
 };
 const P = (st, i) => st.players[i];
 // задать шпионов и первого спрашивающего
-const rig = (st, spies, asker) => { st.spies = spies; st.asker = asker; st.prevAsker = null; for (const id of spies) delete st.roles[id]; };
+const rig = (st, spies, asker) => {
+  st.spies = spies; st.asker = asker; st.prevAsker = null;
+  for (const id of spies) delete st.roles[id];
+  if (st.settings.set !== 'plus') for (const p of st.players) if (!spies.includes(p.id) && !st.roles[p.id]) st.roles[p.id] = 'Роль'; // бывший шпион получает роль
+};
 // один вопрос-ответ голосом: a спрашивает b
 const qa = (st, a, b, txt) => { assert.equal(ask(st, P(st, a), { target: 'p' + b, text: txt }), null); assert.equal(answer(st, P(st, b), { text: txt }), null); };
 
