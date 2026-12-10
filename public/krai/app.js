@@ -152,6 +152,7 @@ function onMsg(m) {
   if (S.mode && m.phase === 'main' && myTurn() && !spotIds(S.mode).length) S.mode = null;
   if (m.lastSteal && m.lastSteal.ts !== S.seenSteal && prev) { S.seenSteal = m.lastSteal.ts; toast(m.lastSteal.by === m.meId ? `Ты забрал: ${RES_NAME[m.lastSteal.res].toLowerCase()}` : `${pname(m.lastSteal.by)} забрал у тебя: ${RES_NAME[m.lastSteal.res].toLowerCase()}`); }
   const ae = document.activeElement;
+  if (ae && ae.id === 'ci' && isWide() && m.phase !== 'lobby' && !document.querySelector('#modal .ov')) { const v = ae.value; render(); const n = document.getElementById('ci'); if (n) { n.value = v; n.focus(); } return; }
   if (!stepChanged && ae && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ae.tagName) && ae.closest('#app, #modal')) return softUpdate();
   if (!stepChanged && document.querySelector('#modal .ov') && m.phase !== 'lobby') return softUpdate();
   if (S.pinch) return softUpdate();
@@ -234,17 +235,34 @@ function highlight() {
   return null;
 }
 const chatLabel = () => { const n = S.g.chat.filter((c) => !c.sys && c.ts > S.seenChat).length; return 'Чат' + (n ? ` (${n})` : ''); };
+const ptsOf = (id) => (id === S.g.meId && S.g.myPoints != null && S.g.phase !== 'end' ? S.g.myPoints : S.g.points[id]);
+const pmeta = (id) => { const p = S.g.players.find((x) => x.id === id) || { name: '?' }; return { p, on: p.online || p.virtual }; };
 function playersHTML() {
   const g = S.g;
   return g.order.map((id) => {
-    const p = g.players.find((x) => x.id === id) || { name: '?' };
+    const { p, on } = pmeta(id);
     const bon = [g.longest?.pid === id ? 'Тракт' : '', g.army?.pid === id ? 'Дружина' : ''].filter(Boolean).join(' · ');
     return `<div class="pchip ${id === g.cur && live() ? 'cur' : ''} ${isOut(id) ? 'out' : ''}" style="--pc:${pcolor(id)}">
-      <span class="n">${esc(p.name)}${id === g.meId ? ' (ты)' : ''}${p.online || p.virtual ? '' : ' · офф'}</span>
-      <span class="st"><span>очки <b>${id === g.meId && g.myPoints != null && g.phase !== 'end' ? g.myPoints : g.points[id]}</b></span>${g.devCounts[id] ? `<span>разв. <b>${g.devCounts[id]}</b></span>` : ''}</span>
-      ${bon ? `<span class="st bon">${bon}</span>` : `<span class="st"><span>дорога ${g.roads[id]}</span>${g.knights[id] ? `<span>дружин. ${g.knights[id]}</span>` : ''}</span>`}
+      ${tok(id, 30)}<div class="pc-t"><span class="n">${esc(p.name)}${id === g.meId ? ' (ты)' : ''}${on ? '' : ' · офф'}</span>
+      <span class="st"><b class="vp">${ptsOf(id)}</b><span>дор. ${g.roads[id]}</span>${g.knights[id] ? `<span>др. ${g.knights[id]}</span>` : ''}${bon ? `<span class="bon">${bon}</span>` : ''}</span></div>
     </div>`;
   }).join('');
+}
+function playersPanelHTML() {
+  const g = S.g;
+  const rows = g.order.map((id) => {
+    const { p, on } = pmeta(id), cur = id === g.cur && live();
+    const badges = [g.longest?.pid === id ? `<span class="badge">Длинный тракт +2</span>` : '', g.army?.pid === id ? `<span class="badge">Дружина +2</span>` : ''].join('');
+    return `<div class="pcard ${cur ? 'cur' : ''} ${isOut(id) ? 'out' : ''}" style="--pc:${pcolor(id)}">
+      <div class="pcard-h">${tok(id, 40)}<div class="grow"><div class="n">${esc(p.name)}${id === g.meId ? ' <span class="muted">(ты)</span>' : ''}</div>
+        <div class="sub">${cur ? `ходит${g.deadline ? ` · <span class="tmr">${sleft() ?? ''}</span> с` : ''}` : on ? 'в игре' : 'не в сети'}${isOut(id) ? ' · вышел' : ''}</div></div>
+        <div class="vpbox"><b>${ptsOf(id)}</b><span>из ${g.settings.target}</span></div></div>
+      <div class="pstats"><span title="Самая длинная дорога"><i class="ic road"></i>${g.roads[id]}</span><span title="Сыграно Дружинников"><i class="ic knight"></i>${g.knights[id] || 0}</span><span title="Карт развития на руках"><i class="ic dev"></i>${g.devCounts[id]}</span></div>
+      ${badges ? `<div class="badges">${badges}</div>` : ''}
+    </div>`;
+  }).join('');
+  const bank = `<div class="panel"><div class="ph">Банк</div><div class="bankrow">${RES.map((r) => `<span title="${RES_NAME[r]}">${resIcon(r, 20)}${g.bank[r]}</span>`).join('')}</div><div class="hint">Карт развития в колоде: ${g.deckLeft}</div></div>`;
+  return `<div class="panel"><div class="ph">Игроки · до ${g.settings.target} очков</div>${rows}</div>${bank}`;
 }
 const die = (n) => { const P = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[25, 25], [50, 50], [75, 75]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[25, 25], [75, 25], [50, 50], [25, 75], [75, 75]], 6: [[28, 22], [72, 22], [28, 50], [72, 50], [28, 78], [72, 78]] }[n] || []; return `<span class="die">${P.map(([x, y]) => `<i style="left:${x}%;top:${y}%"></i>`).join('')}</span>`; };
 function bannerHTML() {
@@ -263,9 +281,17 @@ function bannerHTML() {
   if (g.phase === 'end') return ['Партия окончена', false];
   return ['', false];
 }
-function handHTML() {
+function handHTML(big) {
   const h = S.g.hand; if (!h) return '';
-  return `<div class="hand">${RES.map((r) => `<div class="rc ${h[r] ? '' : 'zero'}" title="${RES_NAME[r]}">${resIcon(r)}${h[r]}</div>`).join('')}</div>`;
+  return `<div class="hand ${big ? 'big' : ''}">${RES.map((r) => `<div class="rc ${h[r] ? '' : 'zero'}" title="${RES_NAME[r]}">${resIcon(r, big ? 30 : 22)}<b>${h[r]}</b>${big ? `<span>${RES_NAME[r]}</span>` : ''}</div>`).join('')}</div>`;
+}
+function buildListHTML() {
+  const g = S.g, pc = g.pieces, mine = myTurn() && g.phase === 'main';
+  const items = [['road', pc.road], ['settle', pc.settle], ['city', pc.city]].map(([kind, n]) => {
+    const ok = mine && can(COST[kind]) && n > 0 && spotIds(kind).length;
+    return `<button class="bitem" data-bk="${kind}" ${ok ? '' : 'disabled'}><span class="nm">${KIND[kind]}</span>${cost(COST[kind])}<span class="muted" style="font-size:12px">ещё ${n}</span></button>`;
+  }).join('');
+  return `<div class="blist">${items}<button class="bitem" id="buy" ${mine && can(COST.dev) && g.deckLeft ? '' : 'disabled'}><span class="nm">Карта развития</span>${cost(COST.dev)}<span class="muted" style="font-size:12px">колода ${g.deckLeft}</span></button></div>`;
 }
 const can = (c) => S.g.hand && RES.every((r) => S.g.hand[r] >= (c[r] || 0));
 function offersHTML() {
@@ -283,10 +309,10 @@ function offersHTML() {
   return rows ? `<div class="offers">${rows}</div>` : '';
 }
 function bottomHTML() {
-  const g = S.g, me = g.meId;
-  if (g.phase === 'end') return `${handHTML()}<button class="pri big" id="res">Итоги</button>`;
+  const g = S.g, me = g.meId, wide = isWide();
+  if (g.phase === 'end') return `${wide ? '' : handHTML()}<button class="pri big" id="res">Итоги</button>`;
   if (!inGame() || isOut(me)) return '<div class="note">Ты смотришь партию.</div>';
-  const hand = handHTML();
+  const hand = wide ? '' : handHTML();
   if (g.phase === 'setup') {
     if (!myTurn()) return `${hand}<div class="note">Ждём ${esc(pname(g.cur))}.</div>`;
     return `${hand}${S.sel != null ? `<div class="btnrow"><button class="ghost" id="cx">Отмена</button><button class="pri big" id="ok">Поставить</button></div>` : `<div class="note">${g.setup.need === 'settle' ? 'Нажми на свободный угол у земель.' : 'Нажми на ребро рядом с новым поселением.'}</div>`}`;
@@ -306,25 +332,28 @@ function bottomHTML() {
     if (myTurn() && (S.mode || g.free)) {
       return `${hand}<div class="btnrow">${g.free ? '' : '<button class="ghost" id="cx">Отмена</button>'}<button class="pri big" id="ok" ${S.sel == null ? 'disabled' : ''}>Поставить</button></div>${g.free ? '<button class="sm ghost" id="skipfree">Больше дорог не надо</button>' : ''}`;
     }
-    if (myTurn()) return `${hand}<div class="acts"><button id="bld">Строить</button><button id="trd">Торговать</button><button id="dev">Развитие${g.devs.length ? ` (${g.devs.length})` : ''}</button><button class="pri" id="end">Конец хода</button></div>`;
+    if (myTurn()) return `${hand}<div class="acts">${wide ? '' : '<button id="bld">Строить</button>'}<button id="trd">Торговать</button><button id="dev">Развитие${g.devs.length ? ` (${g.devs.length})` : ''}</button><button class="pri" id="end">Конец хода</button></div>`;
     return `${hand}<div class="acts"><button id="trd">Предложить обмен ${esc(pname(g.cur))}</button><button id="dev">Развитие${g.devs.length ? ` (${g.devs.length})` : ''}</button></div>`;
   }
   return hand;
 }
 
 // ---------- поле: камера, нажатия, щипок ----------
+const ZMIN = 0.75, ZMAX = 4;
 function camBox() {
-  const vb = viewBox(S.g.map.size), c = S.cam;
-  if (!c || c.z <= 1.01) return vb;
+  const vb = viewBox(S.g.map.size);
+  const c = S.cam || (S.cam = { cx: vb[0] + vb[2] / 2, cy: vb[1] + vb[3] / 2, z: 1 });
+  c.z = Math.max(ZMIN, Math.min(ZMAX, c.z));
+  c.cx = Math.max(vb[0], Math.min(vb[0] + vb[2], c.cx)); c.cy = Math.max(vb[1], Math.min(vb[1] + vb[3], c.cy));
   const w = vb[2] / c.z, h = vb[3] / c.z;
-  const x = Math.max(vb[0], Math.min(vb[0] + vb[2] - w, c.cx - w / 2)), y = Math.max(vb[1], Math.min(vb[1] + vb[3] - h, c.cy - h / 2));
-  c.cx = x + w / 2; c.cy = y + h / 2;
-  return [x, y, w, h];
+  return [c.cx - w / 2, c.cy - h / 2, w, h];
 }
+// масштаб вокруг точки p (в координатах поля): она остаётся под пальцем/курсором
+function zoomAt(k, p) { const c = S.cam, nz = Math.max(ZMIN, Math.min(ZMAX, c.z * k)), q = c.z / nz; if (p) { c.cx = p.x - (p.x - c.cx) * q; c.cy = p.y - (p.y - c.cy) * q; } c.z = nz; }
 function boardHTML() {
   const g = S.g, hi = highlight();
   return `<svg id="bsvg" viewBox="${camBox().join(' ')}" preserveAspectRatio="xMidYMid meet">${boardSVG({ map: g.map, vert: g.vert, road: g.road, colorOf: pcolor, hi, sel: S.sel })}</svg>
-    <div class="zoom"><button id="zin">+</button><button id="zout">−</button></div>`;
+    <div class="zoom"><button id="zin" title="Приблизить">+</button><button id="zout" title="Отдалить">−</button><button id="zfit" title="Всё поле">⤢</button></div>`;
 }
 function redrawBoard() { const w = document.getElementById('bw'); if (w) { w.innerHTML = boardHTML(); bindBoard(); } }
 function toSvg(svg, x, y) { const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
@@ -343,41 +372,43 @@ function tapAt(svg, cx, cy) {
 }
 function bindBoard() {
   const svg = document.getElementById('bsvg'), wrap = document.getElementById('bw'); if (!svg) return;
-  const zoom = (k, cx, cy) => { const vb = camBox(); S.cam = { cx: cx ?? vb[0] + vb[2] / 2, cy: cy ?? vb[1] + vb[3] / 2, z: Math.max(1, Math.min(3, (S.cam?.z || 1) * k)) }; redrawBoard(); };
-  document.getElementById('zin').onclick = () => zoom(1.5);
-  document.getElementById('zout').onclick = () => zoom(1 / 1.5);
+  const apply = () => svg.setAttribute('viewBox', camBox().join(' '));
+  document.getElementById('zin').onclick = () => { camBox(); zoomAt(1.4); apply(); };
+  document.getElementById('zout').onclick = () => { camBox(); zoomAt(1 / 1.4); apply(); };
+  document.getElementById('zfit').onclick = () => { S.cam = null; apply(); };
+  wrap.onwheel = (e) => { e.preventDefault(); camBox(); zoomAt(Math.exp(-e.deltaY * 0.0015), toSvg(svg, e.clientX, e.clientY)); apply(); };
   const pts = new Map(); let start = null, moved = false, lastTap = 0;
+  const scale = () => { const r = svg.getBoundingClientRect(), b = camBox(); return Math.max(b[2] / r.width, b[3] / r.height); };
   wrap.onpointerdown = (e) => {
     if (e.target.closest('.zoom')) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { wrap.setPointerCapture(e.pointerId); } catch {}
-    if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, box: camBox() }; moved = false; }
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; S.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: S.cam?.z || 1 }; moved = true; }
+    if (pts.size === 1) { camBox(); start = { x: e.clientX, y: e.clientY, cx: S.cam.cx, cy: S.cam.cy, k: scale() }; moved = false; }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; S.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }; moved = true; }
+    wrap.classList.add('grab');
   };
   wrap.onpointermove = (e) => {
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (S.pinch && pts.size === 2) {
-      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), c = toSvg(svg, (a.x + b.x) / 2, (a.y + b.y) / 2);
-      S.cam = { cx: c.x, cy: c.y, z: Math.max(1, Math.min(3, S.pinch.z * d / S.pinch.d)) }; svg.setAttribute('viewBox', camBox().join(' '));
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const k = scale(); S.cam.cx -= (m.x - S.pinch.m.x) * k; S.cam.cy -= (m.y - S.pinch.m.y) * k;
+      zoomAt(d / S.pinch.d, toSvg(svg, m.x, m.y)); S.pinch = { d, m }; apply();
       return;
     }
     if (!start || pts.size !== 1) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (Math.hypot(dx, dy) > 8) moved = true;
-    if (moved && (S.cam?.z || 1) > 1.01) {
-      const r = svg.getBoundingClientRect(), k = Math.max(start.box[2] / r.width, start.box[3] / r.height);
-      S.cam.cx = start.box[0] + start.box[2] / 2 - dx * k; S.cam.cy = start.box[1] + start.box[3] / 2 - dy * k;
-      svg.setAttribute('viewBox', camBox().join(' '));
-    }
+    if (moved) { S.cam.cx = start.cx - dx * start.k; S.cam.cy = start.cy - dy * start.k; apply(); }
   };
   const up = (e) => {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
-    if (S.pinch) { if (pts.size < 2) { S.pinch = null; if (!pts.size) render(); } return; }
+    if (!pts.size) wrap.classList.remove('grab');
+    if (S.pinch) { if (pts.size < 2) { S.pinch = null; start = null; if (!pts.size) render(); } return; }
     if (!pts.size && !moved && start) {
       const now = Date.now();
-      if (now - lastTap < 300 && !highlight()) { const p = toSvg(svg, e.clientX, e.clientY); if ((S.cam?.z || 1) > 1.4) S.cam = null; else S.cam = { cx: p.x, cy: p.y, z: 2 }; redrawBoard(); lastTap = 0; return; }
+      if (now - lastTap < 300 && !highlight()) { camBox(); zoomAt(S.cam.z > 1.6 ? 1 / S.cam.z : 2, toSvg(svg, e.clientX, e.clientY)); apply(); lastTap = 0; return; }
       lastTap = now; tapAt(svg, e.clientX, e.clientY);
     }
     start = null;
@@ -386,20 +417,36 @@ function bindBoard() {
 }
 
 // ---------- экран партии ----------
+const isWide = () => matchMedia('(min-width: 900px)').matches;
+let wasWide = null;
+addEventListener('resize', () => { const w = isWide(); if (wasWide !== null && w !== wasWide && S.g && S.g.phase !== 'lobby') render(); wasWide = w; });
+function sidePanelHTML() {
+  const g = S.g, me = g.meId, playing = inGame() && !isOut(me);
+  const myMain = playing && myTurn() && g.phase === 'main' && !S.mode && !g.free;
+  return `${playing ? `<div class="panel"><div class="ph">Твои карты</div>${handHTML(true)}</div>` : ''}
+    <div class="panel act">${bottomHTML()}</div>
+    ${offersHTML()}
+    ${playing && g.phase === 'main' ? `<div class="panel"><div class="ph">Стройка${myMain ? '' : ' <span class="muted">· в свой ход</span>'}</div>${buildListHTML()}</div>` : ''}
+    ${chatOn() ? `<div class="panel chatp"><div class="ph">Чат</div><div class="msgs" id="pmsgs">${chatHTML(g.chat) || '<span class="muted">Пусто</span>'}</div><div class="row"><input id="ci" maxlength="200" placeholder="Сообщение"><button id="cs">➤</button></div></div>` : ''}`;
+}
 function renderGame() {
-  const g = S.g, [bn, hot] = bannerHTML();
-  $app.innerHTML = `<div class="game">
-    <div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Хлебный край</span><span class="muted" style="font-size:12px">до ${g.settings.target}</span><div class="grow"></div>
-      ${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}<button class="sm" id="rulb">?</button></div>
-    <div class="players">${playersHTML()}</div>
+  const g = S.g, [bn, hot] = bannerHTML(), wide = isWide(); wasWide = wide;
+  $app.innerHTML = `<div class="game ${wide ? 'wide' : ''}">
+    <div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Хлебный край</span><span class="muted" style="font-size:12px">до ${g.settings.target} · <span class="code" style="letter-spacing:1px">${g.room.code}</span></span><div class="grow"></div>
+      ${chatOn() && !wide ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}<button class="sm" id="rulb">${wide ? 'Правила' : '?'}</button></div>
+    ${wide ? `<div class="gbody"><aside class="side left">${playersPanelHTML()}</aside><main class="center">
+      <div class="banner ${hot ? 'mine' : ''}">${bn}</div><div class="boardwrap" id="bw">${boardHTML()}</div></main>
+      <aside class="side right">${sidePanelHTML()}</aside></div>`
+    : `<div class="players">${playersHTML()}</div>
     <div class="banner ${hot ? 'mine' : ''}">${bn}</div>
     <div class="boardwrap" id="bw">${boardHTML()}</div>
     ${offersHTML()}
-    <div class="bottom">${bottomHTML()}</div>
+    <div class="bottom">${bottomHTML()}</div>`}
     ${S.drawer ? drawerHTML() : ''}
     ${S.sheet ? sheetHTML() : ''}
   </div>`;
   bindGame();
+  if (wide) { bindChat(); const m = document.getElementById('pmsgs'); if (m) { m.scrollTop = m.scrollHeight; S.seenChat = Date.now() + S.off; } }
 }
 function bindGame() {
   const g = S.g, q = (id) => document.getElementById(id);
@@ -422,6 +469,8 @@ function bindGame() {
   document.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => send({ type: 'steal', target: b.dataset.st })));
   if (q('disb')) q('disb').onclick = () => { S.sheet = 'discard'; S.dis = zero(); render(); };
   if (q('bld')) q('bld').onclick = () => { S.sheet = 'build'; render(); };
+  document.querySelectorAll('[data-bk]').forEach((b) => (b.onclick = () => { S.mode = b.dataset.bk; S.sel = null; S.sheet = null; render(); }));
+  if (q('buy')) q('buy').onclick = () => send({ type: 'buyDev' });
   if (q('trd')) q('trd').onclick = () => { S.sheet = 'trade'; S.tr = { give: zero(), want: zero(), to: '', bg: null, bw: null }; render(); };
   if (q('dev')) q('dev').onclick = () => { S.sheet = 'dev'; render(); };
   if (q('end')) q('end').onclick = () => send({ type: 'end' });
@@ -437,13 +486,7 @@ const stepper = (key, h, opts = {}) => `<div class="steps">${RES.map((r) => `<di
 function sheetHTML() {
   const g = S.g, k = S.sheet, close = '<button class="sm ghost" id="shx">✕</button>';
   if (k === 'build') {
-    const pc = g.pieces;
-    const items = [['road', pc.road], ['settle', pc.settle], ['city', pc.city]].map(([kind, n]) => {
-      const ok = can(COST[kind]) && n > 0 && spotIds(kind).length;
-      return `<button class="bitem" data-bk="${kind}" ${ok ? '' : 'disabled'}><span class="nm">${KIND[kind]}</span>${cost(COST[kind])}<span class="muted" style="font-size:12px">ещё ${n}</span></button>`;
-    }).join('');
-    return `<div class="sheet" id="sh"><div class="in"><div class="head"><h3 class="grow">Строить</h3>${close}</div><div class="blist">${items}
-      <button class="bitem" id="buy" ${can(COST.dev) && g.deckLeft ? '' : 'disabled'}><span class="nm">Карта развития</span>${cost(COST.dev)}<span class="muted" style="font-size:12px">в колоде ${g.deckLeft}</span></button></div>
+    return `<div class="sheet" id="sh"><div class="in"><div class="head"><h3 class="grow">Строить</h3>${close}</div>${buildListHTML()}
       <div class="hint">После выбора нажми на подсвеченное место на поле.</div></div></div>`;
   }
   if (k === 'dev') {
@@ -455,7 +498,7 @@ function sheetHTML() {
       <button class="pri" id="dpgo" ${(S.devSel || []).length === (S.devPick === 'plenty' ? 2 : 1) ? '' : 'disabled'}>Сыграть</button></div>` : '';
     return `<div class="sheet" id="sh"><div class="in"><div class="head"><h3 class="grow">Карты развития</h3>${close}</div>
       ${rows || '<div class="muted">Карт нет. Купить: зерно, шерсть, руда.</div>'}${sub}
-      ${myTurn() && g.phase === 'main' ? `<button id="buy" ${can(COST.dev) && g.deckLeft ? '' : 'disabled'}>Купить карту ${cost(COST.dev)}</button>` : ''}
+      ${myTurn() && g.phase === 'main' ? `<button id="buy2" ${can(COST.dev) && g.deckLeft ? '' : 'disabled'}>Купить карту ${cost(COST.dev)}</button>` : ''}
       ${g.devPlayed ? '<div class="hint">В этот ход карта уже сыграна.</div>' : ''}</div></div>`;
   }
   if (k === 'discard') {
@@ -483,7 +526,7 @@ function bindSheet() {
   q('shx').onclick = () => { S.sheet = null; S.devPick = null; render(); };
   q('sh').onclick = (e) => { if (e.target.id === 'sh') { S.sheet = null; S.devPick = null; render(); } };
   document.querySelectorAll('[data-bk]').forEach((b) => (b.onclick = () => { S.mode = b.dataset.bk; S.sel = null; S.sheet = null; render(); }));
-  if (q('buy')) q('buy').onclick = () => send({ type: 'buyDev' });
+  for (const id of ['buy', 'buy2']) if (q(id)) q(id).onclick = () => send({ type: 'buyDev' });
   const bag = { ds: S.dis, tg: S.tr?.give, tw: S.tr?.want };
   document.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { const [k, r] = b.dataset.p.split(':'); const h = bag[k]; if (k !== 'tw' && h[r] >= g.hand[r]) return; h[r]++; if (k === 'tg') S.tr.want[r] = 0; if (k === 'tw') S.tr.give[r] = 0; render(); }));
   document.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { const [k, r] = b.dataset.m.split(':'); const h = bag[k]; if (h[r] > 0) h[r]--; render(); }));
