@@ -17,7 +17,7 @@ const S = { name: nickFor('izd_name'), view: 'home', code: null, key: '', passwo
 function toast(text, err) { const el = document.createElement('div'); el.className = 'toast' + (err ? ' err' : ''); el.textContent = text; document.getElementById('toasts').appendChild(el); setTimeout(() => el.remove(), 3400); }
 function modal(html, mount) { const r = document.getElementById('modal'); r.innerHTML = `<div class="ov"><div class="dlg">${html}</div></div>`; mount && mount(r); r.querySelector('.ov').onclick = (e) => { if (e.target.classList.contains('ov') && S.dlg && S.dlg.kind !== 'auction') closeDlg(); }; }
 function closeModal() { document.getElementById('modal').innerHTML = ''; }
-function ask(text, ok) { const prev = S.dlg; S.dlg = { kind: 'ask' }; modal(`<div class="bd"><p>${esc(text)}</p><div class="btnrow"><button class="ghost" id="no">Отмена</button><button class="danger" id="yes">Да</button></div></div>`, (r) => { r.querySelector('#no').onclick = () => { S.dlg = prev; renderDlg(true); }; r.querySelector('#yes').onclick = () => { S.dlg = null; closeModal(); ok(); }; }); }
+function ask(text, ok) { const prev = S.dlg; S.dlg = { kind: 'ask' }; modal(`<div class="bd"><p>${esc(text)}</p><div class="btnrow"><button class="ghost" id="no">Отмена</button><button class="danger" id="yes">Да</button></div></div>`, (r) => { r.querySelector('#no').onclick = () => { S.dlg = prev; if (!prev) closeModal(); renderDlg(true); }; r.querySelector('#yes').onclick = () => { S.dlg = null; closeModal(); ok(); }; }); }
 
 const RULES = `<ul class="rules">
   <li>Вы - издатели. Ходите по кругу из 40 клеток, бросая два кубика, и покупаете игры.</li>
@@ -56,7 +56,6 @@ function renderHome() {
       <label class="f">Название<input id="rn" maxlength="30" placeholder="Студия ${esc(S.name || '')}"></label>
       <div class="seg" id="vis"><button data-v="1" class="on">Открытая</button><button data-v="0">Приватная</button></div>
       <label class="f">Пароль (не обязательно)<input id="rp" maxlength="64"></label>
-      <label class="f">Мест<select id="rm">${[2, 3, 4, 5, 6].map((n) => `<option ${n === 6 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <button class="acc" id="create">Создать</button></div>
     <div class="card"><h2>Войти по коду</h2><div class="row"><input id="jc" maxlength="5" placeholder="КОД" style="text-transform:uppercase;letter-spacing:3px"><button class="acc" id="join">Войти</button></div></div>
     <div class="card"><div class="row"><h2 class="grow" style="margin:0">Открытые комнаты</h2><button class="sm" id="rf">↻</button></div><div id="rooms" class="muted">Загрузка…</div></div>
@@ -69,7 +68,7 @@ function renderHome() {
   friendsToggle(document.getElementById('create'));
   document.getElementById('create').onclick = async () => {
     if (!S.name) return toast('Сначала введи имя', true);
-    const body = { name: document.getElementById('rn').value.trim() || `Студия ${S.name}`, isPublic: pub, password: document.getElementById('rp').value, maxPlayers: +document.getElementById('rm').value };
+    const body = { name: document.getElementById('rn').value.trim() || `Студия ${S.name}`, isPublic: pub, password: document.getElementById('rp').value };
     try { const j = await (await fetch(API + '/rooms', { method: 'POST', headers: authHeaders(), body: JSON.stringify(withFriends(body)) })).json(); ls.set('izd_key_' + j.code, j.invite); enterRoom(j.code, { key: j.invite }); } catch { toast('Не удалось создать', true); }
   };
   document.getElementById('join').onclick = () => joinFlow(document.getElementById('jc').value.trim().toUpperCase());
@@ -176,7 +175,7 @@ function renderLobby() {
     </div>
     <div class="card col"><h2 style="margin:0">Настройки</h2>
       <label class="f">Режим<div class="seg modes" id="md">${MODES.map(([k, n]) => `<button data-v="${k}" class="${st.mode === k ? 'on' : ''}" ${host ? '' : 'disabled'}>${n}</button>`).join('')}</div><span class="muted" style="font-size:13px">${MODES.find((x) => x[0] === st.mode)?.[2] || ''}</span></label>
-      <label class="f">Игроки<div class="seg" id="mx">${[2, 3, 4, 5, 6].map((v) => `<button data-v="${v}" class="${!st.teams && g.room.max === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${v}</button>`).join('')}<button data-v="2x2" class="${st.teams ? 'on' : ''}" ${host ? '' : 'disabled'}>2x2</button></div>${st.teams ? '<span class="muted" style="font-size:13px">Команды по местам: 1 и 3 против 2 и 4. Напарнику ренту не платят.</span>' : ''}</label>
+      <label class="row" style="font-size:14px"><input type="checkbox" id="tms" style="width:auto" ${st.teams ? 'checked' : ''} ${host ? '' : 'disabled'}> Команды 2x2 (ровно 4 игрока)</label>${st.teams ? '<span class="muted" style="font-size:13px">Команды по местам: 1 и 3 против 2 и 4. Напарнику ренту не платят.</span>' : ''}
       <label class="f">Стартовые деньги<div class="seg" id="sm">${[1000, 1500, 2000].map((v) => `<button data-v="${v}" class="${st.startMoney === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${$(v)}</button>`).join('')}</div></label>
       <label class="f">Время на ход<div class="seg" id="tt">${[0, 60, 90, 120].map((v) => `<button data-v="${v}" class="${st.turnTime === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${v ? v + ' с' : 'без'}</button>`).join('')}</div></label>
       ${host ? `<label class="row" style="font-size:14px"><input type="checkbox" id="tm" style="width:auto" ${st.testMode ? 'checked' : ''}> Режим тестировщика (боты)</label>
@@ -198,7 +197,7 @@ function renderLobby() {
     document.querySelectorAll('#sm button').forEach((b) => (b.onclick = () => send({ type: 'settings', startMoney: +b.dataset.v })));
     document.querySelectorAll('#tt button').forEach((b) => (b.onclick = () => send({ type: 'settings', turnTime: +b.dataset.v })));
     document.querySelectorAll('#md button').forEach((b) => (b.onclick = () => send({ type: 'settings', mode: b.dataset.v })));
-    document.querySelectorAll('#mx button').forEach((b) => (b.onclick = () => send(b.dataset.v === '2x2' ? { type: 'settings', teams: true } : { type: 'settings', teams: false, maxPlayers: +b.dataset.v })));
+    q('tms').onchange = (e) => send({ type: 'settings', teams: e.target.checked });
     q('tm').onchange = (e) => send({ type: 'settings', testMode: e.target.checked });
     if (q('ab')) { q('ab').onclick = () => send({ type: 'addBot' }); q('allb').onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'bot' }); q('allh').onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'host' }); }
     q('start').onclick = () => send({ type: 'start' });

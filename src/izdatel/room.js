@@ -60,7 +60,7 @@ export class IzdatelRoom extends DurableObject {
       this.st = {
         code: b.code, name: clean(b.name, 30) || 'Студия', isPublic: !!b.isPublic,
         pwHash: b.password ? await hashPw(b.code, b.password) : null, inviteKey: rid() + rid(),
-        maxPlayers: Math.min(MAXP, Math.max(2, b.maxPlayers | 0 || MAXP)), hostId: null, phase: 'lobby', players: [],
+        maxPlayers: MAXP, hostId: null, phase: 'lobby', players: [],
         log: [], chat: [], emptySince: Date.now(), turnTime: 90, startMoney: 1500, banned: [],
       };
       await this.save(); await this.schedule(); await this.report();
@@ -70,7 +70,7 @@ export class IzdatelRoom extends DurableObject {
       if (!this.st) return Response.json({ exists: false });
       const s = this.st, humans = this.humans().size;
       if (!humans && !s.emptySince) { s.emptySince = Date.now(); await this.save(); await this.schedule(); }
-      return Response.json({ exists: true, game: 'izdatel', name: s.name, isPublic: s.isPublic, locked: !!s.pwHash, phase: s.phase, players: s.players.length, max: s.maxPlayers, humans });
+      return Response.json({ exists: true, game: 'izdatel', name: s.name, isPublic: s.isPublic, locked: !!s.pwHash, phase: s.phase, players: s.players.length, max: MAXP, humans });
     }
     if (req.headers.get('Upgrade') === 'websocket') {
       const pair = new WebSocketPair();
@@ -104,7 +104,7 @@ export class IzdatelRoom extends DurableObject {
     if (!this.st) return;
     const s = this.st, h = this.humans(except);
     const online = s.players.filter((p) => h.has(p.token)).length;
-    const body = remove || !s.isPublic || online === 0 ? { remove: s.code } : { room: { game: 'izdatel', code: s.code, name: s.name, locked: !!s.pwHash, players: s.players.length, online, max: s.maxPlayers, phase: s.phase === 'lobby' ? 'lobby' : 'playing' } };
+    const body = remove || !s.isPublic || online === 0 ? { remove: s.code } : { room: { game: 'izdatel', code: s.code, name: s.name, locked: !!s.pwHash, players: s.players.length, online, max: MAXP, phase: s.phase === 'lobby' ? 'lobby' : 'playing' } };
     const sig = JSON.stringify(body);
     if (sig === this.lastReport) return;
     this.lastReport = sig;
@@ -206,7 +206,7 @@ export class IzdatelRoom extends DurableObject {
         const byKey = msg.key && msg.key === s.inviteKey;
         if (s.pwHash && !byKey && (!msg.password || (await hashPw(s.code, String(msg.password))) !== s.pwHash)) { this.send(ws, { type: 'fatal', code: 'password', text: 'Неверный пароль' }); return ws.close(4001, 'password'); }
         if (s.phase !== 'lobby') { this.send(ws, { type: 'fatal', code: 'started', text: 'Игра уже идёт, войти нельзя' }); return ws.close(4002, 'started'); }
-        if (s.players.length >= s.maxPlayers) { this.send(ws, { type: 'fatal', code: 'full', text: 'Комната заполнена' }); return ws.close(4003, 'full'); }
+        if (s.players.length >= MAXP) { this.send(ws, { type: 'fatal', code: 'full', text: 'Комната заполнена' }); return ws.close(4003, 'full'); }
         let name = clean(msg.name, 20) || 'Издатель'; const base = name; let k = 2;
         while (s.players.some((q) => q.name.toLowerCase() === name.toLowerCase())) name = `${base} ${k++}`;
         p = { id: rid(), token, name };
@@ -261,9 +261,8 @@ export class IzdatelRoom extends DurableObject {
         if (G.MODES.includes(msg.mode) || typeof msg.teams === 'boolean') {
           if (s.phase !== 'lobby') { err = 'Режим меняется в лобби'; break; }
           if (G.MODES.includes(msg.mode)) s.mode = msg.mode;
-          if (typeof msg.teams === 'boolean') { s.teams = msg.teams; if (s.teams) s.maxPlayers = 4; }
+          if (typeof msg.teams === 'boolean') s.teams = msg.teams;
         }
-        if (typeof msg.maxPlayers === 'number' && s.phase === 'lobby') s.maxPlayers = Math.min(MAXP, Math.max(2, msg.maxPlayers | 0, s.players.length));
         break;
       case 'addBot': {
         if (!isHost || !s.testMode) { err = 'Только в режиме тестировщика'; break; }
@@ -273,7 +272,6 @@ export class IzdatelRoom extends DurableObject {
         let name = clean(msg.name, 20) || `Бот${n}`;
         if (s.players.some((q) => q.name.toLowerCase() === name.toLowerCase())) name = `${name} ${n}`;
         s.players.push({ id: rid(), token: 'bot-' + rid() + rid(), name, virtual: true, ctrl: 'bot' });
-        if (s.players.length > s.maxPlayers) s.maxPlayers = s.players.length;
         break;
       }
       case 'botName': {

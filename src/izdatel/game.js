@@ -482,7 +482,7 @@ export function viewFor(st, token, connected) {
   for (const [from, o] of Object.entries(st.offers || {})) if (me && (from === me.id || o.to === me.id)) offers[from] = o;
   return {
     type: 'state', game: 'izdatel', now: Date.now(),
-    room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, invite: me ? st.inviteKey : null, max: st.maxPlayers },
+    room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, invite: me ? st.inviteKey : null, max: MAX_PLAYERS },
     settings: { turnTime: st.turnTime || 0, startMoney: st.startMoney || 1500, testMode: !!st.testMode, mode: st.mode || 'classic', teams: !!st.teams },
     phase: st.phase, hostId: st.hostId, meId: me?.id || null,
     players: st.players.map((p) => ({
