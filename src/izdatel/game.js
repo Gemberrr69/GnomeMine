@@ -483,7 +483,7 @@ export function viewFor(st, token, connected) {
   return {
     type: 'state', game: 'izdatel', now: Date.now(),
     room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, invite: me ? st.inviteKey : null, max: st.maxPlayers },
-    settings: { turnTime: st.turnTime || 0, startMoney: st.startMoney || 1500, testMode: !!st.testMode, mode: st.mode || 'classic', teams: !!st.teams, autostart: !!st.autostart },
+    settings: { turnTime: st.turnTime || 0, startMoney: st.startMoney || 1500, testMode: !!st.testMode, mode: st.mode || 'classic', teams: !!st.teams },
     phase: st.phase, hostId: st.hostId, meId: me?.id || null,
     players: st.players.map((p) => ({
       id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.ctrl || null,
@@ -564,15 +564,27 @@ function sideError(st, p, side) {
   if (side.unjail > p.unjail) return `У ${p.name} нет карточки «Разбан»`;
   return null;
 }
+// цена стороны сделки: игры по цене, деньги, «Разбан» как штраф за баню
+export const sideValue = (x) => x.cells.reduce((a, c) => a + BOARD[c].price, 0) + x.money + x.unjail * JAIL_FINE;
+export const DEAL_RATIO = 2;
+// деньги только с одной стороны, одна сторона дороже другой не больше чем в 2 раза
+export function dealError(give, get) {
+  if (give.money > 0 && get.money > 0) return 'Деньги можно добавить только с одной стороны';
+  const a = sideValue(give), b = sideValue(get);
+  if (Math.max(a, b) > DEAL_RATIO * Math.min(a, b)) return 'Сделка неравная: одна сторона дороже другой больше чем в 2 раза';
+  return null;
+}
 export function propose(st, pIdx, offer) {
   if (st.phase !== 'playing') return 'Игра не идёт';
   const p = st.players[pIdx];
   if (!p || p.out) return 'Ты не в игре';
   const to = byId(st, offer?.to);
   if (!to || to.out || to === p) return 'Не с кем меняться';
+  // предлагать можно только в свой ход (или когда ищешь деньги на долг)
+  if (!(st.players[st.turn] === p || st.debt?.pid === p.id)) return 'Сделку можно предложить только в свой ход';
   const give = cleanSide(offer.give), get = cleanSide(offer.get);
   if (!give.cells.length && !get.cells.length && !give.unjail && !get.unjail) return 'В сделке нет ни одной игры';
-  const e = sideError(st, p, give) || sideError(st, to, get);
+  const e = sideError(st, p, give) || sideError(st, to, get) || dealError(give, get);
   if (e) return e;
   const cells = [...give.cells, ...get.cells];
   st.offers[p.id] = { to: to.id, give, get, keys: cells.map((c) => cellKey(st, c)), at: Date.now() };

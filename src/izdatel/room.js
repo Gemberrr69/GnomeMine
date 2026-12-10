@@ -158,7 +158,7 @@ export class IzdatelRoom extends DurableObject {
     }
     const i = this.actor(), p = s.players[i];
     if (!bot(p)) return;
-    if (s.step === 'done' && Math.random() < 0.3) { const o = botOffer(s, i); if (o && !G.propose(s, i, o)) return; }
+    if (s.step === 'roll' && !s.again && s.players[s.turn] === p && !s.offers?.[p.id] && p.offerRound !== s.round) { p.offerRound = s.round; const o = Math.random() < 0.3 && botOffer(s, i); if (o && !G.propose(s, i, o)) return; }
     const m = botMove(s, i);
     if (!m || apply(s, i, m)) G.timeout(s);
   }
@@ -172,7 +172,12 @@ export class IzdatelRoom extends DurableObject {
     if (hum && s.phase === 'playing') {
       if (s.auction) t.push(s.auction.endsAt);
       else if (s.turnDeadline) t.push(s.turnDeadline);
-      if (s.testMode && this.botPending()) t.push(now + (s.botDelay || 700));
+      if (s.testMode && this.botPending()) {
+        // боты ждут, пока у людей докатятся кубики и дойдёт фишка (кроме быстрых прогонов)
+        const d = s.botDelay || 700, ld = d >= 300 ? s.log.findLast?.((l) => l.dice) : null;
+        const want = ld ? ld.ts + 2400 : 0;
+        this.botAt = this.botAt > now ? Math.max(this.botAt, want) : Math.max(now + d, want); t.push(this.botAt);
+      }
       const a = s.players[this.actor()];
       if (a && !a.virtual && !this.humans().has(a.token)) t.push(now + OFFLINE_WAIT);
     }
@@ -207,7 +212,6 @@ export class IzdatelRoom extends DurableObject {
         p = { id: rid(), token, name };
         s.players.push(p);
         s.chat.push({ ts: Date.now(), sys: true, text: `${name} заходит в студию.` });
-        this.autoStart();
       }
       p.av = typeof msg.av === 'string' && /^\/api\/avatar\/[0-9a-f]{16}\?v=\d{1,9}$/.test(msg.av) ? msg.av : null; // аватарка общего профиля
       for (const o of this.ctx.getWebSockets()) if (o !== ws && o.deserializeAttachment()?.token === token) { this.send(o, { type: 'fatal', code: 'replaced', text: 'Игра открыта в другой вкладке' }); o.serializeAttachment({ token: null }); try { o.close(4004, 'replaced'); } catch {} }
@@ -259,9 +263,7 @@ export class IzdatelRoom extends DurableObject {
           if (G.MODES.includes(msg.mode)) s.mode = msg.mode;
           if (typeof msg.teams === 'boolean') { s.teams = msg.teams; if (s.teams) s.maxPlayers = 4; }
         }
-        if (typeof msg.autostart === 'boolean') s.autostart = msg.autostart;
         if (typeof msg.maxPlayers === 'number' && s.phase === 'lobby') s.maxPlayers = Math.min(MAXP, Math.max(2, msg.maxPlayers | 0, s.players.length));
-        this.autoStart();
         break;
       case 'addBot': {
         if (!isHost || !s.testMode) { err = 'Только в режиме тестировщика'; break; }
@@ -272,7 +274,6 @@ export class IzdatelRoom extends DurableObject {
         if (s.players.some((q) => q.name.toLowerCase() === name.toLowerCase())) name = `${name} ${n}`;
         s.players.push({ id: rid(), token: 'bot-' + rid() + rid(), name, virtual: true, ctrl: 'bot' });
         if (s.players.length > s.maxPlayers) s.maxPlayers = s.players.length;
-        this.autoStart();
         break;
       }
       case 'botName': {
@@ -338,15 +339,6 @@ export class IzdatelRoom extends DurableObject {
     this.broadcast();
   }
 
-  // автостарт: комната заполнилась - партия начинается сама
-  autoStart() {
-    const s = this.st;
-    if (!s.autostart || s.phase !== 'lobby' || s.players.length < Math.max(G.MIN_PLAYERS, s.maxPlayers)) return;
-    if (s.teams && s.players.length !== 4) return;
-    s.chat.push({ ts: Date.now(), sys: true, text: 'Все в сборе - автостарт.' });
-    G.newGame(s);
-  }
-
   async onDisconnect(g) {
     if (!this.st) return;
     g.serializeAttachment({ token: null });
@@ -374,7 +366,7 @@ export class IzdatelRoom extends DurableObject {
     if (this.fixHost(c)) changed = true;
     if (hum && s.phase === 'playing') {
       if (s.auction && now >= s.auction.endsAt - 100) { G.auctionTick(s, now + 100); changed = true; }
-      else if (s.testMode && this.botPending()) { this.runBots(); changed = true; }
+      else if (s.testMode && this.botPending()) { if (now >= (this.botAt || 0) - 50) { this.botAt = 0; this.runBots(); changed = true; } }
       else if (!s.auction && s.turnDeadline && now >= s.turnDeadline - 200) { G.timeout(s); changed = true; }
       else if (!s.auction) {
         // тот, кто должен ходить, не в сети: через 25 с ходим за него

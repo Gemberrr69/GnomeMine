@@ -115,7 +115,8 @@ details summary { cursor: pointer; font-family: 'PT Sans Narrow'; font-size: 19p
 .pmenu a { display: block; padding: 11px 14px; font-size: 15px; color: var(--text); text-decoration: none; border-top: 1px solid var(--line); }
 .pmenu a:first-child { border-top: 0; }
 .pmenu a:hover { background: rgba(255,255,255,.06); }
-.pmenu button[data-gg-rel] { border-top: 1px solid var(--line); }
+.pmenu button[data-gg-rel], .pmenu a + button, .pmenu button + a { border-top: 1px solid var(--line); }
+.pmenu button:disabled { color: var(--muted); }
 .pmenu button[disabled] { opacity: .6; }
 
 /* центр: журнал с чатом, окно действия, кубики */
@@ -198,3 +199,6 @@ details summary { cursor: pointer; font-family: 'PT Sans Narrow'; font-size: 19p
 #toasts { position: fixed; left: 0; right: 0; top: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 50; pointer-events: none; }
 .toast { background: #2a2f3a; border: 1px solid var(--line); padding: 8px 14px; border-radius: 6px; max-width: 90%; font-size: 14px; }
 .toast.err { background: #3a1815; border-color: #6b2a22; }
+
+.tval { margin-top: 10px; font-size: 14px; color: var(--muted); }
+.tval b { color: var(--red); margin-left: 6px; }

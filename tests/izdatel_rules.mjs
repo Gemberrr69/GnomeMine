@@ -211,13 +211,14 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   const s2 = game(); give(s2, [1, 3], 'p0'); s2.own[1].lvl = 1;
   bad(G.propose(s2, 0, { to: 'p1', give: { cells: [3], money: 0, unjail: 0 }, get: { cells: [], money: 10, unjail: 0 } }), 'жанр с обновлениями');
   // устаревшее предложение
-  const s3 = game(); give(s3, [1, 3], 'p0');
-  ok(G.propose(s3, 1, { to: 'p0', give: { cells: [], money: 200, unjail: 0 }, get: { cells: [1], money: 0, unjail: 0 } }), 'p1 хочет Isaac');
+  const s3 = game(); give(s3, [1, 3], 'p0'); s3.turn = 1;
+  ok(G.propose(s3, 1, { to: 'p0', give: { cells: [], money: 120, unjail: 0 }, get: { cells: [1], money: 0, unjail: 0 } }), 'p1 хочет Isaac');
   ok(G.mortgage(s3, 0, 1, true), 'p0 заложил Isaac');
   bad(G.answer(s3, 0, 'p1', true), 'имущество изменилось - сделка недействительна');
   eq(s3.offers.p1, undefined, 'предложение убрано');
-  const s4 = game(); give(s4, [1, 3], 'p0');
+  const s4 = game(); give(s4, [1, 3], 'p0'); s4.turn = 1;
   ok(G.propose(s4, 1, { to: 'p0', give: { cells: [], money: 100, unjail: 0 }, get: { cells: [1], money: 0, unjail: 0 } }), 'p1 хочет Isaac');
+  s4.turn = 0;
   ok(G.propose(s4, 0, { to: 'p2', give: { cells: [1], money: 0, unjail: 0 }, get: { cells: [], money: 50, unjail: 0 } }), 'p0 продаёт Isaac p2');
   ok(G.answer(s4, 2, 'p0', true), 'p2 купил');
   bad(G.answer(s4, 0, 'p1', true), 'клетка ушла другому');
@@ -234,13 +235,21 @@ eq(CHANCE.length + CHEST.length, 32, 'карточек');
   ok(G.propose(s6, 0, { to: 'p1', give: { cells: [5], money: 0, unjail: 0 }, get: { cells: [], money: 300, unjail: 0 } }), 'продаю магазин');
   ok(G.answer(s6, 1, 'p0', true), 'купили');
   eq([s6.step, s6.debt, P(s6, 0).money], ['done', null, 110], 'сделка закрыла долг');
+  // новые правила (автор): только в свой ход, деньги с одной стороны, разница не больше чем в 2 раза
+  const s7 = game(); give(s7, [1], 'p0'); give(s7, [6], 'p1');
+  bad(G.propose(s7, 1, { to: 'p0', give: { cells: [6], money: 0, unjail: 0 }, get: { cells: [1], money: 0, unjail: 0 } }), 'не в свой ход нельзя');
+  bad(G.propose(s7, 0, { to: 'p1', give: { cells: [1], money: 10, unjail: 0 }, get: { cells: [6], money: 10, unjail: 0 } }), 'деньги с обеих сторон нельзя');
+  ok(G.propose(s7, 0, { to: 'p1', give: { cells: [], money: 200, unjail: 0 }, get: { cells: [6], money: 0, unjail: 0 } }), 'ровно в 2 раза можно');
+  bad(G.propose(s7, 0, { to: 'p1', give: { cells: [], money: 210, unjail: 0 }, get: { cells: [6], money: 0, unjail: 0 } }), 'больше чем в 2 раза нельзя');
+  bad(G.propose(s7, 0, { to: 'p1', give: { cells: [1], money: 0, unjail: 0 }, get: { cells: [], money: 0, unjail: 0 } }), 'даром нельзя');
+  bad(G.propose(s7, 0, { to: 'p1', give: { cells: [1], money: 0, unjail: 0 }, get: { cells: [], money: 20, unjail: 0 } }), 'за бесценок нельзя');
 }
 
 // ---- уход игрока ----
 {
   const st = game();
   give(st, [1, 3], 'p2');
-  G.propose(st, 2, { to: 'p0', give: { cells: [1], money: 0, unjail: 0 }, get: { cells: [], money: 10, unjail: 0 } });
+  st.turn = 2; ok(G.propose(st, 2, { to: 'p0', give: { cells: [1], money: 0, unjail: 0 }, get: { cells: [], money: 40, unjail: 0 } }), 'p2 предлагает'); st.turn = 0;
   P(st, 0).pos = 4; G.roll(st, 0, [1, 1]); // Hades 6
   G.decline(st, 0);
   G.bid(st, 2, 30);

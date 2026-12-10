@@ -179,7 +179,6 @@ function renderLobby() {
       <label class="f">Игроки<div class="seg" id="mx">${[2, 3, 4, 5, 6].map((v) => `<button data-v="${v}" class="${!st.teams && g.room.max === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${v}</button>`).join('')}<button data-v="2x2" class="${st.teams ? 'on' : ''}" ${host ? '' : 'disabled'}>2x2</button></div>${st.teams ? '<span class="muted" style="font-size:13px">Команды по местам: 1 и 3 против 2 и 4. Напарнику ренту не платят.</span>' : ''}</label>
       <label class="f">Стартовые деньги<div class="seg" id="sm">${[1000, 1500, 2000].map((v) => `<button data-v="${v}" class="${st.startMoney === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${$(v)}</button>`).join('')}</div></label>
       <label class="f">Время на ход<div class="seg" id="tt">${[0, 60, 90, 120].map((v) => `<button data-v="${v}" class="${st.turnTime === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${v ? v + ' с' : 'без'}</button>`).join('')}</div></label>
-      <label class="row" style="font-size:14px"><input type="checkbox" id="as" style="width:auto" ${st.autostart ? 'checked' : ''} ${host ? '' : 'disabled'}> Автостарт, когда все места заняты</label>
       ${host ? `<label class="row" style="font-size:14px"><input type="checkbox" id="tm" style="width:auto" ${st.testMode ? 'checked' : ''}> Режим тестировщика (боты)</label>
         ${st.testMode ? `<div class="row"><button class="grow" id="ab">+ Добавить бота</button><button id="allb">Все - боты</button><button id="allh">Все - я</button></div>` : ''}
         <button class="acc" id="start" ${g.players.length < 2 ? 'disabled' : ''}>${g.players.length < 2 ? 'Нужно минимум 2' : 'Начать'}</button>` : '<div class="muted">Ждём, пока создатель начнёт игру…</div>'}
@@ -200,7 +199,6 @@ function renderLobby() {
     document.querySelectorAll('#tt button').forEach((b) => (b.onclick = () => send({ type: 'settings', turnTime: +b.dataset.v })));
     document.querySelectorAll('#md button').forEach((b) => (b.onclick = () => send({ type: 'settings', mode: b.dataset.v })));
     document.querySelectorAll('#mx button').forEach((b) => (b.onclick = () => send(b.dataset.v === '2x2' ? { type: 'settings', teams: true } : { type: 'settings', teams: false, maxPlayers: +b.dataset.v })));
-    q('as').onchange = (e) => send({ type: 'settings', autostart: e.target.checked });
     q('tm').onchange = (e) => send({ type: 'settings', testMode: e.target.checked });
     if (q('ab')) { q('ab').onclick = () => send({ type: 'addBot' }); q('allb').onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'bot' }); q('allh').onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'host' }); }
     q('start').onclick = () => send({ type: 'start' });
@@ -297,11 +295,14 @@ function onMotion(prev) {
   g.players.forEach((p) => { if (S.shown[p.id] == null) S.shown[p.id] = p.pos; });
   const ld = [...g.log].reverse().find((l) => l.dice);
   let wait = 0;
+  if (!prev) { S.diceTs = ld ? ld.ts : 0; S.fxq = []; S.busyUntil = 0; } // вход в комнату: старый бросок не показывать
   if (ld && ld.ts !== S.diceTs) {
-    if (prev && S.diceTs !== undefined) S.dfx = { t: Date.now(), v: ld.dice, rz: [0, 0, 0].map(() => Math.random() * 30 - 15) };
+    // новый бросок ждёт, пока докатится прошлый и дойдёт фишка, а не перебивает его
+    if (prev) (S.fxq ||= []).push({ t: Math.max(Date.now(), S.busyUntil || 0), v: ld.dice, rz: [0, 0, 0].map(() => Math.random() * 30 - 15) });
     S.diceTs = ld.ts;
   }
-  if (S.dfx) wait = Math.max(0, S.dfx.t + THROW_MS - Date.now());
+  const last = S.fxq?.[S.fxq.length - 1];
+  if (last) wait = Math.max(0, last.t + THROW_MS - Date.now());
   const steps = Math.max(0, ...g.players.map((p) => { const f = (p.pos - (S.shown[p.id] ?? p.pos) + 40) % 40; return f <= 12 ? f : 1; }));
   S.busyUntil = Math.max(S.busyUntil || 0, Date.now() + wait + steps * STEP_MS);
   clearTimeout(S.stepT); S.stepT = setTimeout(stepTick, wait);
@@ -316,9 +317,12 @@ const HYPE = '<svg viewBox="0 0 24 24" class="sym"><path d="M13 2 4 14h7l-1 8 9-
 // грани быстрого кубика по местам 1..6: 1, 2, 3, автобус, автобус, хайп
 const SPEED_SLOT = { 1: 1, 2: 2, 3: 3, bus: 4, m1: 6 };
 const faceHTML = (n, tr, speed) => `<div class="fc${speed ? ' sp' : ''}" style="transform:${tr} translateZ(calc(var(--s) / 2))">${speed && n > 3 ? (n === 6 ? HYPE : BUS) : Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n].includes(k) ? 'on' : ''}"></i>`).join('')}</div>`;
+// виден последний начавшийся бросок
 function diceFX() {
-  const d = S.dfx; if (!d) return '';
-  const el = Date.now() - d.t; if (el > 2600) { S.dfx = null; return ''; }
+  const now = Date.now();
+  S.fxq = (S.fxq || []).filter((x) => now - x.t <= 2600);
+  const d = S.fxq.filter((x) => x.t <= now).pop(); if (!d) return '';
+  const el = now - d.t;
   return `<div class="dfx" style="--d:-${el}ms">${d.v.map((v, k) => { const f = k === 2 ? SPEED_SLOT[v] : v; return `<div class="cube${k === 2 ? ' speed' : ''}" style="--rx:${TO_FRONT[f][0]}deg;--ry:${TO_FRONT[f][1]}deg;--rz:${(d.rz[k] || 0).toFixed(1)}deg;--fx:${[-30, 30, 0][k]}cqw">${FACE.map(([n, tr]) => faceHTML(n, tr, k === 2)).join('')}</div>`; }).join('')}</div>`;
 }
 
@@ -351,7 +355,10 @@ function promptHTML() {
     } else if (g.step === 'done') { t = `${who}Ход сделан`; }
   } else return `<div class="pill" style="--c:${pcolor(cur?.id)}">Ходит ${esc(cur?.name || '')}</div>`;
   if (!t) return '';
-  const delay = Math.max(0, (S.busyUntil || 0) - Date.now());
+  // окно появляется один раз (после кубиков и шагов фишки); перерисовка поля не запускает появление заново
+  const key = [g.phase, g.turn, g.step, !!g.debt, t].join('|');
+  if (!S.pk || S.pk.key !== key) S.pk = { key, at: Math.max(Date.now(), S.busyUntil || 0) };
+  const delay = S.pk.at - Date.now();
   return `<div class="prompt" style="animation-delay:${delay}ms"><h3>${t}</h3>${sub ? `<p>${sub}</p>` : ''}<div class="acts">${acts}</div></div>`;
 }
 
@@ -428,7 +435,10 @@ function renderGame() {
   const ci = document.getElementById('ci');
   if (keep) { ci.value = keep.v; if (keep.f) { ci.focus({ preventScroll: true }); try { ci.setSelectionRange(keep.s, keep.s); } catch {} } }
   const feed = document.getElementById('feed'); feed.scrollTop = feed.scrollHeight;
-  clearTimeout(S.fxT); if (S.dfx) S.fxT = setTimeout(() => { if (S.view === 'room' && S.g?.phase !== 'lobby') renderGame(); }, Math.max(50, S.dfx.t + 2650 - Date.now()));
+  // перерисовать, когда начнётся следующий бросок из очереди или закончится текущий
+  clearTimeout(S.fxT);
+  const now = Date.now(), at = (S.fxq || []).flatMap((x) => [x.t, x.t + 2650]).filter((x) => x > now);
+  if (at.length) S.fxT = setTimeout(() => { if (S.view === 'room' && S.g?.phase !== 'lobby') renderGame(); }, Math.max(30, Math.min(...at) - now));
 }
 // меню игрока по нажатию на карточку: сделка с ним, ответ на его сделку, «Сдаться» для себя; ниже «Профиль» и «В друзья»
 function closePMenu() { document.querySelector('.pmenu')?.remove(); document.removeEventListener('click', closePMenu); if (S.pmenu) { S.pmenu = null; document.querySelectorAll('.pc.open').forEach((x) => x.classList.remove('open')); } }
@@ -439,22 +449,23 @@ function openPMenu(el, pid) {
   const me = g.players.find((p) => p.id === g.meId), p = g.players.find((x) => x.id === pid), acc = g.acc?.[pid];
   if (!me || !p) return;
   const items = [];
+  // как на monopoly-one: «Договор» только в свой ход (или когда ищешь деньги на долг), профиль всегда
+  const myTurn = g.phase === 'playing' && (g.debt ? g.debt.pid === g.meId : g.players[g.turn]?.id === g.meId);
   if (g.phase !== 'playing') {}
   else if (pid === g.meId) { if (!me.out) items.push(['danger', 'Сдаться', () => ask('Сдаться? Всё имущество уйдёт кредитору, ты выбываешь.', () => act({ type: 'bankrupt' }))]); }
   else if (!me.out && !p.out) {
     const inc = g.offers[pid];
     if (inc && (inc.to === g.meId || isPuppet(inc.to))) items.push(['acc', 'Ответить на сделку', () => { delete (S.dismissed || {})[pid + inc.at]; renderDlg(true); }]);
     if (g.offers[g.meId]?.to === pid) items.push(['', 'Отменить моё предложение', () => send({ type: 'cancelOffer' })]);
-    else items.push(['', 'Сделка', () => openTrade(pid)]);
+    else if (myTurn) items.push(['', 'Договор', () => openTrade(pid)]);
   }
-  if (!items.length && !acc) return;
   const r = el.getBoundingClientRect(), m = document.createElement('div');
   m.className = 'pmenu';
   m.style.left = Math.max(4, Math.min(r.left, innerWidth - Math.max(r.width, 170) - 4)) + 'px';
   m.style.top = r.bottom + 4 + 'px';
   m.style.width = Math.max(r.width, 170) + 'px';
   items.forEach(([cls, text, fn]) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.onclick = (e) => { e.stopPropagation(); closePMenu(); fn(); }; m.append(b); });
-  m.insertAdjacentHTML('beforeend', profileItemsHTML(acc, ''));
+  m.insertAdjacentHTML(pid === g.meId ? 'afterbegin' : 'beforeend', acc ? profileItemsHTML(acc, '') : '<button disabled>Гость, профиля нет</button>');
   m.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setTimeout(closePMenu, 0)));
   m.addEventListener('click', (e) => { if (e.target.closest('[data-gg-rel]')) e.stopPropagation(); });
   wireProfileItems(m, acc);
@@ -562,12 +573,27 @@ function tradeDlg() {
   modal(`<div class="hd"><h2>Сделка с ${esc(them.name)}</h2><div class="muted">Отметь, что отдаёшь и что хочешь получить.</div></div><div class="bd">
     <div class="trade"><div><h3>Ты отдаёшь</h3>${list(me.id, 'give')}<label class="f">Деньги (есть ${$(me.money)})<input type="number" min="0" max="${me.money}" step="10" id="gm" value="${t.give.money || ''}" placeholder="0"></label>${me.unjail ? `<label class="row" style="font-size:13px"><input type="checkbox" id="gu" style="width:auto" ${t.give.unjail ? 'checked' : ''}> «Разбан»</label>` : ''}</div>
     <div><h3>${esc(them.name)} отдаёт</h3>${list(them.id, 'get')}<label class="f">Деньги (есть ${$(them.money)})<input type="number" min="0" max="${them.money}" step="10" id="tm2" value="${t.get.money || ''}" placeholder="0"></label>${them.unjail ? `<label class="row" style="font-size:13px"><input type="checkbox" id="tu" style="width:auto" ${t.get.unjail ? 'checked' : ''}> «Разбан»</label>` : ''}</div></div>
+    <div class="tval" id="tv"></div>
     <div class="btnrow"><button class="ghost" id="cl">Отмена</button><button class="acc" id="go">Предложить</button></div></div>`, (r) => {
     r.querySelector('#cl').onclick = closeDlg;
-    r.querySelectorAll('.tcell:not(.no)').forEach((el) => (el.onclick = () => { const s = t[el.dataset.s], c = +el.dataset.c; s.cells = s.cells.includes(c) ? s.cells.filter((x) => x !== c) : [...s.cells, c]; el.classList.toggle('on'); }));
+    const gm = r.querySelector('#gm'), tm = r.querySelector('#tm2');
+    // правила сделки (как на сервере): деньги с одной стороны, разница не больше чем в 2 раза
+    const read = () => { t.give.money = Math.max(0, +gm.value | 0); t.get.money = Math.max(0, +tm.value | 0); t.give.unjail = r.querySelector('#gu')?.checked ? 1 : 0; t.get.unjail = r.querySelector('#tu')?.checked ? 1 : 0; };
+    const val = (x) => x.cells.reduce((a, c) => a + BOARD[c].price, 0) + x.money + x.unjail * 50;
+    const upd = () => {
+      read();
+      tm.disabled = t.give.money > 0; gm.disabled = t.get.money > 0;
+      const a = val(t.give), b = val(t.get);
+      const empty = !t.give.cells.length && !t.get.cells.length && !t.give.unjail && !t.get.unjail;
+      const bad = empty ? 'Добавь в сделку хотя бы одну игру' : Math.max(a, b) > 2 * Math.min(a, b) ? 'Разница больше чем в 2 раза' : '';
+      r.querySelector('#tv').innerHTML = `Отдаёшь ${$(a)} · получаешь ${$(b)}${bad ? ` <b>${bad}</b>` : ''}`;
+      r.querySelector('#go').disabled = !!bad;
+    };
+    r.querySelectorAll('input').forEach((el) => (el.oninput = upd));
+    r.querySelectorAll('.tcell:not(.no)').forEach((el) => (el.onclick = () => { const s = t[el.dataset.s], c = +el.dataset.c; s.cells = s.cells.includes(c) ? s.cells.filter((x) => x !== c) : [...s.cells, c]; el.classList.toggle('on'); upd(); }));
+    upd();
     r.querySelector('#go').onclick = () => {
-      t.give.money = Math.max(0, +r.querySelector('#gm').value | 0); t.get.money = Math.max(0, +r.querySelector('#tm2').value | 0);
-      t.give.unjail = r.querySelector('#gu')?.checked ? 1 : 0; t.get.unjail = r.querySelector('#tu')?.checked ? 1 : 0;
+      read();
       send({ type: 'propose', offer: { to: t.to, give: t.give, get: t.get } });
       toast('Предложение отправлено'); closeDlg();
     };

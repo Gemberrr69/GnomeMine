@@ -99,7 +99,7 @@ export function botAnswer(st, i, offer) {
   const get = worth(st, offer.give.cells, me.id) + offer.give.money + offer.give.unjail * JAIL_FINE;
   const lose = worth(st, offer.get.cells, offer.to === me.id ? findFrom(st, offer) : me.id) + offer.get.money + offer.get.unjail * JAIL_FINE;
   if (offer.get.money > me.money - 50) return false;
-  return get > lose * 1.1;
+  return get >= lose; // больше чем в 2 раза за клетку дать нельзя - соглашается на максимум
 }
 const findFrom = (st, offer) => Object.keys(st.offers).find((k) => st.offers[k] === offer) || '';
 
@@ -115,7 +115,7 @@ export function botOffer(st, i) {
     if (gr.cells.some((x) => (st.own[x]?.lvl || 0) > 0)) continue;
     const owner = st.players.find((q) => q.id === o.by);
     if (!owner || owner.out) continue;
-    const money = Math.min(Math.floor(BOARD[c].price * 2.4), p.money - RESERVE);
+    const money = Math.min(Math.floor(BOARD[c].price * 2), p.money - RESERVE);
     if (money < BOARD[c].price) continue;
     return { to: owner.id, give: { cells: [], money, unjail: 0 }, get: { cells: [c], money: 0, unjail: 0 } };
   }

@@ -101,7 +101,7 @@ for (let g = 0; g < GAMES; g++) {
     }
     // иногда торгуются
     if (st.phase === 'playing' && Math.random() < 0.15) {
-      const i = Math.floor(Math.random() * n);
+      const i = st.debt ? st.players.findIndex((p) => p.id === st.debt.pid) : st.turn; // предлагать можно только в свой ход
       const o = botOffer(st, i);
       if (o) {
         const e = G.propose(st, i, o);
