@@ -11,7 +11,7 @@ for (const size of ['classic', 'big']) {
   const st = mk(size === 'big' ? 5 : 3, size), g = geo(size);
   const bad = st.map.hexes.some((h, i) => (h.num === 6 || h.num === 8) && g.hexes[i].adj.some((j) => [6, 8].includes(st.map.hexes[j].num)));
   t(`${size}: 6 и 8 не рядом`, !bad);
-  t(`${size}: пустошь без числа и с Бурей`, st.map.hexes[st.map.robber].land === 'waste' && !st.map.hexes[st.map.robber].num);
+  t(`${size}: пустошь без числа и с Налётчиком`, st.map.hexes[st.map.robber].land === 'waste' && !st.map.hexes[st.map.robber].num);
 }
 // расстановка: правило расстояния и ресурсы за второе поселение
 {
@@ -78,6 +78,6 @@ for (const size of ['classic', 'big']) {
   build(st, p, { kind: 'road', at: spots(st, a, 'road')[0] });
   t('Длинный тракт от 5 дорог: +2', roadLen(st, a) >= 5 && st.longest?.pid === a && points(st, a, true) === before + 2);
   const vb = viewFor(st, 't1', new Set());
-  t('чужая рука скрыта', vb.hand && JSON.stringify(vb.hand) === JSON.stringify(st.hand.p1) && !('deck' in vb) && vb.counts[a] === 0);
+  t('чужая рука скрыта', vb.hand && JSON.stringify(vb.hand) === JSON.stringify(st.hand.p1) && !('deck' in vb) && !('counts' in vb));
 }
 console.log(fails ? `FAIL ${fails}` : 'все ok'); process.exit(fails ? 1 : 0);

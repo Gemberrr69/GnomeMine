@@ -25,7 +25,7 @@ function check(st, g) {
 
 for (let g = 0; g < GAMES; g++) {
   const n = NP || 3 + (g % 4);
-  const st = { code: 'T', name: 'T', players: [], settings: { ...defaultSettings(), size: n > 4 ? 'big' : 'classic', target: [7, 10, 12][g % 3], timer: g % 2 ? 60 : 0, friendly: g % 5 === 0 }, chat: [] };
+  const st = { code: 'T', name: 'T', players: [], settings: { ...defaultSettings(), size: n > 4 ? 'big' : 'classic', target: [7, 10, 12][g % 3], timer: g % 2 ? 60 : 0 }, chat: [] };
   for (let i = 0; i < n; i++) st.players.push({ id: 'p' + i, token: 't' + i, name: 'Б' + i });
   newGame(st);
   let step = 0;

@@ -159,7 +159,6 @@ export class KraiRoom extends DurableObject {
       set('size', (v) => SIZE_KEYS.includes(v));
       set('target', (v) => TARGETS.includes(v));
       set('timer', (v) => TIMERS.includes(v));
-      set('friendly', (v) => typeof v === 'boolean');
       set('chat', (v) => typeof v === 'boolean');
     } else if (Object.keys(m).some((k) => !['type', 'testMode', 'botDelay'].includes(k))) return 'Настройки меняются в лобби';
     if (typeof m.testMode === 'boolean') {

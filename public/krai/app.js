@@ -10,7 +10,7 @@ const ls = { get: (k, d = '') => { try { return localStorage.getItem(k) ?? d; } 
 const token = () => { let t = ls.get('krai_token'); if (!t) { t = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now(); ls.set('krai_token', t); } return t; };
 const zero = () => Object.fromEntries(RES.map((r) => [r, 0]));
 const sum = (h) => RES.reduce((s, r) => s + (h?.[r] || 0), 0);
-const DEV = { knight: ['Дружинник', 'Передвинь Бурю и забери карту. Три и больше - «Дружина».'], vp: ['Летопись', '1 победное очко. Видно только тебе до конца партии.'], road: ['Тракт', '2 дороги бесплатно.'], plenty: ['Урожай', '2 любых ресурса из банка.'], buyout: ['Скупка', 'Назови ресурс: все отдают тебе его.'] };
+const DEV = { knight: ['Дружинник', 'Переставь Налётчика и забери карту. Три и больше - «Дружина».'], vp: ['Летопись', '1 победное очко. Видно только тебе до конца партии.'], road: ['Тракт', '2 дороги бесплатно.'], plenty: ['Урожай', '2 любых ресурса из банка.'], buyout: ['Скупка', 'Назови ресурс: все отдают тебе его.'] };
 const KIND = { road: 'Дорога', settle: 'Поселение', city: 'Город', dev: 'Карта развития' };
 
 const S = { name: nickFor('krai_name'), view: 'home', code: null, key: '', password: '', ws: null, g: null, retry: 0, fatal: false, off: 0, seenChat: 0, drawer: null, sheet: null, mode: null, sel: null, cam: null, tr: null, dis: null };
@@ -25,9 +25,9 @@ const RULES = `<ul class="rules">
   <li><b>Начало:</b> по кругу и обратно каждый ставит поселение и дорогу от него. За второе поселение сразу получаешь ресурсы соседних земель.</li>
   <li><b>Ход:</b> бросок двух кубиков. Каждая земля с выпавшим числом приносит ресурс: поселению 1, городу 2. Потом строй, торгуй, играй карту развития и жми «Конец хода».</li>
   <li><b>Стройка:</b> дорога - дерево и глина; поселение - дерево, глина, зерно, шерсть (на свободный угол у своей дороги, не ближе двух рёбер к другим); город - 2 зерна и 3 руды (вместо своего поселения); карта развития - зерно, шерсть, руда.</li>
-  <li><b>Семь:</b> у кого больше 7 карт, сбрасывает половину. Бросивший двигает Бурю: земля под ней ничего не приносит, и он забирает 1 случайную карту у соседа этой земли.</li>
+  <li><b>Семь:</b> у кого больше 7 карт, сбрасывает половину. Бросивший переставляет Налётчика: земля под ним ничего не приносит, и он забирает 1 случайную карту у соседа этой земли.</li>
   <li><b>Торговля:</b> с игроками - только с тем, чей ход. С банком 4:1, в порту 3:1 или 2:1 на свой ресурс (нужна постройка у порта).</li>
-  <li><b>Карты развития:</b> Дружинник (Буря), Летопись (очко), Тракт (2 дороги), Урожай (2 ресурса), Скупка (все отдают тебе ресурс). Купленную в этот ход играть нельзя, за ход - одну.</li>
+  <li><b>Карты развития:</b> Дружинник (Налётчик), Летопись (очко), Тракт (2 дороги), Урожай (2 ресурса), Скупка (все отдают тебе ресурс). Купленную в этот ход играть нельзя, за ход - одну.</li>
   <li><b>«Длинный тракт»:</b> самая длинная непрерывная дорога, от 5. <b>«Дружина»:</b> больше всех сыгранных Дружинников, от 3.</li>
 </ul>`;
 
@@ -190,8 +190,6 @@ function renderLobby() {
         ${n > 4 ? '<div class="hint">Для 5-6 игроков только большое поле.</div>' : ''}</div>
       <div class="opt"><span>Очков до победы</span>${seg('target', [[7, '7 - быстро'], [10, '10'], [12, '12']], st.target, dis)}</div>
       <div class="opt"><span>Время на ход</span>${seg('timer', [[0, 'Без'], [60, '60 с'], [90, '90 с'], [120, '120 с']], st.timer, dis)}</div>
-      <div class="opt"><span>Дружеская Буря</span>${seg('friendly', [['0', 'Нет'], ['1', 'Да']], st.friendly ? '1' : '0', dis)}
-        <div class="hint">Бурю нельзя насылать на того, у кого 2 очка и меньше.</div></div>
       <div class="opt"><span>Чат</span>${seg('chat', [['1', 'Включён'], ['0', 'Выключен']], st.chat === false ? '0' : '1', dis)}</div>
       ${host ? `<label class="ck"><input type="checkbox" id="tm" ${st.testMode ? 'checked' : ''}> Режим тестировщика (боты)</label>
         ${st.testMode ? '<button id="ab">+ Добавить бота</button>' : ''}
@@ -211,7 +209,6 @@ function renderLobby() {
     q('size').querySelectorAll('button').forEach((b) => (b.onclick = () => set({ size: b.dataset.v })));
     q('target').querySelectorAll('button').forEach((b) => (b.onclick = () => set({ target: +b.dataset.v })));
     q('timer').querySelectorAll('button').forEach((b) => (b.onclick = () => set({ timer: +b.dataset.v })));
-    q('friendly').querySelectorAll('button').forEach((b) => (b.onclick = () => set({ friendly: b.dataset.v === '1' })));
     q('chat').querySelectorAll('button').forEach((b) => (b.onclick = () => set({ chat: b.dataset.v === '1' })));
     q('tm').onchange = (e) => set({ testMode: e.target.checked });
     if (q('ab')) q('ab').onclick = () => send({ type: 'addBot' });
@@ -244,7 +241,7 @@ function playersHTML() {
     const bon = [g.longest?.pid === id ? 'Тракт' : '', g.army?.pid === id ? 'Дружина' : ''].filter(Boolean).join(' · ');
     return `<div class="pchip ${id === g.cur && live() ? 'cur' : ''} ${isOut(id) ? 'out' : ''}" style="--pc:${pcolor(id)}">
       <span class="n">${esc(p.name)}${id === g.meId ? ' (ты)' : ''}${p.online || p.virtual ? '' : ' · офф'}</span>
-      <span class="st"><span>очки <b>${id === g.meId && g.myPoints != null && g.phase !== 'end' ? g.myPoints : g.points[id]}</b></span><span>карт <b>${g.counts[id]}</b></span>${g.devCounts[id] ? `<span>разв. <b>${g.devCounts[id]}</b></span>` : ''}</span>
+      <span class="st"><span>очки <b>${id === g.meId && g.myPoints != null && g.phase !== 'end' ? g.myPoints : g.points[id]}</b></span>${g.devCounts[id] ? `<span>разв. <b>${g.devCounts[id]}</b></span>` : ''}</span>
       ${bon ? `<span class="st bon">${bon}</span>` : `<span class="st"><span>дорога ${g.roads[id]}</span>${g.knights[id] ? `<span>дружин. ${g.knights[id]}</span>` : ''}</span>`}
     </div>`;
   }).join('');
@@ -256,7 +253,7 @@ function bannerHTML() {
   if (g.phase === 'setup') return myTurn() ? [(g.setup.need === 'settle' ? `Поставь ${g.setup.second ? 'второе' : 'первое'} поселение` : 'Поставь дорогу от него') + tm, true] : [`${c} ${g.setup.need === 'settle' ? 'ставит поселение' : 'ставит дорогу'}` + tm, false];
   if (g.phase === 'roll') return myTurn() ? ['Твой ход: брось кубики' + tm, true] : [`Ход ${c}` + tm, false];
   if (g.phase === 'discard') { const need = g.discard?.[g.meId]; return need ? [`${dice} Семь! Сбрось ${need} карт`, true] : [`${dice} Семь! Ждём сброса: ${Object.keys(g.discard).map(pname).map(esc).join(', ')}`, false]; }
-  if (g.phase === 'robber') return myTurn() ? [`${dice} Нажми на землю, куда пошлёшь Бурю`, true] : [`${dice} ${c} насылает Бурю`, false];
+  if (g.phase === 'robber') return myTurn() ? [`${dice} Нажми на землю, куда поставишь Налётчика`, true] : [`${dice} ${c} ставит Налётчика`, false];
   if (g.phase === 'steal') return myTurn() ? ['У кого забрать карту?', true] : [`${c} выбирает, у кого забрать карту`, false];
   if (g.phase === 'main') {
     if (myTurn() && g.free) return [`Тракт: поставь ещё ${g.free} ${g.free === 1 ? 'дорогу' : 'дороги'} бесплатно`, true];
@@ -292,14 +289,14 @@ function bottomHTML() {
   const hand = handHTML();
   if (g.phase === 'setup') {
     if (!myTurn()) return `${hand}<div class="note">Ждём ${esc(pname(g.cur))}.</div>`;
-    return `${hand}${S.sel != null ? `<div class="btnrow"><button class="ghost" id="cx">Отмена</button><button class="pri big" id="ok">Поставить</button></div>` : `<div class="note">${g.setup.need === 'settle' ? 'Цифра у угла - сумма точек соседних чисел: чем больше, тем чаще урожай.' : 'Нажми на ребро рядом с новым поселением.'}</div>`}`;
+    return `${hand}${S.sel != null ? `<div class="btnrow"><button class="ghost" id="cx">Отмена</button><button class="pri big" id="ok">Поставить</button></div>` : `<div class="note">${g.setup.need === 'settle' ? 'Нажми на свободный угол у земель.' : 'Нажми на ребро рядом с новым поселением.'}</div>`}`;
   }
   if (g.phase === 'discard') {
     const need = g.discard?.[me];
     return need ? `${hand}<button class="gold big" id="disb">Сбросить ${need}</button>` : `${hand}<div class="note">Ждём, пока сбросят карты.</div>`;
   }
-  if (g.phase === 'robber') return myTurn() ? `${hand}${S.sel != null ? `<button class="pri big" id="ok">Наслать Бурю сюда</button>` : '<div class="note">Подсвечены земли, куда можно.</div>'}` : `${hand}<div class="note">Ждём ${esc(pname(g.cur))}.</div>`;
-  if (g.phase === 'steal') return myTurn() ? `${hand}<div class="pick">${g.victims.map((id) => `<button data-st="${id}">${tok(id, 20, false)} ${esc(pname(id))} (${g.counts[id]})</button>`).join('')}</div>` : `${hand}<div class="note">Ждём ${esc(pname(g.cur))}.</div>`;
+  if (g.phase === 'robber') return myTurn() ? `${hand}${S.sel != null ? `<button class="pri big" id="ok">Поставить Налётчика сюда</button>` : '<div class="note">Подсвечены земли, куда можно.</div>'}` : `${hand}<div class="note">Ждём ${esc(pname(g.cur))}.</div>`;
+  if (g.phase === 'steal') return myTurn() ? `${hand}<div class="pick">${g.victims.map((id) => `<button data-st="${id}">${tok(id, 20, false)} ${esc(pname(id))}</button>`).join('')}</div>` : `${hand}<div class="note">Ждём ${esc(pname(g.cur))}.</div>`;
   if (g.phase === 'roll') {
     if (!myTurn()) return `${hand}<div class="note">Ждём бросок ${esc(pname(g.cur))}.</div>`;
     const kn = !g.devPlayed && g.devs.some((d) => d.k === 'knight' && !d.fresh);
@@ -326,7 +323,7 @@ function camBox() {
 }
 function boardHTML() {
   const g = S.g, hi = highlight();
-  return `<svg id="bsvg" viewBox="${camBox().join(' ')}" preserveAspectRatio="xMidYMid meet">${boardSVG({ map: g.map, vert: g.vert, road: g.road, colorOf: pcolor, hi, sel: S.sel, hint: g.phase === 'setup' })}</svg>
+  return `<svg id="bsvg" viewBox="${camBox().join(' ')}" preserveAspectRatio="xMidYMid meet">${boardSVG({ map: g.map, vert: g.vert, road: g.road, colorOf: pcolor, hi, sel: S.sel })}</svg>
     <div class="zoom"><button id="zin">+</button><button id="zout">−</button></div>`;
 }
 function redrawBoard() { const w = document.getElementById('bw'); if (w) { w.innerHTML = boardHTML(); bindBoard(); } }
@@ -393,7 +390,7 @@ function renderGame() {
   const g = S.g, [bn, hot] = bannerHTML();
   $app.innerHTML = `<div class="game">
     <div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Хлебный край</span><span class="muted" style="font-size:12px">до ${g.settings.target}</span><div class="grow"></div>
-      <button class="sm" id="logb">Журнал</button>${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}<button class="sm" id="rulb">?</button></div>
+      ${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}<button class="sm" id="rulb">?</button></div>
     <div class="players">${playersHTML()}</div>
     <div class="banner ${hot ? 'mine' : ''}">${bn}</div>
     <div class="boardwrap" id="bw">${boardHTML()}</div>
@@ -409,7 +406,6 @@ function bindGame() {
   q('lv').onclick = leave;
   if (q('chatb')) q('chatb').onclick = () => { S.drawer = 'chat'; render(); };
   q('rulb').onclick = () => { S.drawer = 'rules'; render(); };
-  q('logb').onclick = () => { S.drawer = 'log'; render(); };
   bindBoard();
   if (q('roll')) q('roll').onclick = () => send({ type: 'roll' });
   if (q('kn')) q('kn').onclick = () => send({ type: 'playDev', k: 'knight' });
@@ -516,9 +512,9 @@ function bindSheet() {
 // ---------- боковая панель ----------
 function drawerHTML() {
   const g = S.g, d = S.drawer;
-  const tabs = [['log', 'Журнал'], ...(chatOn() ? [['chat', 'Чат']] : []), ['rules', 'Правила']];
+  const tabs = [(chatOn() ? [['chat', 'Чат']] : []), ['rules', 'Правила']];
   const body = d === 'rules' ? RULES + `<div class="hint" style="margin-top:8px">Банк: ${RES.map((r) => `${RES_NAME[r].toLowerCase()} ${g.bank[r]}`).join(', ')}. Карт развития в колоде: ${g.deckLeft}.</div>`
-    : d === 'log' ? g.log.slice().reverse().map((l) => `<div class="lg">${esc(l.text)}</div>`).join('') : chatHTML(g.chat) || '<span class="muted">Пусто</span>';
+    : chatHTML(g.chat) || '<span class="muted">Пусто</span>';
   return `<div class="drawer" id="dr"><div class="in"><div class="tabs">${tabs.map(([k, n]) => `<button class="sm ${d === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}<div class="grow"></div><button class="sm" id="dc">✕</button></div>
     <div class="body" id="db">${body}</div>
     ${d === 'chat' ? '<div class="foot"><input id="ci" maxlength="200" placeholder="Сообщение"><button id="cs">➤</button></div>' : ''}</div></div>`;

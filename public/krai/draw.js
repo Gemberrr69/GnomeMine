@@ -35,11 +35,11 @@ const glyph = (land, x, y) => {
 const house = (x, y, col, city) => city
   ? `<path transform="translate(${f(x)} ${f(y)})" d="M-.3 .2V-.12L-.12-.28.06-.12V-.05H.3V.2Z" fill="${col}" stroke="${INK}" stroke-width=".05" stroke-linejoin="round"/>`
   : `<path transform="translate(${f(x)} ${f(y)})" d="M-.17 .15V-.05L0-.2.17-.05V.15Z" fill="${col}" stroke="${INK}" stroke-width=".05" stroke-linejoin="round"/>`;
-const storm = (x, y) => `<g transform="translate(${f(x)} ${f(y)})"><g fill="#3a4450" stroke="${INK}" stroke-width=".03"><circle cx="-.14" cy=".02" r=".14"/><circle cx=".12" cy=".0" r=".16"/><circle cx="0" cy="-.1" r=".16"/><rect x="-.26" y=".0" width=".5" height=".14" rx=".07"/></g><path d="M.02 .12L-.06 .3H.04L-.02 .44" fill="none" stroke="#f2c230" stroke-width=".05"/></g>`;
+const raider = (x, y) => `<g transform="translate(${f(x)} ${f(y)}) scale(1.3)" stroke="${INK}" stroke-width=".035" stroke-linejoin="round"><line x1=".13" y1="-.02" x2=".27" y2="-.26" stroke-width=".07" stroke-linecap="round"/><path d="M-.19 .24C-.19 .02-.13-.1 0-.1S.19 .02 .19 .24Z" fill="#2d2a33"/><path d="M-.11-.13C-.11-.3.11-.3.11-.13C.11-.03-.11-.03-.11-.13Z" fill="#2d2a33"/><circle cx="-.035" cy="-.15" r=".018" fill="#f2c230" stroke="none"/><circle cx=".035" cy="-.15" r=".018" fill="#f2c230" stroke="none"/></g>`;
 
 export function viewBox(size, m = 0.95) { const b = geo(size).box; return [b.minX - m, b.minY - m, b.maxX - b.minX + 2 * m, b.maxY - b.minY + 2 * m]; }
 
-// o: { map, vert, road, colorOf(pid), hi: {kind:'settle'|'city'|'road'|'hex', ids:[]}, sel, hint:boolean }
+// o: { map, vert, road, colorOf(pid), hi: {kind:'settle'|'city'|'road'|'hex', ids:[]}, sel }
 export function boardSVG(o) {
   const g = geo(o.map.size), out = [];
   // земли
@@ -63,9 +63,9 @@ export function boardSVG(o) {
     out.push(`<circle cx="${f(px)}" cy="${f(py)}" r=".27" fill="${pt.kind === 'any' ? '#fbf4e2' : RES_COLOR[pt.kind]}" stroke="${INK}" stroke-width=".03"/>`);
     out.push(`<text x="${f(px)}" y="${f(py + 0.08)}" font-size=".21" font-weight="700" text-anchor="middle" fill="${INK}" font-family="Rubik, sans-serif">${pt.kind === 'any' ? '3:1' : '2:1'}</text>`);
   }
-  // Буря
-  const rh = g.hexes[o.map.robber]; out.push(storm(rh.x + 0.38, rh.y - 0.32));
-  // подсветка земель для Бури
+  // Налётчик
+  const rh = g.hexes[o.map.robber]; out.push(raider(rh.x + 0.4, rh.y - 0.3));
+  // подсветка земель для Налётчика
   if (o.hi?.kind === 'hex') for (const i of o.hi.ids) {
     const h = g.hexes[i], pts = h.corners.map((v) => `${f(g.verts[v].x)},${f(g.verts[v].y)}`).join(' ');
     out.push(`<polygon points="${pts}" fill="${o.sel === i ? 'rgba(47,93,58,.45)' : 'rgba(255,255,255,.18)'}" stroke="${o.sel === i ? '#fff' : '#fbf4e2'}" stroke-width="${o.sel === i ? 0.09 : 0.05}" data-h="${i}"/>`);
@@ -84,10 +84,6 @@ export function boardSVG(o) {
       const p = o.hi.kind === 'road' ? g.edges[id] : g.verts[id], sel = o.sel === id;
       const r = o.hi.kind === 'road' ? 0.11 : 0.15;
       out.push(`<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${sel ? r + 0.07 : r}" fill="${sel ? '#2f5d3a' : '#fff'}" stroke="${sel ? '#fff' : INK}" stroke-width=".04" opacity="${sel ? 1 : 0.92}"/>`);
-      if (o.hint && o.hi.kind === 'settle') {
-        const s = g.verts[id].hexes.reduce((a, h) => a + (DOTS[o.map.hexes[h].num] || 0), 0);
-        out.push(`<text x="${f(p.x)}" y="${f(p.y + 0.055)}" font-size=".15" font-weight="700" text-anchor="middle" fill="${sel ? '#fff' : INK}" font-family="Rubik, sans-serif" pointer-events="none">${s}</text>`);
-      }
     }
     // зоны нажатия с запасом (поверх всего, прозрачные)
     for (const id of o.hi.ids) {

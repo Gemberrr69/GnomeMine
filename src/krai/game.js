@@ -5,7 +5,7 @@ export const MIN_PLAYERS = 3, MAX_PLAYERS = 6;
 export const SIZE_KEYS = ['classic', 'big'], TARGETS = [7, 10, 12], TIMERS = [0, 60, 90, 120];
 export const DISCARD_S = 45, SETUP_S = 60;
 export const DEV_NAME = { knight: 'Дружинник', vp: 'Летопись', road: 'Тракт', plenty: 'Урожай', buyout: 'Скупка' };
-export const defaultSettings = () => ({ size: 'classic', target: 10, timer: 90, friendly: false, chat: true });
+export const defaultSettings = () => ({ size: 'classic', target: 10, timer: 90, chat: true });
 
 const now = () => Date.now();
 const rnd = (n) => Math.floor(Math.random() * n);
@@ -192,7 +192,7 @@ function seven(st) {
   for (const id of active(st)) { const n = sum(st.hand[id]); if (n > 7) st.discard[id] = Math.floor(n / 2); }
   st.robberBack = 'main';
   if (Object.keys(st.discard).length) { st.phase = 'discard'; st.turnDeadline = st.deadline; deadline(st, turnS(st) ? DISCARD_S : 0); log(st, 'Семь! У кого больше 7 карт, сбрасывает половину.'); }
-  else { st.phase = 'robber'; log(st, 'Семь! Буря двигается.'); }
+  else { st.phase = 'robber'; log(st, 'Семь! Налётчик переходит.'); }
 }
 export function discard(st, p, { res } = {}) {
   if (st.phase !== 'discard') return 'Сейчас не сброс';
@@ -209,13 +209,9 @@ function afterDiscard(st) {
   if (Object.keys(st.discard).length) return;
   st.phase = 'robber'; st.deadline = st.turnDeadline ?? st.deadline; st.turnDeadline = null;
 }
-// куда можно поставить Бурю
+// куда можно поставить Налётчика
 export function robberSpots(st, pid) {
-  const g = G(st), all = g.hexes.map((h, i) => i).filter((i) => i !== st.map.robber);
-  if (!st.settings.friendly) return all;
-  const weak = (id) => id !== pid && points(st, id) <= 2;
-  const ok = all.filter((i) => !g.hexes[i].corners.some((v) => st.vert[v] && weak(st.vert[v].o)));
-  return ok.length ? ok : all;
+  return G(st).hexes.map((h, i) => i).filter((i) => i !== st.map.robber);
 }
 export function victims(st, pid, hex = st.map.robber) {
   const ids = new Set();
@@ -223,12 +219,12 @@ export function victims(st, pid, hex = st.map.robber) {
   return [...ids];
 }
 export function robber(st, p, { hex } = {}) {
-  if (st.phase !== 'robber') return 'Сейчас не Буря';
-  if (!p || p.id !== st.cur) return 'Бурю двигает другой игрок';
-  hex |= 0; if (!robberSpots(st, p.id).includes(hex)) return 'Сюда Бурю нельзя';
+  if (st.phase !== 'robber') return 'Сейчас не ход Налётчика';
+  if (!p || p.id !== st.cur) return 'Налётчика ставит другой игрок';
+  hex |= 0; if (!robberSpots(st, p.id).includes(hex)) return 'Сюда Налётчика нельзя';
   st.map.robber = hex;
   const vs = victims(st, p.id, hex);
-  log(st, `${nm(st, p.id)} насылает Бурю.`);
+  log(st, `${nm(st, p.id)} ставит Налётчика.`);
   if (vs.length > 1) { st.phase = 'steal'; return null; }
   if (vs.length === 1) stealFrom(st, p.id, vs[0]);
   st.phase = st.robberBack; checkWin(st, p.id);
@@ -440,7 +436,6 @@ export function viewFor(st, token, connected) {
     order: st.order, cur: st.cur, turnNo: st.turnNo, map: st.map, vert: st.vert, road: st.road, dice: st.dice,
     setup: st.setup ? { need: st.setup.need, last: st.setup.last, second: st.setup.i >= st.order.length } : null,
     hand: mine ? st.hand[id] : null,
-    counts: Object.fromEntries(st.order.map((x) => [x, sum(st.hand[x])])),
     devs: mine ? st.devs[id].map((d) => ({ k: d.k, fresh: d.t === st.turnNo })) : [],
     devCounts: Object.fromEntries(st.order.map((x) => [x, st.devs[x].length])),
     knights: st.knights, longest: st.longest, army: st.army,
@@ -457,6 +452,6 @@ export function viewFor(st, token, connected) {
     robberSpots: ph === 'robber' && id === st.cur ? robberSpots(st, id) : null,
     offers: st.offers, free: st.free, devPlayed: st.devPlayed,
     lastSteal: st.lastSteal && (st.lastSteal.by === id || st.lastSteal.from === id) ? st.lastSteal : null,
-    log: st.log.slice(-60), out: st.out, result: st.result || null,
+    out: st.out, result: st.result || null,
   };
 }
