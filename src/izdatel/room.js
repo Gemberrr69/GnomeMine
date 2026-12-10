@@ -6,7 +6,7 @@ import { botMove, botBid, botAnswer, botOffer } from './bot.js';
 
 const rid = () => Math.random().toString(36).slice(2, 10);
 const clean = (s, n) => Array.from(String(s || '').replace(new RegExp('[\\u0000-\\u001f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff<>]', 'g'), '').trim()).slice(0, n).join('').trim();
-const EMPTY_TTL = 30 * 60 * 1000, SWEEP = 30 * 1000, DEAD = 150 * 1000, GRACE = 20 * 1000, OFFLINE_WAIT = 25 * 1000, MAX_FRAME = 4000;
+const EMPTY_TTL = 30 * 60 * 1000, SWEEP = 30 * 1000, DEAD = 150 * 1000, GRACE = 60 * 1000, OFFLINE_WAIT = 25 * 1000, MAX_FRAME = 4000;
 const MAXP = G.MAX_PLAYERS;
 export const REACTIONS = ['lol', 'ok', 'angry', 'think', 'sad', 'clap', 'money', 'evil'];
 const GAME_MSGS = ['roll', 'buy', 'decline', 'bid', 'upgrade', 'mortgage', 'payJail', 'useUnjail', 'endTurn', 'bankrupt', 'propose', 'answer', 'cancelOffer', 'pick', 'sellMort'];

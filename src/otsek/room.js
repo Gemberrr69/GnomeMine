@@ -6,7 +6,7 @@ import { botProgram, botAct, botVision } from './bot.js';
 
 const rid = () => Math.random().toString(36).slice(2, 10);
 const clean = (s, n) => Array.from(String(s || '').replace(new RegExp('[\\u0000-\\u001f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff<>]', 'g'), '').trim()).slice(0, n).join('').trim();
-const EMPTY_TTL = 30 * 60 * 1000, SWEEP = 30 * 1000, DEAD = 150 * 1000, GRACE = 20 * 1000, MAX_FRAME = 4000;
+const EMPTY_TTL = 30 * 60 * 1000, SWEEP = 30 * 1000, DEAD = 150 * 1000, GRACE = 60 * 1000, MAX_FRAME = 4000;
 const MIN = { suspicion: 4, coop: 2 }, MAXP = 8;
 export const REACTIONS = ['sus', 'evil', 'lol', 'ok', 'angry', 'think', 'sad', 'clap'];
 

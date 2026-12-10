@@ -1,5 +1,6 @@
 // Monochrome: клиент. Главная -> лобби -> партия. Сервер: /api/mono/...
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
+import { keepAlive } from '../shared/net.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { face, cardName, SKINS } from './skins.js';
 
@@ -130,7 +131,7 @@ function connect() {
   };
 }
 const send = (o) => { if (S.ws?.readyState === 1) S.ws.send(JSON.stringify(o)); else toast('Нет связи, переподключаюсь…', true); };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.view === 'room' && !S.fatal && (!S.ws || S.ws.readyState > 1)) connect(); });
+keepAlive({ ws: () => S.ws, active: () => S.view === 'room' && !S.fatal, reconnect: connect }); // телефон: вернулся из другого приложения - переподключаемся
 
 function onMsg(m) {
   if (m.type === 'fatal') {

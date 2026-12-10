@@ -1,6 +1,7 @@
 import { PACK_ORDER, PACK_NAMES, CATEGORIES } from './prompts.js';
 import { play, getVolume, setVolume } from './sfx.js';
 import { profile as gProfile, nickFor, mountName, onProfile, avatarUrl, api as gApi, saveProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
+import { keepAlive, getJSON } from '../shared/net.js';
 import { accJoin, accAvUrl, playerMenus } from '../shared/players.js';
 import { buildStory, locate, roundStart, replayPos, startingSpeed, SPEEDS, DRAW_SPEED, PROMPT_HOLD, FINAL_HOLD } from './story.js';
 
@@ -309,7 +310,7 @@ async function renderBook() {
 }
 async function joinFlow(code, opts = {}) {
   if (!/^[A-Z0-9]{5}$/.test(code || '')) return toast('Код: 5 символов', true);
-  let info; try { info = await (await fetch('/api/color/rooms/' + code)).json(); } catch { return toast('Нет связи', true); }
+  let info; try { info = await getJSON('/api/color/rooms/' + code); } catch { return toast('Нет связи', true); }
   if (!info.exists) { toast('Комната не найдена', true); return renderHome(); }
   const key = opts.key || ls.get('clr_key_' + code);
   if (!S.name) return nameGate(info, () => joinFlow(code, opts));
@@ -344,7 +345,7 @@ function connect() {
   ws.onmessage = (e) => { if (e.data === 'pong') return; onMsg(JSON.parse(e.data)); };
   ws.onclose = (e) => { if (S.ws !== ws || S.fatal || S.view !== 'room' || (e.code >= 4001 && e.code <= 4005) || e.code === 4404) return; setTimeout(() => S.view === 'room' && !S.fatal && connect(), Math.min(8000, 500 * 2 ** S.retry++)); };
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'room' && !S.fatal && (!S.ws || S.ws.readyState > 1)) connect(); });
+keepAlive({ ws: () => S.ws, active: () => S.view === 'room' && !S.fatal, reconnect: connect }); // телефон: вернулся из другого приложения - переподключаемся
 const send = (o) => (S.ws?.readyState === 1 ? (S.ws.send(JSON.stringify(o)), true) : (toast('Нет соединения…', true), false));
 const amHost = () => S.g && S.g.hostId === S.g.meId;
 const me = () => S.g?.players.find((p) => p.id === S.g.meId);

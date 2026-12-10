@@ -6,7 +6,7 @@ import { scribble, botPrompt, botVote, botKill, botGuess, botSuspect } from './b
 
 const rid = () => Math.random().toString(36).slice(2, 10);
 const clean = (s, n) => Array.from(String(s || '').replace(new RegExp('[\\u0000-\\u001f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff<>]', 'g'), '').trim()).slice(0, n).join('').trim();
-const EMPTY_TTL = 30 * 60 * 1000, SWEEP = 30 * 1000, DEAD = 150 * 1000, GRACE = 20 * 1000, MAX_FRAME = 200000, MAXP = 12, AV_SIZE = 400, AV_POINTS = 3000, AV_STROKES = 200;
+const EMPTY_TTL = 30 * 60 * 1000, SWEEP = 30 * 1000, DEAD = 150 * 1000, GRACE = 60 * 1000, MAX_FRAME = 200000, MAXP = 12, AV_SIZE = 400, AV_POINTS = 3000, AV_STROKES = 200;
 
 async function hashPw(code, pw) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code + ':' + pw));

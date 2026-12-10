@@ -1,4 +1,5 @@
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
+import { keepAlive, getJSON } from '../shared/net.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { SIZE, C, ACTIONS, ACT_NAME, DIRS, DIR_NAME, TILES } from './defs.js';
 import { tileSVG, ACT_ICON } from './tiles.js';
@@ -65,7 +66,7 @@ function renderHome() {
 }
 async function joinFlow(code, opts = {}) {
   if (!/^[A-Z0-9]{5}$/.test(code || '')) return toast('Код - 5 символов', true);
-  let info; try { info = await (await fetch('/api/otsek/rooms/' + code)).json(); } catch { return toast('Нет связи', true); }
+  let info; try { info = await getJSON('/api/otsek/rooms/' + code); } catch { return toast('Нет связи', true); }
   if (!info.exists) { toast('Комната не найдена', true); return renderHome(); }
   const key = opts.key || ls.get('o25_key_' + code);
   if (!S.name) return nameGate(code, info, () => joinFlow(code, opts));
@@ -99,7 +100,7 @@ function connect() {
   ws.onmessage = (e) => { if (e.data === 'pong') return; onMsg(JSON.parse(e.data)); };
   ws.onclose = (e) => { if (S.ws !== ws || S.fatal || S.view !== 'room' || (e.code >= 4001 && e.code <= 4005) || e.code === 4404) return; setTimeout(() => S.view === 'room' && !S.fatal && connect(), Math.min(8000, 500 * 2 ** S.retry++)); };
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'room' && !S.fatal && (!S.ws || S.ws.readyState > 1)) connect(); });
+keepAlive({ ws: () => S.ws, active: () => S.view === 'room' && !S.fatal, reconnect: connect }); // телефон: вернулся из другого приложения - переподключаемся
 const send = (o) => (S.ws?.readyState === 1 ? S.ws.send(JSON.stringify(o)) : toast('Нет соединения…', true));
 const amHost = () => S.g && S.g.hostId === S.g.meId;
 

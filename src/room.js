@@ -11,7 +11,7 @@ const SWEEP = 30 * 1000;           // проверка «зависших» со
 const DEAD = 150 * 1000;           // нет пинга дольше - игрок вылетел
 const OFFLINE_TURN = 25 * 1000;    // ход игрока не в сети пропускается сам
 const MAX_FRAME = 4000;
-const GRACE = 20 * 1000;           // столько ждём вернувшегося после обновления страницы
+const GRACE = 60 * 1000;           // столько ждём вернувшегося после обновления страницы
 export const REACTIONS = ['sus', 'evil', 'lol', 'ok', 'angry', 'think', 'sad', 'clap'];
 
 export async function hashPw(code, pw) {

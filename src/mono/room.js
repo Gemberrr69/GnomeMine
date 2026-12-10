@@ -14,7 +14,7 @@ const SWEEP = 30 * 1000;
 const DEAD = 150 * 1000;
 const OFFLINE_TURN = 25 * 1000;
 const MAX_FRAME = 4000;
-const GRACE = 20 * 1000;
+const GRACE = 60 * 1000;
 
 // ключ игрока для статистики: хэш IP (сам IP нигде не хранится) и хэш токена устройства
 async function shortHash(s) {

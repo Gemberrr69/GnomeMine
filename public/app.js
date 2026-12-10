@@ -1,4 +1,5 @@
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from './shared/profile.js';
+import { keepAlive, getJSON } from './shared/net.js';
 import { accJoin, pAv, playerMenus, profileItemsHTML, wireProfileItems } from './shared/players.js';
 import { CARDS, TOOLS, TOOL_NAME, validPlacements, parseKey, key, GOAL_POS, goalPos, portalMask as portalMaskAt, CONN_OF, openOf } from './shared/rules.js';
 import { cardSVG, cardTitle } from './cards.js';
@@ -354,7 +355,7 @@ async function joinFlow(code, opts = {}) {
   if (!/^[A-Z0-9]{5}$/.test(code || '')) return toast('Код из 5 символов', true);
   opts.key = opts.key || ls.get('gm_key_' + code);
   let info;
-  try { info = await (await fetch('/api/rooms/' + code)).json(); } catch { return toast('Сервер не отвечает', true); }
+  try { info = await getJSON('/api/rooms/' + code); } catch { return toast('Сервер не отвечает', true); }
   if (!info.exists) { toast('Такой комнаты нет', true); forgetRoom(code); if (S.view !== 'home') { history.replaceState(null, '', '/mine'); renderHome(); } return; }
   if (!S.name) return renderNameGate(code, opts, info);
   const known = ls.get('gm_joined_' + code) === '1';
@@ -454,8 +455,8 @@ function send(obj) {
 function reconnectIfNeeded() {
   if (S.view === 'room' && !S.fatal && (!S.ws || S.ws.readyState > 1)) connect();
 }
-window.addEventListener('focus', reconnectIfNeeded);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reconnectIfNeeded(); });
+
+keepAlive({ ws: () => S.ws, active: () => S.view === 'room' && !S.fatal, reconnect: connect }); // телефон: вернулся из другого приложения - переподключаемся
 
 function goHome(msg) {
   if (msg) toast(msg, true);
