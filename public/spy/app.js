@@ -3,6 +3,7 @@ import { keepAlive, getJSON } from '../shared/net.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { THEMES, THEME_ORDER } from './words.js';
 import { skinsFor, webglOk, SKIN_NAME } from './table3d.js';
+import { SKINS } from './skins.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -165,7 +166,25 @@ const link = () => `${location.origin}/spy?room=${S.g.room.code}${S.g.room.invit
 function chatHTML(items) { return items.map((c) => (c.sys ? `<div class="sys">${esc(c.text)}</div>` : `<div><b style="color:${pcolor(c.pid)}">${esc(c.from)}:</b> ${esc(c.text)}</div>`)).join(''); }
 const seg = (id, opts, cur, dis) => `<div class="seg" id="${id}">${opts.map(([v, n]) => `<button data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}" ${dis}>${n}</button>`).join('')}</div>`;
 
-function renderLobby() {
+// выбор скина для 3D-стола (у всех разные; не выбрал - достанется свободный при старте)
+let THUMBS = null, thumbsBusy = false;
+function skinsCardHTML() {
+  const g = S.g, mine = g.players.find((p) => p.id === g.meId)?.skin;
+  const owner = Object.fromEntries(g.players.filter((p) => p.skin).map((p) => [p.skin, p]));
+  return `<div class="card col"><div class="row"><h2 class="grow" style="margin:0">Твой скин</h2><span class="muted">${mine ? esc(SKIN_NAME[mine]) : 'не выбран'}</span></div>
+    <div class="skins">${SKINS.map(([k, nm]) => { const o = owner[k], busy = o && o.id !== g.meId && !o.virtual;
+      return `<button class="sk ${k === mine ? 'on' : ''}" data-skin="${k}" ${busy ? 'disabled' : ''} title="${esc(nm)}">${THUMBS ? `<img src="${THUMBS[k]}" alt="">` : ''}<span>${esc(nm)}</span>${o && o.id !== g.meId ? `<i>${esc(o.name)}</i>` : ''}</button>`; }).join('')}</div>
+    <div class="muted" style="font-size:13px">За столом ты смотришь глазами своего скина. Не выбрал - дадим свободный.</div></div>`;
+}
+function bindSkins() {
+  document.querySelectorAll('[data-skin]').forEach((b) => (b.onclick = () => send({ type: 'skin', skin: b.dataset.skin })));
+  if (!THUMBS && !thumbsBusy && webglOk()) {
+    thumbsBusy = true;
+    import('./table3d.js').then((m) => m.thumbs()).then((t) => { THUMBS = t; const c = document.querySelector('.skins'); if (c && S.g?.phase === 'lobby') { c.closest('.card').outerHTML = skinsCardHTML(); bindSkins(); } }).catch(() => {});
+  }
+}
+function renderLobby() { renderLobby0(); const pc = [...document.querySelectorAll('.page .card')].find((c) => c.querySelector('.pl')); if (pc) { pc.insertAdjacentHTML('afterend', skinsCardHTML()); bindSkins(); } }
+function renderLobby0() {
   const g = S.g, host = amHost(), st = g.settings, dis = host ? '' : 'disabled', n = g.players.length;
   $app.innerHTML = `<div class="page">
     <div class="row" style="margin-bottom:10px"><button class="sm ghost" id="leave">← Выйти</button><div class="grow"></div><span class="muted">${g.room.isPublic ? 'открытая' : 'приватная'}${g.room.locked ? ' · с паролем' : ''}</span></div>
@@ -174,7 +193,7 @@ function renderLobby() {
       <div class="row"><button class="pri grow" id="share">Позвать друзей</button><button id="cpl">Ссылка</button></div></div>
     <div class="card"><h2>Игроки ${n}/${g.room.max}</h2>
       ${g.players.map((p) => `<div class="pl">${tok(p.id, 24)}<span class="dot ${p.online || p.virtual ? 'on' : ''}"></span>
-        <span class="grow">${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${p.id === g.hostId ? ' ★' : ''}${p.virtual ? ' <span class="muted">бот</span>' : ''}</span>
+        <span class="grow">${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${p.id === g.hostId ? ' ★' : ''}${p.virtual ? ' <span class="muted">бот</span>' : ''}${p.skin ? ` <span class="muted">· ${esc(SKIN_NAME[p.skin] || '')}</span>` : ''}</span>
         ${host && p.virtual ? `<button class="sm danger" data-rb="${p.id}">✕</button>` : host && p.id !== g.meId ? `<button class="sm danger" data-k="${p.id}">✕</button>` : ''}</div>`).join('')}
     </div>
     <div class="card col"><h2 style="margin:0">Правила стола</h2>
@@ -334,8 +353,8 @@ function t3sync() {
     return;
   }
   if (T3.canvas.parentElement !== host) host.prepend(T3.canvas);
-  const key = g.gameNo + '|' + g.players.map((p) => p.id + p.name).join(',') + '|' + g.meId;
-  if (T3.key !== key) { T3.key = key; T3.build(g.players.map((p) => ({ id: p.id, name: p.name, color: pcolor(p.id) })), skinsFor(g.players.map((p) => p.id), S.code + ':' + g.gameNo), g.meId); }
+  const key = g.gameNo + '|' + g.players.map((p) => p.id + p.name + p.skin).join(',') + '|' + g.meId;
+  if (T3.key !== key) { T3.key = key; T3.build(g.players.map((p) => ({ id: p.id, name: p.name, color: pcolor(p.id), skin: p.skin })), skinsFor(g.players.map((p) => p.id), S.code + ':' + g.gameNo), g.meId); }
   T3.state({ asker: live() ? g.asker : null, target: g.phase === 'answer' ? g.target : null, out: g.out });
   T3.onTap = t3tap;
   const turn = g.phase === 'answer' && g.target === g.meId ? g.asker : g.phase === 'last' ? g.lastSpy : null;
@@ -352,7 +371,7 @@ function t3tap(id) {
 }
 const q3 = (id) => document.getElementById(id);
 function t3HTML() {
-  const g = S.g, sk = skinsFor(g.players.map((p) => p.id), S.code + ':' + g.gameNo)[g.meId];
+  const g = S.g, sk = g.players.find((p) => p.id === g.meId)?.skin || skinsFor(g.players.map((p) => p.id), S.code + ':' + g.gameNo)[g.meId];
   const hint = g.phase === 'ask' && g.asker === g.meId ? 'нажми на игрока, чтобы спросить' : g.phase === 'vote' && g.myVote === undefined && !iAmOut() ? 'нажми на игрока, чтобы голосовать' : 'тяни, чтобы оглядеться';
   return `<div class="t3" id="t3"><div class="t3i">Ты: ${SKIN_NAME[sk] || ''} · ${hint}</div></div>`;
 }

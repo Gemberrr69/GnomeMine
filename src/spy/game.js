@@ -241,7 +241,7 @@ export function viewFor(st, token, connected) {
     myVote: me && ph === 'vote' ? st.votes[me.id] : undefined,
     lastVote: st.lastVote || null, lastMiss: st.lastMiss || null,
     result: st.result || null,
-    players: st.players.map((p) => ({ id: p.id, name: p.name, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.virtual ? p.ctrl || 'host' : undefined, done: done(p) })),
+    players: st.players.map((p) => ({ id: p.id, name: p.name, skin: p.skin || null, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.virtual ? p.ctrl || 'host' : undefined, done: done(p) })),
     chat: st.settings.chat === false ? [] : (st.chat || []).slice(-40),
     // тестировщик: тайны ботов (только создателю)
     puppets: st.settings.testMode && host && inGame

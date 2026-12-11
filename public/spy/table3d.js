@@ -2,8 +2,8 @@
 // Скины - свои, из простых форм (никаких чужих моделей): случайные на партию, у всех разные, у всех игроков одинаковые.
 // three.js грузится только здесь (динамически), 2D-режим его не трогает.
 let THREE = null;
-const SKINS = ['knight', 'cyborg', 'cat', 'wizard', 'pirate', 'astronaut', 'frog', 'detective', 'bear', 'viking', 'ghost'];
-export const SKIN_NAME = { knight: 'Рыцарь', cyborg: 'Киборг', cat: 'Кот', wizard: 'Маг', pirate: 'Пират', astronaut: 'Космонавт', frog: 'Лягух', detective: 'Сыщик', bear: 'Медведь', viking: 'Викинг', ghost: 'Призрак' };
+import { SKIN_IDS as SKINS, SKIN_NAME } from './skins.js';
+export { SKIN_NAME };
 
 // одинаковая у всех раздача скинов: перемешивание от номера партии и кода комнаты
 export function skinsFor(ids, seedStr) {
@@ -104,6 +104,64 @@ function head(kind) {
       for (const s of [-1, 1]) { const hn = cone(0.04, 0.2, '#efe6d2', s * 0.2, 0.15, 0, 8); hn.rotation.z = -s * 0.9; g.add(hn); }
       return [g, '#7a4a2a'];
     }
+    case 'chef': {
+      g.add(ball(0.16, '#f0c9a0', 0, 0, 0, 12)); eyes(g, '#26302f', 0.03, 0.15);
+      for (const sd of [-1, 1]) { const m = box(0.09, 0.025, 0.02, '#3a2a1e', sd * 0.05, -0.05, 0.155); m.rotation.z = sd * 0.25; g.add(m); }
+      g.add(cyl(0.15, 0.15, 0.08, '#fafafa', 0, 0.15, 0, 14)); g.add(ball(0.2, '#fafafa', 0, 0.3, 0, 12)); g.children.at(-1).scale.set(1, 0.6, 1);
+      return [g, '#f2f2f2'];
+    }
+    case 'ninja': {
+      g.add(ball(0.17, '#22252b', 0, 0, 0, 12));
+      g.add(box(0.26, 0.06, 0.05, '#e3b98f', 0, 0.03, 0.14)); eyes(g, '#111', 0.03, 0.17, 0.06, 0.02);
+      g.add(box(0.36, 0.035, 0.035, '#c0392b', 0, 0.1, 0.02)); const t = box(0.03, 0.14, 0.02, '#c0392b', 0.05, 0.05, -0.17); t.rotation.z = 0.4; g.add(t);
+      return [g, '#22252b'];
+    }
+    case 'alien': {
+      const h = ball(0.2, '#8fd16a', 0, 0.02, 0, 12); h.scale.set(1, 1.15, 1); g.add(h);
+      for (const sd of [-1, 1]) { const e = ball(0.06, '#111', sd * 0.08, 0.03, 0.15, 8); e.scale.set(1, 1.4, 0.6); e.rotation.z = sd * 0.5; g.add(e); }
+      for (const sd of [-1, 1]) { g.add(cyl(0.008, 0.008, 0.16, '#6aa84f', sd * 0.08, 0.28, 0, 4)); g.add(ball(0.025, '#e8d24a', sd * 0.08, 0.37, 0, 6)); }
+      return [g, '#5d8f44'];
+    }
+    case 'penguin': {
+      g.add(ball(0.18, '#1f2329', 0, 0, 0, 12)); const f = ball(0.13, '#f6f3ea', 0, -0.02, 0.08, 10); f.scale.set(1, 1, 0.7); g.add(f);
+      eyes(g, '#111', 0.04, 0.17, 0.06, 0.025);
+      const bk = cone(0.04, 0.1, '#f0a030', 0, -0.03, 0.21, 6); bk.rotation.x = Math.PI / 2; g.add(bk);
+      return [g, '#1f2329'];
+    }
+    case 'fox': {
+      g.add(ball(0.17, '#d9662a', 0, 0, 0, 12));
+      for (const sd of [-1, 1]) { const e = cone(0.06, 0.16, '#d9662a', sd * 0.1, 0.19, 0, 4); e.rotation.z = -sd * 0.25; g.add(e); }
+      const sn = cone(0.08, 0.17, '#f6efe4', 0, -0.05, 0.17, 8); sn.rotation.x = Math.PI / 2; g.add(sn); g.add(ball(0.022, '#111', 0, -0.05, 0.26, 6));
+      eyes(g, '#111', 0.04, 0.15);
+      return [g, '#b8551f'];
+    }
+    case 'mummy': {
+      g.add(ball(0.17, '#e4dcc4', 0, 0, 0, 10));
+      for (let i = 0; i < 5; i++) { const b = cyl(0.175, 0.175, 0.025, i % 2 ? '#cfc5a8' : '#ece4cc', 0, -0.12 + i * 0.06, 0, 12); b.rotation.z = (i % 2 ? 1 : -1) * 0.12; g.add(b); }
+      eyes(g, '#b8322a', 0.03, 0.16, 0.065, 0.022);
+      return [g, '#d8cfb4'];
+    }
+    case 'king': {
+      g.add(ball(0.16, '#e9c09c', 0, 0, 0, 12)); eyes(g, '#26302f', 0.03, 0.15);
+      g.add(ball(0.12, '#8a5a2b', 0, -0.13, 0.05, 10));
+      g.add(cyl(0.15, 0.15, 0.09, '#e8c25a', 0, 0.17, 0, 10));
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; g.add(cone(0.035, 0.08, '#e8c25a', Math.sin(a) * 0.13, 0.25, Math.cos(a) * 0.13, 4)); }
+      g.add(ball(0.025, '#b8322a', 0, 0.17, 0.15, 6));
+      return [g, '#8c2f6a'];
+    }
+    case 'panda': {
+      g.add(ball(0.19, '#f4f2ee', 0, 0, 0, 12));
+      for (const sd of [-1, 1]) { g.add(ball(0.065, '#1f1f22', sd * 0.14, 0.15, 0, 8)); const p = ball(0.05, '#1f1f22', sd * 0.07, 0.03, 0.15, 8); p.scale.set(1, 1.3, 0.6); g.add(p); g.add(ball(0.018, '#fff', sd * 0.07, 0.04, 0.18, 6)); }
+      g.add(ball(0.03, '#1f1f22', 0, -0.05, 0.18, 6));
+      return [g, '#1f1f22'];
+    }
+    case 'pumpkin': {
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const s2 = ball(0.12, '#e8782a', Math.sin(a) * 0.08, 0, Math.cos(a) * 0.08, 10); s2.scale.set(1, 1.2, 1); g.add(s2); }
+      g.add(cyl(0.02, 0.03, 0.08, '#4f6b2c', 0, 0.17, 0, 6));
+      for (const sd of [-1, 1]) { const e = cone(0.035, 0.05, '#2a1606', sd * 0.06, 0.04, 0.19, 3); e.rotation.x = Math.PI / 2; g.add(e); }
+      g.add(box(0.12, 0.03, 0.02, '#2a1606', 0, -0.06, 0.195));
+      return [g, '#3f4a2a'];
+    }
     default: { // ghost
       const h = ball(0.2, '#eef1f4', 0, 0, 0, 12); h.scale.set(1, 1.1, 1); g.add(h);
       eyes(g, '#26302f', 0.04, 0.17, 0.07, 0.035); g.add(ball(0.035, '#26302f', 0, -0.06, 0.18, 8));
@@ -123,6 +181,22 @@ function label(text, color) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
   s.scale.set(1.15, 0.22, 1); s.renderOrder = 10; return s;
+}
+
+// картинки скинов для выбора в лобби (один рендер на всё, потом data URL)
+export async function thumbs(size = 96) {
+  if (!THREE) THREE = await import('/vendor/three.min.js');
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(size, size, false); r.outputColorSpace = THREE.SRGBColorSpace;
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 10); cam.position.set(0.25, 0.12, 1.25); cam.lookAt(0, 0.03, 0);
+  const out = {};
+  for (const k of SKINS) {
+    const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#fff6e0', '#2a3a30', 2.2));
+    const dl = new THREE.DirectionalLight('#ffffff', 1.4); dl.position.set(1, 2, 2); sc.add(dl);
+    const [h] = head(k); sc.add(h); r.render(sc, cam); out[k] = r.domElement.toDataURL('image/png');
+  }
+  r.dispose(); r.forceContextLoss?.();
+  return out;
 }
 
 // ---------- сцена ----------
@@ -164,11 +238,13 @@ export async function create(host) {
       g.add(box(0.5, 0.7, 0.06, '#3b2a1d', 0, 0.85, -0.2));
       for (const [sx, sz] of [[-0.21, -0.15], [0.21, -0.15], [-0.21, 0.24], [0.21, 0.24]]) g.add(box(0.05, 0.5, 0.05, '#2c1f15', sx, 0.25, sz));
       const isMe = p.id === meId;
-      const skin = skins[p.id], [h, cloth] = head(skin);
+      const skin = p.skin || skins[p.id], [h, cloth] = head(skin);
       if (!isMe) {
         const body = cyl(0.2, 0.26, 0.55, cloth, 0, 0.82, 0.02, 12); g.add(body);
         for (const s of [-1, 1]) { const arm = cyl(0.06, 0.06, 0.42, cloth, s * 0.24, 0.9, 0.22, 8); arm.rotation.x = 1.25; g.add(arm); g.add(ball(0.065, '#e0b48c', s * 0.2, 0.85, 0.42, 8)); }
         h.position.set(0, 1.3, 0.02); g.add(h);
+      } else { // смотришь глазами своего скина: видны свои руки на столе
+        for (const sd of [-1, 1]) { const arm = cyl(0.06, 0.06, 0.5, cloth, sd * 0.2, 0.9, 0.3, 8); arm.rotation.x = 1.35; g.add(arm); g.add(ball(0.07, '#e0b48c', sd * 0.17, 0.86, 0.55, 8)); }
       }
       const lbl = label(p.name, p.color); lbl.position.set(0, isMe ? 0 : 1.78, 0); lbl.visible = !isMe; g.add(lbl);
       scene.add(g);

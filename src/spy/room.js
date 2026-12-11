@@ -4,6 +4,7 @@ import { accOf, accMap } from '../acc.js';
 import { newGame, ask, answer, call, vote, guess, timeout, autoAct, pending, viewFor, removePlayer, defaultSettings, MIN_PLAYERS, MAX_PLAYERS, SETS, ASK_MODES, WRONG } from './game.js';
 import { botAsk, botAnswer, botCall, botVote, botGuess, botLast } from './bot.js';
 import { THEME_ORDER } from '../../public/spy/words.js';
+import { SKIN_IDS, fillSkins } from '../../public/spy/skins.js';
 
 const rid = () => Math.random().toString(36).slice(2, 10);
 const clean = (s, n) => Array.from(String(s || '').replace(new RegExp('[\\u0000-\\u001f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff<>]', 'g'), '').trim()).slice(0, n).join('').trim();
@@ -222,7 +223,18 @@ export class SpyRoom extends DurableObject {
         if (s.players.length >= MAXP) { err = `Максимум ${MAXP} игроков`; break; }
         let n = 1; while (s.players.some((q) => q.name === `Бот${n}`)) n++;
         s.players.push({ id: rid(), token: 'bot-' + rid() + rid(), name: `Бот${n}`, virtual: true, ctrl: 'bot' });
+        fillSkins(s.players);
         if (s.players.length > s.maxPlayers) s.maxPlayers = s.players.length;
+        break;
+      }
+      case 'skin': { // выбор скина для 3D-стола, только в лобби, у всех разные
+        if (s.phase !== 'lobby') { err = 'Скин выбирают в лобби'; break; }
+        const k = String(msg.skin || '');
+        if (!SKIN_IDS.includes(k)) { err = 'Нет такого скина'; break; }
+        const own = s.players.find((q) => q.skin === k && q.id !== p.id);
+        if (own && !own.virtual) { err = 'Этот скин уже занят'; break; }
+        if (own) own.skin = null;
+        p.skin = k; fillSkins(s.players);
         break;
       }
       case 'removeBot': {
@@ -239,6 +251,7 @@ export class SpyRoom extends DurableObject {
         const c = this.conn();
         if (msg.type === 'restart') s.players = s.players.filter((q) => c.has(q.token));
         if (s.players.length < MIN_PLAYERS) { err = `Нужно минимум ${MIN_PLAYERS} игрока`; break; }
+        fillSkins(s.players);
         newGame(s);
         break;
       }
