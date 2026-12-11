@@ -1,7 +1,7 @@
 // Скины «Шпиона» для 3D-стола: общий список для сервера и клиента.
 // Все - модели со Sketchfab (public/spy/models/*.glb, авторы и лицензии в models/credits.json).
 // NC/ND/Standard-модели убрать, если на сайте появятся деньги.
-// yaw - разворот лицом к столу, asIs - лицензия ND, позу не меняем, clothes - материал одежды, который рисуем поверх тела, stand - не сажать.
+// yaw - разворот лицом к столу, asIs - лицензия ND, позу не меняем, clothes/body - материалы одежды и тела: тело под одеждой прячем (dist - насколько близко, hide - меши спрятать целиком), stand - не сажать.
 export const MODELS = {
   pomni: { file: 'pomni', yaw: 0, color: '#c8343a' }, foxgirl: { file: 'foxgirl', yaw: 0, color: '#e8873a' },
   joker: { file: 'joker', yaw: 0, color: '#b02a2a' }, joker2: { file: 'joker2', yaw: 0, color: '#2a2a2e' },
@@ -13,12 +13,13 @@ export const MODELS = {
   pirate: { file: 'pirate', yaw: Math.PI / 2, color: '#6a4a30', stand: true }, // сидит на корточках, без костей
   miku: { file: 'miku', yaw: 0, color: '#2a9d9a' },
   kobold: { file: 'kobold', yaw: 0, color: '#5a8a4a' },
+  dog: { file: 'dog', yaw: 0, color: '#8a8fb8', clothes: 'Clothes', body: 'Body', hide: ['Object_155'] }, // Object_155 - бельё под топом
 };
 export const SKINS = [
   ['pomni', 'Помни'], ['foxgirl', 'Лисичка'], ['joker', 'Шут'], ['joker2', 'Джокер'], ['reimu', 'Рейму'],
   ['matina', 'Матина'], ['mushroom', 'Грибница'], ['nuirter', 'Нуиртер'], ['teto', 'Тето'], ['reisen', 'Рейсен'],
   ['rick', 'Рик'], ['scifigirl', 'Сай-фай'], ['kindred', 'Киндред'], ['oguri', 'Огури'], ['pirate', 'Пират'],
-  ['miku', 'Мику'], ['kobold', 'Кобольд'],
+  ['miku', 'Мику'], ['kobold', 'Кобольд'], ['dog', 'Собачка'],
 ];
 export const SKIN_IDS = SKINS.map((s) => s[0]);
 export const SKIN_NAME = Object.fromEntries(SKINS);

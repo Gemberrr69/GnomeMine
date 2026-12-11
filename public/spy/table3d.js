@@ -286,6 +286,26 @@ function sitPose(root) {
   }
   return [legs[-1].bn, legs[1].bn];
 }
+// тело, торчащее сквозь одежду: убираем треугольники тела, все вершины которых рядом с одеждой
+// (в three.js тело иначе рисуется поверх топа и джинсов). Позиции берём из геометрии (поза привязки у обоих одна)
+function hideUnder(root, clothes, body, dist = 0.012, hide = []) {
+  root.updateMatrixWorld(true);
+  const cl = [], bd = []; root.traverse((o) => { if (!o.isMesh) return; if (!o.visible) return; const nm = o.material?.name; if (nm === clothes) cl.push(o); else if (nm === body) bd.push(o); });
+  if (!cl.length || !bd.length) return;
+  for (const nm of hide) { const o = root.getObjectByName(nm); if (o) o.visible = false; }
+  const box = new THREE.Box3().setFromObject(root), H = box.max.y - box.min.y || 1, d = dist * H, cell = d;
+  const grid = new Map(), v = new THREE.Vector3(), key = (x, y, z) => x + ',' + y + ',' + z;
+  for (const m of cl) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const k = key(Math.floor(v.x / cell), Math.floor(v.y / cell), Math.floor(v.z / cell)); let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(v.x, v.y, v.z); } }
+  const near = (x, y, z) => { const cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const a = grid.get(key(cx + i, cy + j, cz + k)); if (a) for (let t = 0; t < a.length; t += 3) { const dx = a[t] - x, dy = a[t + 1] - y, dz = a[t + 2] - z; if (dx * dx + dy * dy + dz * dz < d * d) return true; } }
+    return false; };
+  for (const m of bd) {
+    const g = m.geometry, p = g.attributes.position, idx = g.index; if (!idx) continue;
+    const hid = new Uint8Array(p.count); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); hid[i] = near(v.x, v.y, v.z) ? 1 : 0; }
+    const keep = []; for (let i = 0; i < idx.count; i += 3) { const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2); if (!(hid[a] && hid[b] && hid[c])) keep.push(a, b, c); }
+    m.geometry = g.clone(); m.geometry.setIndex(keep);
+  }
+}
 // посадить модель без костей: сгибаем сами вершины ног. Таз на 0.48 роста, колено на 0.26;
 // бедро поворачиваем вперёд вокруг таза, голень переносим за коленом, у таза и колена плавный переход.
 // Руки не трогаем: берём только вершины ближе 0.15 роста к середине. Возвращает точку таза или null
@@ -335,6 +355,7 @@ export async function modelFor(id, H = 1.62, sit = false) {
   const b = new THREE.Box3().setFromObject(w), sz = b.getSize(new THREE.Vector3());
   const k = H / (sz.y || 1); w.scale.setScalar(k);
   const asIs = MODELS[id].asIs;
+  const MD = MODELS[id]; if (MD.body) hideUnder(inner, MD.clothes, MD.body, MD.dist, MD.hide);
   if (!asIs) lowerArms(inner); // CC-BY-ND: позу не меняем
   const b2 = new THREE.Box3().setFromObject(w), c = b2.getCenter(new THREE.Vector3());
   inner.position.set(-c.x / k, -b2.min.y / k, -c.z / k);
@@ -347,8 +368,7 @@ export async function modelFor(id, H = 1.62, sit = false) {
   if (hp) w.position.set(-hp.x, 0.6 - hp.y, 0.02 - hp.z);
   const hips = hp;
   const o = new THREE.Group(); o.add(w);
-  const cl = MODELS[id].clothes; // одежда, которую в three.js перекрывает тело: рисуем её поверх
-  o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; if (cl && m.material?.name === cl) { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -8; m.material.polygonOffsetUnits = -80; m.renderOrder = 2; } } });
+  o.traverse((m) => { if (m.isMesh) m.frustumCulled = false; });
   return { obj: o, bone: asIs ? null : headBone(inner), sat: !!hips };
 }
 
