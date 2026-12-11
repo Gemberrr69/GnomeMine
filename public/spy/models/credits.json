@@ -178,5 +178,29 @@
   "source": "https://sketchfab.com/3d-models/umamusume-oguri-cap-anime-9a0be3afd69b40099129093a394a8015",
   "modified": true,
   "nonCommercial": false
+ },
+ {
+  "id": "miku",
+  "name": "Мику",
+  "title": "Hatsune Miku",
+  "author": "雨宮レン",
+  "authorUrl": "https://sketchfab.com/oscar3dmodel",
+  "license": "CC-BY-4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/hatsune-miku-92448dece7d2479c8169bd5620057cf9",
+  "modified": true,
+  "nonCommercial": false
+ },
+ {
+  "id": "kobold",
+  "name": "Кобольд",
+  "title": "Furry Kobold Base",
+  "author": "RhoBoat",
+  "authorUrl": "https://sketchfab.com/RhoBoat",
+  "license": "CC-BY-4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/furry-kobold-base-ae17d2770b7e498db33c05675db17724",
+  "modified": true,
+  "nonCommercial": false
  }
 ]

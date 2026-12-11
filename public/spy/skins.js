@@ -10,11 +10,14 @@ export const MODELS = {
   rick: { file: 'rick', yaw: 0, color: '#e8ecee', asIs: true }, scifigirl: { file: 'scifigirl', yaw: -Math.PI / 2, color: '#333338' },
   kindred: { file: 'kindred', yaw: Math.PI, color: '#7a5fc0' }, oguri: { file: 'oguri', yaw: 0, color: '#f0f0f0' },
   pirate: { file: 'pirate', yaw: Math.PI / 2, color: '#6a4a30' },
+  miku: { file: 'miku', yaw: 0, color: '#2a9d9a' },
+  kobold: { file: 'kobold', yaw: 0, color: '#5a8a4a' },
 };
 export const SKINS = [
   ['pomni', 'Помни'], ['foxgirl', 'Лисичка'], ['joker', 'Джокер'], ['joker2', 'Джокер-2'], ['reimu', 'Рейму'],
   ['matina', 'Матина'], ['mushroom', 'Грибница'], ['nuirter', 'Нуиртер'], ['teto', 'Тето'], ['reisen', 'Рейсен'],
   ['rick', 'Рик'], ['scifigirl', 'Сай-фай'], ['kindred', 'Киндред'], ['oguri', 'Огури'], ['pirate', 'Пират'],
+  ['miku', 'Мику'], ['kobold', 'Кобольд'],
   ['knight', 'Рыцарь'], ['cyborg', 'Киборг'], ['cat', 'Кот'], ['astronaut', 'Космонавт'], ['ghost', 'Призрак'],
 ];
 export const SKIN_IDS = SKINS.map((s) => s[0]);

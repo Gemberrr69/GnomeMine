@@ -246,7 +246,8 @@ async function modelFor(id, H = 1.62) {
   const k = H / (sz.y || 1); w.scale.setScalar(k);
   const b2 = new THREE.Box3().setFromObject(w), c = b2.getCenter(new THREE.Vector3());
   inner.position.set(-c.x / k, -b2.min.y / k, -c.z / k);
-  w.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; } });
+  const cl = MODELS[id].clothes; // одежда, которую в three.js перекрывает тело: рисуем её поверх
+  w.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; if (cl && m.material?.name === cl) { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -8; m.material.polygonOffsetUnits = -80; m.renderOrder = 2; } } });
   return { obj: w, bone: MODELS[id].asIs ? null : headBone(inner) };
 }
 
