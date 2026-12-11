@@ -2,7 +2,7 @@ import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFrie
 import { keepAlive, getJSON } from '../shared/net.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { HAZARDS, HAZ_NAME, ARTS } from './cards.js';
-import { cardSVG, hazSVG, artSVG, TORCH, CHEST, COIN } from './art.js';
+import { cardSVG, hazSVG, artSVG, TORCH, CHEST, COIN, STEPS_DOWN, LADDER } from './art.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ async function loadRooms() {
   el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => joinFlow(b.dataset.c)));
 }
 // заставка: ступени вниз с картами
-const HERO = (sub) => `<div class="hero"><div class="stairs">${[{ k: 'gem', v: 7 }, { k: 'haz', t: 'snakes' }, { k: 'gem', v: 13 }, { k: 'art', a: 2 }, { k: 'haz', t: 'fire' }].map((c, i) => `<div class="tile ${c.k}" style="--i:${i}">${cardSVG(c)}</div>`).join('')}</div><h1>Подземелья</h1><p>${sub}</p></div>`;
+const HERO = (sub) => `<div class="hero"><div class="stairs">${[{ k: 'gem', v: 7 }, { k: 'haz', t: 'snakes' }, { k: 'gem', v: 13 }, { k: 'art', a: 2 }, { k: 'haz', t: 'fire' }].map((c, i) => `<div class="tile ${c.k}${c.t === 'fire' ? ' last' : ''}" style="--i:${i}"><div class="face">${cardSVG(c)}</div></div>`).join('')}</div><h1>Подземелья</h1><p>${sub}</p></div>`;
 function renderHome() {
   S.view = 'home';
   $app.innerHTML = `<div class="page">
@@ -220,30 +220,44 @@ function pathHTML() {
     const pair = c.k === 'haz' && cards.filter((x) => x.k === 'haz' && x.t === c.t).length > 1;
     const badge = c.k === 'gem' && c.left ? `<span class="left">${COIN}${c.left}</span>` : c.k === 'art' && c.taken ? `<span class="left took">${esc(pname(c.taken).slice(0, 7))}</span>` : '';
     const name = c.k === 'haz' ? HAZ_NAME[c.t] : c.k === 'art' ? ARTS[c.a] : '';
-    return `<div class="tile ${c.k}${pair ? ' pair' : ''}${i === last && S.fresh && (g.phase === 'decide' || bust) ? ' new' : ''}" style="--i:${Math.min(i, 9)}">${cardSVG(c)}${name ? `<span class="nm">${name}</span>` : ''}${badge}</div>`;
+    return `<div class="tile ${c.k}${pair ? ' pair' : ''}${i === last ? ' last' : ''}${i === last && S.fresh && (g.phase === 'decide' || bust) ? ' new' : ''}" style="--i:${Math.min(i, 9)}"><div class="face">${cardSVG(c)}${name ? `<span class="nm">${name}</span>` : ''}</div>${badge}</div>`;
   }).join('') || '<div class="muted small" style="padding:20px">Отряд у входа.</div>'}</div>`;
 }
+// глубина: каждая карта - 10 метров
+const depth = () => { const g = S.g, n = (g.phase === 'dive' && g.diveEnd ? g.diveEnd.path : g.path).length; return n * 10; };
+// провал: большая опасность поверх пути
+function bustHTML() {
+  const g = S.g; if (g.phase !== 'dive' || !g.bust) return '';
+  return `<div class="bustfx ${S.fresh ? 'go' : ''}"><div class="bi">${hazSVG(g.bust.t)}</div><b>${HAZ_NAME[g.bust.t]}!</b></div>`;
+}
+// спуски: факелы, горит пройденный и текущий
+const divesHTML = () => `<span class="dvs" title="Спуск ${S.g.dive + 1} из ${S.g.dives}">${Array.from({ length: S.g.dives }, (_, i) => `<i class="${i < S.g.dive ? 'done' : i === S.g.dive ? 'cur' : ''}">${TORCH}</i>`).join('')}</span>`;
 // что открыто из опасностей: видно, какой повтор опасен
 function dangerHTML() {
   const g = S.g; if (g.phase === 'dive' || g.phase === 'end') return '';
   const seen = new Set(g.path.filter((c) => c.k === 'haz').map((c) => c.t));
   return `<div class="danger">${HAZARDS.map((t) => {
     const inDeck = g.deckHaz[t] || 0;
-    return `<span class="hz ${seen.has(t) ? 'hot' : ''}" title="${HAZ_NAME[t]}">${hazSVG(t)}<i>${inDeck}</i></span>`;
-  }).join('')}<span class="hz deck">в колоде ${g.deckLeft}</span></div>`;
+    return `<span class="hz ${seen.has(t) ? 'hot' : ''}" title="${HAZ_NAME[t]}${seen.has(t) ? ': ещё одна - провал' : ''}">${hazSVG(t)}<i>${inDeck}</i></span>`;
+  }).join('')}<span class="hz deck"><b>${depth()} м</b> в колоде ${g.deckLeft}</span></div>`;
 }
 function partyHTML() {
   const g = S.g;
-  return g.players.map((p) => {
+  const row = (p) => {
     const inside = g.inside[p.id], ch = g.last?.choice?.[p.id], out = isOut(p.id);
-    let state = out ? '<span class="st muted">вышел из игры</span>' : inside ? `<span class="st in">${TORCH} внутри</span>` : `<span class="st up">${CHEST} в лагере</span>`;
+    let state = out ? '<span class="st muted">вышел из игры</span>' : inside ? '' : '<span class="st up">с добычей наверху</span>';
     if (g.phase === 'show' && ch) state = `<span class="st reveal ${ch} ${S.fresh ? 'flip' : ''}">${ch === 'go' ? '↓ дальше' : '↑ назад'}</span>`;
-    else if (g.phase === 'decide' && inside) state += p.done ? ' <span class="ok">решил</span>' : ' <span class="muted">думает</span>';
+    else if (g.phase === 'decide' && inside) state = p.done ? '<span class="st ok">решил</span>' : '<span class="st">думает…</span>';
     const got = g.phase === 'show' && g.last?.got?.[p.id] ? ` <span class="plus">+${g.last.got[p.id]}</span>` : '';
     const lost = g.phase === 'dive' && g.bust?.lost?.[p.id] != null ? ` <span class="lost">−${g.bust.lost[p.id]}</span>` : '';
     const arts = g.arts[p.id] ? `<span class="arts">${'◆'.repeat(g.arts[p.id])}</span>` : '';
-    return `<div class="pr ${inside ? 'inside' : ''} ${p.id === g.meId ? 'me' : ''}">${tok(p.id, 26)}<div class="grow"><div class="pn">${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${arts}${p.online || p.virtual ? '' : ' <span class="muted">офф</span>'}</div>${state}</div><div class="loot">${COIN}<b>${g.loot[p.id] ?? 0}</b>${got}${lost}</div></div>`;
-  }).join('');
+    return `<div class="pr ${inside ? 'inside' : 'up'} ${p.id === g.meId ? 'me' : ''}">${tok(p.id, 26)}<div class="grow"><div class="pn">${esc(p.name)}${p.id === g.meId ? ' <span class="muted">(ты)</span>' : ''}${arts}${p.online || p.virtual ? '' : ' <span class="muted">офф</span>'}</div>${state}</div><div class="loot">${COIN}<b>${g.loot[p.id] ?? 0}</b>${got}${lost}</div></div>`;
+  };
+  // отряд внутри отдельно от лагеря; во время вскрытия порядок не меняем, чтобы было видно, кто ушёл
+  const inn = g.phase === 'show' ? g.players.filter((p) => g.inside[p.id] || g.last?.choice?.[p.id]) : g.players.filter((p) => g.inside[p.id]);
+  const camp = g.players.filter((p) => !inn.includes(p));
+  return `${inn.length ? `<div class="grp">${TORCH}В подземелье <span>${inn.length}</span></div>${inn.map(row).join('')}` : ''}
+    ${camp.length ? `<div class="grp camp">${CHEST}В лагере <span>${camp.length}</span></div>${camp.map(row).join('')}` : ''}`;
 }
 function bannerHTML() {
   const g = S.g, tm = g.deadline ? ` <span class="tmr">${sleft() ?? ''}</span>` : '';
@@ -270,7 +284,7 @@ function bottomHTML() {
   if (isOut(g.meId)) return '<div class="note">Ты вышел из партии.</div>';
   if (g.phase === 'decide' && amInside()) {
     const c = g.myChoice;
-    return `<div class="choice"><button class="go ${c === 'go' ? 'on' : ''}" id="go">↓ Дальше</button><button class="back ${c === 'back' ? 'on' : ''}" id="bk">↑ Назад</button></div>`;
+    return `<div class="choice"><button class="go ${c === 'go' ? 'on' : ''}" id="go">${STEPS_DOWN}<span>Дальше<small>вглубь</small></span></button><button class="back ${c === 'back' ? 'on' : ''}" id="bk">${LADDER}<span>Назад<small>унести ${g.loot[g.meId] ?? 0}</small></span></button></div>`;
   }
   if (g.phase === 'dive') {
     const nx = g.dive + 1 < g.dives;
@@ -283,10 +297,10 @@ function renderGame() {
   const g = S.g;
   const scroll = document.getElementById('path')?.scrollLeft;
   $app.innerHTML = `<div class="game">
-    <div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Подземелья</span>${live() ? `<span class="badge">спуск ${g.dive + 1}/${g.dives}</span>` : ''}<div class="grow"></div>
+    <div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Подземелья</span>${live() ? divesHTML() : ''}<div class="grow"></div>
       ${live() ? `<span class="chest" title="Твой сундук">${CHEST}<b>${g.myChest}</b></span>` : ''}
       ${amHost() && g.settings.testMode ? '<button class="sm" id="botb">Боты</button>' : ''}${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}<button class="sm" id="rulb">?</button></div>
-    ${g.phase === 'end' ? endHTML() : `${pathHTML()}${dangerHTML()}<div class="banner ${g.phase === 'decide' && amInside() && !g.myChoice ? 'hot' : ''} ${g.phase === 'dive' && g.bust ? 'bad' : ''}">${bannerHTML()}</div><div class="party" id="party">${partyHTML()}</div>`}
+    ${g.phase === 'end' ? endHTML() : `<div class="shaft">${pathHTML()}${bustHTML()}</div>${dangerHTML()}<div class="banner ${g.phase === 'decide' && amInside() && !g.myChoice ? 'hot' : ''} ${g.phase === 'dive' && g.bust ? 'bad' : ''}">${bannerHTML()}</div><div class="party" id="party">${partyHTML()}</div>`}
     <div class="bottom">${bottomHTML()}</div>
     ${S.drawer ? drawerHTML() : ''}
   </div>`;

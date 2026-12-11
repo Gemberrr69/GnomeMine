@@ -26,7 +26,7 @@ const ART = [
 // карта на пути: c - {k, v, left, t, a, taken}
 export function cardSVG(c) {
   let body = '', label = '';
-  if (c.k === 'gem') { body = coins(c.v); label = `<text x="32" y="26" font-size="20" font-weight="700" text-anchor="middle" fill="${C.gold}">${c.v}</text>`; }
+  if (c.k === 'gem') { body = coins(c.v); label = `<text x="32" y="28" font-size="25" font-weight="700" font-family="Podkova, Georgia, serif" text-anchor="middle" fill="${C.gold}">${c.v}</text>`; }
   else if (c.k === 'haz') body = HAZ[c.t] || '';
   else if (c.k === 'art') body = ART[c.a] || '';
   return `<svg viewBox="0 0 64 70" aria-hidden="true">${body}${label}</svg>`;
@@ -36,4 +36,7 @@ export const artSVG = (a) => `<svg viewBox="10 10 44 48" aria-hidden="true">${AR
 // значки: факел (внутри), сундук (вышел)
 export const TORCH = `<svg viewBox="0 0 16 20" aria-hidden="true"><rect x="6.5" y="9" width="3" height="10" fill="#8a6a45"/><path d="M8 1c2 3 4 4 4 7a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2-1-2 0-4 0-5z" fill="${C.amber}"/></svg>`;
 export const CHEST = `<svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 7a8 5 0 0 1 16 0z" fill="#8a6a45"/><rect x="2" y="7" width="16" height="8" fill="#a67c4e"/><rect x="2" y="7" width="16" height="2" fill="#6b4f32"/><rect x="9" y="8" width="2" height="4" fill="${C.gold}"/></svg>`;
+// кнопки: ступени вниз (дальше), лестница наверх (назад)
+export const STEPS_DOWN = `<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M2 6h7v6h6v6h6v6h5v3H2z" fill="currentColor" opacity=".35"/><path d="M14 2v11m-4-4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const LADDER = `<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M8 27V3m12 24V3M8 8h12M8 14h12M8 20h12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`;
 export const COIN = `<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5.5" fill="${C.goldD}"/><circle cx="6" cy="5.4" r="4.6" fill="${C.gold}"/></svg>`;
