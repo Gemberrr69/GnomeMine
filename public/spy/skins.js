@@ -1,6 +1,7 @@
 // Скины «Шпиона» для 3D-стола: общий список для сервера и клиента.
-// Часть - модели со Sketchfab (public/spy/models/*.glb, авторы и лицензии в models/credits.json),
-// часть - свои из простых форм (table3d.js). NC/ND/Standard-модели убрать, если на сайте появятся деньги.
+// Все - модели со Sketchfab (public/spy/models/*.glb, авторы и лицензии в models/credits.json).
+// NC/ND/Standard-модели убрать, если на сайте появятся деньги.
+// yaw - разворот лицом к столу, asIs - лицензия ND, позу не меняем, clothes - материал одежды, который рисуем поверх тела, stand - не сажать.
 export const MODELS = {
   pomni: { file: 'pomni', yaw: 0, color: '#c8343a' }, foxgirl: { file: 'foxgirl', yaw: 0, color: '#e8873a' },
   joker: { file: 'joker', yaw: 0, color: '#b02a2a' }, joker2: { file: 'joker2', yaw: 0, color: '#2a2a2e' },
@@ -9,16 +10,15 @@ export const MODELS = {
   teto: { file: 'teto', yaw: 0, color: '#3d4a6a' }, reisen: { file: 'reisen', yaw: 0, color: '#2c2c3a' },
   rick: { file: 'rick', yaw: 0, color: '#e8ecee', asIs: true }, scifigirl: { file: 'scifigirl', yaw: -Math.PI / 2, color: '#333338' },
   kindred: { file: 'kindred', yaw: Math.PI, color: '#7a5fc0' }, oguri: { file: 'oguri', yaw: 0, color: '#f0f0f0' },
-  pirate: { file: 'pirate', yaw: Math.PI / 2, color: '#6a4a30' },
+  pirate: { file: 'pirate', yaw: Math.PI / 2, color: '#6a4a30', stand: true }, // сидит на корточках, без костей
   miku: { file: 'miku', yaw: 0, color: '#2a9d9a' },
   kobold: { file: 'kobold', yaw: 0, color: '#5a8a4a' },
 };
 export const SKINS = [
-  ['pomni', 'Помни'], ['foxgirl', 'Лисичка'], ['joker', 'Джокер'], ['joker2', 'Джокер-2'], ['reimu', 'Рейму'],
+  ['pomni', 'Помни'], ['foxgirl', 'Лисичка'], ['joker', 'Шут'], ['joker2', 'Джокер'], ['reimu', 'Рейму'],
   ['matina', 'Матина'], ['mushroom', 'Грибница'], ['nuirter', 'Нуиртер'], ['teto', 'Тето'], ['reisen', 'Рейсен'],
   ['rick', 'Рик'], ['scifigirl', 'Сай-фай'], ['kindred', 'Киндред'], ['oguri', 'Огури'], ['pirate', 'Пират'],
   ['miku', 'Мику'], ['kobold', 'Кобольд'],
-  ['knight', 'Рыцарь'], ['cyborg', 'Киборг'], ['cat', 'Кот'], ['astronaut', 'Космонавт'], ['ghost', 'Призрак'],
 ];
 export const SKIN_IDS = SKINS.map((s) => s[0]);
 export const SKIN_NAME = Object.fromEntries(SKINS);

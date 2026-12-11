@@ -202,6 +202,15 @@ export class SpyRoom extends DurableObject {
     const pIdx = s.players.findIndex((q) => q.token === token);
     if (pIdx < 0) return;
     const p = s.players[pIdx];
+    if (msg.type === 'look') { // куда смотрит камера игрока за 3D-столом: только разослать другим, без сохранения
+      if (s.phase === 'lobby') return;
+      const y = Number(msg.y), pt = Number(msg.p), now = Date.now();
+      if (!Number.isFinite(y) || !Number.isFinite(pt)) return;
+      this.lookAt ||= {}; if (now - (this.lookAt[p.id] || 0) < 150) return; this.lookAt[p.id] = now;
+      const out = JSON.stringify({ type: 'look', id: p.id, y: Math.max(-3.2, Math.min(3.2, y)), p: Math.max(-1.2, Math.min(1.2, pt)) });
+      for (const w of this.sockets(ws)) { try { w.send(out); } catch {} }
+      return;
+    }
     const isHost = p.id === s.hostId;
     let err = null; const before = s.phase;
 

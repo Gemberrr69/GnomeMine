@@ -174,10 +174,10 @@ function label(text, color) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 96;
   const x = c.getContext('2d');
   x.font = '700 44px "PT Sans Narrow", "Arial Narrow", sans-serif';
-  const w = Math.min(500, x.measureText(text).width + 56);
-  x.fillStyle = 'rgba(16,26,21,.85)'; x.beginPath(); x.roundRect((512 - w) / 2, 14, w, 68, 34); x.fill();
-  x.fillStyle = color; x.beginPath(); x.arc((512 - w) / 2 + 30, 48, 11, 0, 7); x.fill();
-  x.fillStyle = '#f2efe6'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText(text, (512 - w) / 2 + 50, 50, w - 62);
+  // только ник, без кружка и подложки: светлый текст с тёмной обводкой, цвет - кто спрашивает/отвечает
+  x.textBaseline = 'middle'; x.textAlign = 'center'; x.lineJoin = 'round';
+  x.lineWidth = 9; x.strokeStyle = 'rgba(12,20,16,.9)'; x.strokeText(text, 256, 50, 496);
+  x.fillStyle = color || '#f2efe6'; x.fillText(text, 256, 50, 496);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
   s.scale.set(1.15, 0.22, 1); s.renderOrder = 10; return s;
@@ -201,12 +201,24 @@ export async function thumbs(size = 96) {
 }
 
 // ---------- модели со Sketchfab ----------
+// файл качаем один раз, но разбираем заново на каждую сцену: позу меняем прямо в модели, второй раз её не применить
 const cache = new Map();
-function loadModel(id) {
-  const m = MODELS[id]; if (!m) return Promise.resolve(null);
-  if (!cache.has(m.file)) cache.set(m.file, new THREE.GLTFLoader().loadAsync(`/spy/models/${m.file}.glb`).catch(() => null));
-  return cache.get(m.file);
+async function loadModel(id) {
+  const m = MODELS[id]; if (!m) return null;
+  if (!cache.has(m.file)) cache.set(m.file, fetch(`/spy/models/${m.file}.glb`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
+  const buf = await cache.get(m.file); if (!buf) return null;
+  try { return await new THREE.GLTFLoader().parseAsync(buf.slice(0), ''); } catch { return null; }
 }
+// кости, которые реально двигают вершины (в скелете бывают пустые дубликаты, например unused_bip01)
+const skinBones = (root) => {
+  const u = new Set();
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight; if (!si || !sw) return;
+    for (let i = 0; i < si.count; i++) for (let j = 0; j < 4; j++) if (sw.getComponent(i, j) > 0.05) { const b = o.skeleton.bones[si.getComponent(i, j)]; if (b) u.add(b); }
+  });
+  return u;
+};
 // руки из Т-позы вниз: ищем по геометрии верхнюю кость руки с каждой стороны (имена у ригов разные)
 // и поворачиваем её в мировых координатах, чтобы смотрела вниз
 function lowerArms(root) { for (let i = 0; i < 3; i++) if (!lowerOnce(root)) break; }
@@ -236,19 +248,108 @@ function lowerOnce(root) {
   return !!(best['-1'] || best['1']);
 }
 function headBone(root) { let h = null; root.traverse((b) => { if (!h && b.isBone && /head|頭|kopf/i.test(b.name) && !/(end|top|nub|hair|_end)/i.test(b.name)) h = b; }); return h; }
-// модель ростом H, ногами в 0, лицом в +z
-async function modelFor(id, H = 1.62) {
+// посадить: бедро вперёд, голень вниз (кости ищем по геометрии, как руки). Возвращает кости бёдер или null
+function sitPose(root) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root), H = box.max.y - box.min.y || 1, cx = (box.min.x + box.max.x) / 2;
+  const P = (b) => b.getWorldPosition(new THREE.Vector3());
+  const depth = (b) => { let d = 0; for (let o = b; o.parent; o = o.parent) d++; return d; };
+  const below = (bn, p0, lo, hi, dir) => { // ближайший потомок на расстоянии lo..hi в сторону dir
+    let best = null, bd = 1e9;
+    bn.traverse((c) => { if (c === bn || !c.isBone || !used.has(c)) return; const v = P(c).sub(p0), d = v.length(); if (d < lo * H || d > hi * H) return; if (v.divideScalar(d).dot(dir) < 0.85) return; if (d < bd) { bd = d; best = c; } });
+    return best;
+  };
+  const down = new THREE.Vector3(0, -1, 0), legs = {}, used = skinBones(root);
+  const cand = []; // середину берём между ногами, а не по рамке: её сбивают рукава и хвосты
+  root.traverse((bn) => {
+    if (!bn.isBone || !used.has(bn)) return;
+    const p0 = P(bn), rel = (p0.y - box.min.y) / H;
+    if (rel < 0.38 || rel > 0.62 || Math.abs(p0.x - cx) > 0.3 * H) return;
+    const knee = below(bn, p0, 0.16, 0.34, down); if (knee) cand.push({ bn, knee, dp: depth(bn), x: p0.x });
+  });
+  if (!cand.length) return null;
+  const xs = cand.map((c) => c.x), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+  if (Math.max(...xs) - Math.min(...xs) < 0.03 * H) return null;
+  for (const c of cand) { const side = Math.sign(c.x - mid), cur = legs[side]; if (side && (!cur || c.dp > cur.dp)) legs[side] = c; }
+  if (!legs[-1] || !legs[1]) return null;
+  for (const L of [legs[-1], legs[1]]) {
+    const rot = (bn, from, to) => {
+      const dq = new THREE.Quaternion().setFromUnitVectors(from, to.clone().normalize());
+      const pw = bn.parent.getWorldQuaternion(new THREE.Quaternion()), bw = bn.getWorldQuaternion(new THREE.Quaternion());
+      bn.quaternion.copy(pw.invert().multiply(dq).multiply(bw)); bn.updateMatrixWorld(true);
+    };
+    const h = P(L.bn), td = P(L.knee).sub(h).normalize();
+    rot(L.bn, td, new THREE.Vector3(0, -0.08, 1));
+    const kp = P(L.knee), fwd = new THREE.Vector3(0, -0.08, 1).normalize();
+    const ankle = below(L.knee, kp, 0.14, 0.34, fwd);
+    if (ankle) rot(L.knee, P(ankle).sub(kp).normalize(), new THREE.Vector3(0, -1, -0.06));
+  }
+  return [legs[-1].bn, legs[1].bn];
+}
+// посадить модель без костей: сгибаем сами вершины ног. Таз на 0.48 роста, колено на 0.26;
+// бедро поворачиваем вперёд вокруг таза, голень переносим за коленом, у таза и колена плавный переход.
+// Руки не трогаем: берём только вершины ближе 0.15 роста к середине. Возвращает точку таза или null
+function sitMesh(root) {
+  root.updateMatrixWorld(true);
+  const meshes = []; root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) meshes.push(o); });
+  if (!meshes.length) return null;
+  const box = new THREE.Box3().setFromObject(root), H = box.max.y - box.min.y || 1, cx = (box.min.x + box.max.x) / 2;
+  const hipY = box.min.y + 0.48 * H, kneeY = box.min.y + 0.26 * H, L = hipY - kneeY, band = 0.035 * H, wide = 0.15 * H;
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  let zs = 0, zn = 0; // середина ног по глубине
+  for (const m of meshes) { const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i += 3) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.y < hipY && v.y > kneeY && Math.abs(v.x - cx) < wide) { zs += v.z; zn++; } } }
+  if (zn < 20) return null;
+  const zc = zs / zn, smooth = (t) => t * t * (3 - 2 * t);
+  const thigh = (p) => [hipY + (p.z - zc), zc - (p.y - hipY)]; // [y, z]
+  for (const m of meshes) {
+    m.geometry = m.geometry.clone();
+    const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal;
+    const mw = m.matrixWorld, inv = mw.clone().invert(), nm = new THREE.Matrix3().getNormalMatrix(mw), ninv = nm.clone().invert();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mw);
+      if (v.y > hipY + band || Math.abs(v.x - cx) > wide) continue;
+      let y, z, t; // t: насколько повёрнута нормаль (0 - как было, 1 - на 90°)
+      if (v.y > kneeY + band) { // бедро
+        const [ty, tz] = thigh(v); const k = smooth(Math.min(1, (hipY + band - v.y) / (2 * band)));
+        y = v.y + (ty - v.y) * k; z = v.z + (tz - v.z) * k; t = k;
+      } else { // голень (у колена смешиваем с бедром)
+        const sy = v.y + L, sz = v.z + L; const k = smooth(Math.max(0, Math.min(1, (kneeY + band - v.y) / (2 * band))));
+        const [ty, tz] = thigh(v); y = ty + (sy - ty) * k; z = tz + (sz - tz) * k; t = 1 - k;
+      }
+      v.y = y; v.z = z; v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z);
+      if (nor && t > 0) {
+        n.fromBufferAttribute(nor, i).applyMatrix3(nm);
+        const a = -t * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), ny = n.y * c - n.z * s, nz = n.y * s + n.z * c; n.y = ny; n.z = nz;
+        n.applyMatrix3(ninv).normalize(); nor.setXYZ(i, n.x, n.y, n.z);
+      }
+    }
+    pos.needsUpdate = true; if (nor) nor.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere();
+  }
+  return new THREE.Vector3(cx, hipY, zc);
+}
+// модель ростом H (стоя), лицом в +z. sit: сидит, таз в точке (0, 0.6, 0.02); иначе стоит ногами в 0
+export async function modelFor(id, H = 1.62, sit = false) {
   const g = await loadModel(id); if (!g) return null;
   const inner = g.scene; inner.rotation.y = MODELS[id].yaw;
   const w = new THREE.Group(); w.add(inner);
-  if (!MODELS[id].asIs) lowerArms(inner); // CC-BY-ND: позу не меняем
   const b = new THREE.Box3().setFromObject(w), sz = b.getSize(new THREE.Vector3());
   const k = H / (sz.y || 1); w.scale.setScalar(k);
+  const asIs = MODELS[id].asIs;
+  if (!asIs) lowerArms(inner); // CC-BY-ND: позу не меняем
   const b2 = new THREE.Box3().setFromObject(w), c = b2.getCenter(new THREE.Vector3());
   inner.position.set(-c.x / k, -b2.min.y / k, -c.z / k);
+  let hp = null;
+  if (sit && !asIs && !MODELS[id].stand) {
+    const hips = sitPose(inner);
+    if (hips) { w.updateMatrixWorld(true); hp = hips[0].getWorldPosition(new THREE.Vector3()).add(hips[1].getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5); }
+    else if (!skinBones(inner).size) hp = sitMesh(w);
+  }
+  if (hp) w.position.set(-hp.x, 0.6 - hp.y, 0.02 - hp.z);
+  const hips = hp;
+  const o = new THREE.Group(); o.add(w);
   const cl = MODELS[id].clothes; // одежда, которую в three.js перекрывает тело: рисуем её поверх
-  w.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; if (cl && m.material?.name === cl) { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -8; m.material.polygonOffsetUnits = -80; m.renderOrder = 2; } } });
-  return { obj: w, bone: MODELS[id].asIs ? null : headBone(inner) };
+  o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; if (cl && m.material?.name === cl) { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -8; m.material.polygonOffsetUnits = -80; m.renderOrder = 2; } } });
+  return { obj: o, bone: asIs ? null : headBone(inner), sat: !!hips };
 }
 
 // ---------- сцена ----------
@@ -274,7 +375,8 @@ export async function create(host) {
   const stamp = box(0.18, 0.022, 0.06, '#b8322a', 0.05, 0.835, 0.03); stamp.rotation.y = 0.4; scene.add(stamp);
 
   const seats = new Map(); // id -> {g, head, lbl, skin, ang}
-  let me = null, yaw = 0, pitch = -0.12, ids = [], disposed = false, raf = 0, onTap = null;
+  let me = null, yaw = 0, pitch = -0.12, ids = [], disposed = false, raf = 0, onTap = null, onLook = null;
+  const looks = new Map(); // id -> {y, p}: куда смотрит игрок (приходит с сервера)
   const target = new THREE.Vector3();
 
   function seatPos(i, n) { const a = (i / n) * Math.PI * 2; return [a, Math.sin(a) * (R + 0.42), Math.cos(a) * (R + 0.42)]; }
@@ -289,19 +391,24 @@ export async function create(host) {
       const [a, x, z] = seatPos((i - mi + n) % n, n);
       const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a + Math.PI; // лицом к центру
       const skin0 = p.skin || skins[p.id], isModel = !!MODELS[skin0];
-      // стул (модели стоят у стола, им стул не нужен)
-      if (!isModel || p.id === meId) g.add(box(0.5, 0.06, 0.46, '#3b2a1d', 0, 0.5, 0.05));
-      if (!isModel || p.id === meId) { g.add(box(0.5, 0.7, 0.06, '#3b2a1d', 0, 0.85, -0.2));
-      for (const [sx, sz] of [[-0.21, -0.15], [0.21, -0.15], [-0.21, 0.24], [0.21, 0.24]]) g.add(box(0.05, 0.5, 0.05, '#2c1f15', sx, 0.25, sz)); }
+      // стул
+      g.add(box(0.5, 0.06, 0.46, '#3b2a1d', 0, 0.5, 0.05));
+      g.add(box(0.5, 0.7, 0.06, '#3b2a1d', 0, 0.85, -0.2));
+      for (const [sx, sz] of [[-0.21, -0.15], [0.21, -0.15], [-0.21, 0.24], [0.21, 0.24]]) g.add(box(0.05, 0.5, 0.05, '#2c1f15', sx, 0.25, sz));
       const isMe = p.id === meId;
       const skin = skin0, [h, cloth0] = isModel ? [null, MODELS[skin].color] : head(skin), cloth = cloth0;
-      const rec = { g, head: null, bone: null, lbl: null, skin, a, name: p.name, color: p.color, out: false };
+      const rec = { g, head: null, bone: null, lbl: null, skin, a, name: p.name, color: p.color, out: false, bot: !!p.virtual };
       if (isModel && !isMe) {
         const ver = buildNo;
-        modelFor(skin).then((mm) => {
+        modelFor(skin, 1.62, true).then((mm) => {
           if (!mm || ver !== buildNo || disposed) return;
-          mm.obj.position.z = -0.05; g.add(mm.obj); rec.bone = mm.bone; rec.model = mm.obj;
+          if (!mm.sat) mm.obj.position.z = -0.48; // не садится (без костей ног или ND) - стоит за стулом
+          g.add(mm.obj); rec.bone = mm.bone; rec.model = mm.obj;
           if (mm.bone) rec.base = mm.bone.quaternion.clone();
+          g.updateMatrixWorld(true);
+          let top; if (mm.bone) top = g.worldToLocal(mm.bone.getWorldPosition(new THREE.Vector3())).y + 0.36;
+          else { const bb = new THREE.Box3().setFromObject(mm.obj); top = bb.max.y - g.position.y + 0.14; }
+          rec.lbl.position.y = top;
           if (rec.out) dim(rec);
         });
       } else if (!isMe) {
@@ -311,13 +418,13 @@ export async function create(host) {
       } else { // смотришь глазами своего скина: видны свои руки на столе
         for (const sd of [-1, 1]) { const arm = cyl(0.06, 0.06, 0.5, cloth, sd * 0.2, 0.9, 0.3, 8); arm.rotation.x = 1.35; g.add(arm); g.add(ball(0.07, '#e0b48c', sd * 0.17, 0.86, 0.55, 8)); }
       }
-      const lbl = label(p.name, p.color); lbl.position.set(0, isMe ? 0 : isModel ? 1.85 : 1.78, 0); lbl.visible = !isMe; g.add(lbl);
+      const lbl = label(p.name, '#f2efe6'); lbl.position.set(0, isMe ? 0 : isModel ? 1.5 : 1.78, 0); lbl.visible = !isMe; g.add(lbl);
       scene.add(g);
       rec.head = isMe || isModel ? null : h; rec.lbl = lbl;
       seats.set(p.id, rec);
     });
     const s = seats.get(meId) || [...seats.values()][0];
-    if (s) { cam.position.set(s.g.position.x * 1.02, 1.32, s.g.position.z * 1.02); }
+    if (s) { cam.position.set(s.g.position.x * 1.02, 1.24, s.g.position.z * 1.02); }
     yaw = 0; pitch = -0.12;
   }
   function look() {
@@ -334,7 +441,7 @@ export async function create(host) {
       if (out !== s.out) { s.out = out; if (out && (s.head || s.model)) dim(s); }
       const tag = id === asker ? 'спрашивает' : id === tgt ? 'отвечает' : '';
       const key = s.name + '|' + tag + '|' + out;
-      if (s.lk !== key) { s.lk = key; const nl = label(out ? `${s.name} · выбыл` : tag ? `${s.name} · ${tag}` : s.name, out ? '#6b736e' : id === asker ? '#f2c230' : id === tgt ? '#5fb87a' : s.color); nl.position.copy(s.lbl.position); nl.visible = s.lbl.visible; s.g.remove(s.lbl); s.lbl = nl; s.g.add(nl); }
+      if (s.lk !== key) { s.lk = key; const nl = label(s.name, out ? '#7d867f' : id === asker ? '#f2c230' : id === tgt ? '#7fd39a' : '#f2efe6'); nl.position.copy(s.lbl.position); nl.visible = s.lbl.visible; s.g.remove(s.lbl); s.lbl = nl; s.g.add(nl); }
     }
   }
   // головы поворачиваются к тому, кто говорит
@@ -355,12 +462,19 @@ export async function create(host) {
   }
   const qy = new THREE.Quaternion(), qx = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   function turnBone(s, id, speaker, dt) {
-    let to = id === asker && tgt ? seats.get(tgt) : id === tgt && asker ? seats.get(asker) : speaker && speaker !== id ? seats.get(speaker) : null;
-    if (to) { if (to.head) to.head.getWorldPosition(tmp); else if (to.bone) to.bone.getWorldPosition(tmp); else tmp.copy(cam.position); } else tmp.set(0, 0.9, 0);
-    const lp = s.g.worldToLocal(tmp.clone());
-    let ang = Math.atan2(lp.x, lp.z); ang = Math.max(-1.1, Math.min(1.1, ang));
-    s.ang = (s.ang || 0) + (ang - (s.ang || 0)) * Math.min(1, dt * 5);
-    const tilt = s.out ? 0.45 : 0; s.tilt = (s.tilt || 0) + (tilt - (s.tilt || 0)) * Math.min(1, dt * 4);
+    let ang, tilt;
+    if (!s.bot) { // человек: голова смотрит туда же, куда его камера
+      const L = looks.get(id) || { y: 0, p: -0.12 };
+      ang = Math.max(-1.1, Math.min(1.1, L.y)); tilt = Math.max(-0.45, Math.min(0.6, -L.p - 0.12));
+    } else { // бот: смотрит на того, кто говорит
+      const to = id === asker && tgt ? seats.get(tgt) : id === tgt && asker ? seats.get(asker) : speaker && speaker !== id ? seats.get(speaker) : null;
+      if (to) { if (to.head) to.head.getWorldPosition(tmp); else if (to.bone) to.bone.getWorldPosition(tmp); else tmp.copy(cam.position); } else tmp.set(0, 0.9, 0);
+      const lp = s.g.worldToLocal(tmp.clone());
+      ang = Math.max(-1.1, Math.min(1.1, Math.atan2(lp.x, lp.z))); tilt = 0;
+    }
+    if (s.out) tilt += 0.45;
+    s.ang = (s.ang || 0) + (ang - (s.ang || 0)) * Math.min(1, dt * 6);
+    s.tilt = (s.tilt || 0) + (tilt - (s.tilt || 0)) * Math.min(1, dt * 6);
     // поворот вокруг вертикали мира, пересчитанный в локальные оси кости
     const b = s.bone, pw = b.parent.getWorldQuaternion(new THREE.Quaternion());
     qy.setFromAxisAngle(Y, s.ang);
@@ -396,7 +510,7 @@ export async function create(host) {
     const d = s.g.position.clone().sub(cam.position); const want = Math.atan2(d.x, d.z) - (mys.a + Math.PI);
     yaw = Math.max(-1.9, Math.min(1.9, Math.atan2(Math.sin(want), Math.cos(want)))); pitch = -0.1;
   }
-  let w0 = 0, h0 = 0, last = performance.now();
+  let w0 = 0, h0 = 0, last = performance.now(), sentT = 0; const sent = { y: 0, p: -0.12 };
   function frame(t) {
     if (disposed) return;
     raf = requestAnimationFrame(frame);
@@ -406,11 +520,15 @@ export async function create(host) {
     if (w !== w0 || h !== h0) { w0 = w; h0 = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 78 : 62; cam.updateProjectionMatrix(); }
     const dt = Math.min(0.1, (t - last) / 1000); last = t;
     heads(dt); look(); renderer.render(scene, cam);
+    // свой взгляд - на сервер, не чаще 5 раз в секунду
+    if (onLook && t - sentT > 200 && (Math.abs(yaw - sent.y) > 0.03 || Math.abs(pitch - sent.p) > 0.03)) { sentT = t; sent.y = yaw; sent.p = pitch; onLook(+yaw.toFixed(3), +pitch.toFixed(3)); }
   }
   raf = requestAnimationFrame(frame);
   return {
     canvas, build, state, turnTo,
     set onTap(f) { onTap = f; },
+    set onLook(f) { onLook = f; },
+    look(id, y, p) { if (Number.isFinite(y) && Number.isFinite(p)) looks.set(id, { y, p }); },
     key: '',
     destroy() { disposed = true; cancelAnimationFrame(raf); renderer.dispose(); canvas.remove(); },
   };

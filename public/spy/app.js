@@ -130,6 +130,7 @@ function onMsg(m) {
     toast(m.text, true); history.replaceState(null, '', '/spy'); return renderHome();
   }
   if (m.type === 'error') return toast(m.text, true);
+  if (m.type === 'look') { T3?.look(m.id, m.y, m.p); return; }
   if (m.type !== 'state') return;
   ls.set('spy_in_' + S.code, '1'); if (m.room?.invite) ls.set('spy_key_' + S.code, m.room.invite);
   entered('spy', S.code);
@@ -187,7 +188,7 @@ function bindSkins() {
     box.innerHTML = CREDITS.map((c) => `<div>${esc(c.name)}: <a href="${esc(c.source)}" target="_blank" rel="noopener">«${esc(c.title)}»</a>, автор <a href="${esc(c.authorUrl)}" target="_blank" rel="noopener">${esc(c.author)}</a>, <a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>${c.modified ? ', изменена (упрощена, убрано окружение)' : ''}.</div>`).join('') + '<div>Модели со Sketchfab, сайт бесплатный, без рекламы и оплаты. Остальные скины нарисованы для сайта.</div>';
   };
   document.querySelectorAll('[data-skin]').forEach((b) => (b.onclick = () => send({ type: 'skin', skin: b.dataset.skin })));
-  if (!THUMBS && !thumbsBusy && webglOk()) {
+  if (!THUMBS && !thumbsBusy && webglOk() && SKINS.some(([k]) => !MODELS[k])) {
     thumbsBusy = true;
     import('./table3d.js').then((m) => m.thumbs()).then((t) => { THUMBS = t; const c = document.querySelector('.skins'); if (c && S.g?.phase === 'lobby') { c.closest('.card').outerHTML = skinsCardHTML(); bindSkins(); } }).catch(() => {});
   }
@@ -363,9 +364,10 @@ function t3sync() {
   }
   if (T3.canvas.parentElement !== host) host.prepend(T3.canvas);
   const key = g.gameNo + '|' + g.players.map((p) => p.id + p.name + p.skin).join(',') + '|' + g.meId;
-  if (T3.key !== key) { T3.key = key; T3.build(g.players.map((p) => ({ id: p.id, name: p.name, color: pcolor(p.id), skin: p.skin })), skinsFor(g.players.map((p) => p.id), S.code + ':' + g.gameNo), g.meId); }
+  if (T3.key !== key) { T3.key = key; T3.build(g.players.map((p) => ({ id: p.id, name: p.name, color: pcolor(p.id), skin: p.skin, virtual: !!p.virtual })), skinsFor(g.players.map((p) => p.id), S.code + ':' + g.gameNo), g.meId); }
   T3.state({ asker: live() ? g.asker : null, target: g.phase === 'answer' ? g.target : null, out: g.out });
   T3.onTap = t3tap;
+  T3.onLook = (y, p) => { if (S.ws?.readyState === 1) S.ws.send(JSON.stringify({ type: 'look', y, p })); };
   const turn = g.phase === 'answer' && g.target === g.meId ? g.asker : g.phase === 'last' ? g.lastSpy : null;
   const tk = [g.phase, g.circle, g.asker, g.target].join('|');
   if (turn && T3.turned !== tk) { T3.turned = tk; T3.turnTo(turn); }
