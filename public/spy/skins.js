@@ -1,7 +1,7 @@
 // Скины «Шпиона» для 3D-стола: общий список для сервера и клиента.
 // Все - модели со Sketchfab (public/spy/models/*.glb, авторы и лицензии в models/credits.json).
 // NC/ND/Standard-модели убрать, если на сайте появятся деньги.
-// yaw - разворот лицом к столу, asIs - лицензия ND, позу не меняем, clothes/body - материалы одежды и тела: тело под одеждой прячем (dist - насколько близко, hide - меши спрятать целиком), stand - не сажать.
+// yaw - разворот лицом к столу, asIs - лицензия ND, позу не меняем, clothes/body - материалы одежды и тела: тело под одеждой прячем (dist - насколько близко, hide - меши спрятать целиком), stand - уже сидит: таз на этой доле роста, ноги не сгибаем.
 export const MODELS = {
   pomni: { file: 'pomni', yaw: 0, color: '#c8343a' }, foxgirl: { file: 'foxgirl', yaw: 0, color: '#e8873a' },
   joker: { file: 'joker', yaw: 0, color: '#b02a2a' }, joker2: { file: 'joker2', yaw: 0, color: '#2a2a2e' },
@@ -10,7 +10,7 @@ export const MODELS = {
   teto: { file: 'teto', yaw: 0, color: '#3d4a6a' }, reisen: { file: 'reisen', yaw: 0, color: '#2c2c3a' },
   rick: { file: 'rick', yaw: 0, color: '#e8ecee', asIs: true }, scifigirl: { file: 'scifigirl', yaw: -Math.PI / 2, color: '#333338' },
   kindred: { file: 'kindred', yaw: Math.PI, color: '#7a5fc0' }, oguri: { file: 'oguri', yaw: 0, color: '#f0f0f0' },
-  pirate: { file: 'pirate', yaw: Math.PI / 2, color: '#6a4a30', stand: true }, // сидит на корточках, без костей
+  pirate: { file: 'pirate', yaw: Math.PI / 2, color: '#6a4a30', stand: 0.3 }, // сидит на корточках, без костей
   miku: { file: 'miku', yaw: 0, color: '#2a9d9a' },
   kobold: { file: 'kobold', yaw: 0, color: '#5a8a4a' },
   dog: { file: 'dog', yaw: 0, color: '#8a8fb8', clothes: 'Clothes', body: 'Body', hide: ['Object_155'] }, // Object_155 - бельё под топом

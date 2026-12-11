@@ -209,83 +209,6 @@ async function loadModel(id) {
   const buf = await cache.get(m.file); if (!buf) return null;
   try { return await new THREE.GLTFLoader().parseAsync(buf.slice(0), ''); } catch { return null; }
 }
-// кости, которые реально двигают вершины (в скелете бывают пустые дубликаты, например unused_bip01)
-const skinBones = (root) => {
-  const u = new Set();
-  root.traverse((o) => {
-    if (!o.isSkinnedMesh) return;
-    const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight; if (!si || !sw) return;
-    for (let i = 0; i < si.count; i++) for (let j = 0; j < 4; j++) if (sw.getComponent(i, j) > 0.05) { const b = o.skeleton.bones[si.getComponent(i, j)]; if (b) u.add(b); }
-  });
-  return u;
-};
-// руки из Т-позы вниз: ищем по геометрии верхнюю кость руки с каждой стороны (имена у ригов разные)
-// и поворачиваем её в мировых координатах, чтобы смотрела вниз
-function lowerArms(root) { for (let i = 0; i < 3; i++) if (!lowerOnce(root)) break; }
-function lowerOnce(root) {
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root), H = box.max.y - box.min.y || 1, cx = (box.min.x + box.max.x) / 2;
-  const best = { '-1': null, '1': null };
-  root.traverse((bn) => {
-    if (!bn.isBone) return;
-    const kids = bn.children.filter((x) => x.isBone); if (!kids.length) return;
-    const p0 = bn.getWorldPosition(new THREE.Vector3());
-    let c = null, far = 0; for (const k of kids) { const d = k.getWorldPosition(new THREE.Vector3()).distanceTo(p0); if (d > far) { far = d; c = k; } }
-    if (far < 0.1 * H) return;
-    const d = c.getWorldPosition(new THREE.Vector3()).sub(p0).divideScalar(far);
-    const rel = (p0.y - box.min.y) / H, side = Math.sign(d.x), off = (p0.x - cx) * side;
-    if (rel < 0.6 || rel > 0.92 || Math.abs(d.y) > 0.7 || Math.abs(d.x) < 0.6 || off < 0.06 * H || off > 0.3 * H) return;
-    const cur = best[side]; if (!cur || off < cur.off) best[side] = { bn, d, off };
-  });
-  for (const k of ['-1', '1']) {
-    const x = best[k]; if (!x) continue;
-    const want = new THREE.Vector3(Number(k) * 0.2, -1, 0.1).normalize();
-    const dq = new THREE.Quaternion().setFromUnitVectors(x.d, want);
-    const pw = x.bn.parent.getWorldQuaternion(new THREE.Quaternion()), bw = x.bn.getWorldQuaternion(new THREE.Quaternion());
-    x.bn.quaternion.copy(pw.clone().invert().multiply(dq).multiply(bw));
-    x.bn.updateMatrixWorld(true);
-  }
-  return !!(best['-1'] || best['1']);
-}
-function headBone(root) { let h = null; root.traverse((b) => { if (!h && b.isBone && /head|頭|kopf/i.test(b.name) && !/(end|top|nub|hair|_end)/i.test(b.name)) h = b; }); return h; }
-// посадить: бедро вперёд, голень вниз (кости ищем по геометрии, как руки). Возвращает кости бёдер или null
-function sitPose(root) {
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root), H = box.max.y - box.min.y || 1, cx = (box.min.x + box.max.x) / 2;
-  const P = (b) => b.getWorldPosition(new THREE.Vector3());
-  const depth = (b) => { let d = 0; for (let o = b; o.parent; o = o.parent) d++; return d; };
-  const below = (bn, p0, lo, hi, dir) => { // ближайший потомок на расстоянии lo..hi в сторону dir
-    let best = null, bd = 1e9;
-    bn.traverse((c) => { if (c === bn || !c.isBone || !used.has(c)) return; const v = P(c).sub(p0), d = v.length(); if (d < lo * H || d > hi * H) return; if (v.divideScalar(d).dot(dir) < 0.85) return; if (d < bd) { bd = d; best = c; } });
-    return best;
-  };
-  const down = new THREE.Vector3(0, -1, 0), legs = {}, used = skinBones(root);
-  const cand = []; // середину берём между ногами, а не по рамке: её сбивают рукава и хвосты
-  root.traverse((bn) => {
-    if (!bn.isBone || !used.has(bn)) return;
-    const p0 = P(bn), rel = (p0.y - box.min.y) / H;
-    if (rel < 0.38 || rel > 0.62 || Math.abs(p0.x - cx) > 0.3 * H) return;
-    const knee = below(bn, p0, 0.16, 0.34, down); if (knee) cand.push({ bn, knee, dp: depth(bn), x: p0.x });
-  });
-  if (!cand.length) return null;
-  const xs = cand.map((c) => c.x), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
-  if (Math.max(...xs) - Math.min(...xs) < 0.03 * H) return null;
-  for (const c of cand) { const side = Math.sign(c.x - mid), cur = legs[side]; if (side && (!cur || c.dp > cur.dp)) legs[side] = c; }
-  if (!legs[-1] || !legs[1]) return null;
-  for (const L of [legs[-1], legs[1]]) {
-    const rot = (bn, from, to) => {
-      const dq = new THREE.Quaternion().setFromUnitVectors(from, to.clone().normalize());
-      const pw = bn.parent.getWorldQuaternion(new THREE.Quaternion()), bw = bn.getWorldQuaternion(new THREE.Quaternion());
-      bn.quaternion.copy(pw.invert().multiply(dq).multiply(bw)); bn.updateMatrixWorld(true);
-    };
-    const h = P(L.bn), td = P(L.knee).sub(h).normalize();
-    rot(L.bn, td, new THREE.Vector3(0, -0.08, 1));
-    const kp = P(L.knee), fwd = new THREE.Vector3(0, -0.08, 1).normalize();
-    const ankle = below(L.knee, kp, 0.14, 0.34, fwd);
-    if (ankle) rot(L.knee, P(ankle).sub(kp).normalize(), new THREE.Vector3(0, -1, -0.06));
-  }
-  return [legs[-1].bn, legs[1].bn];
-}
 // тело, торчащее сквозь одежду: убираем треугольники тела, все вершины которых рядом с одеждой
 // (в three.js тело иначе рисуется поверх топа и джинсов). Позиции берём из геометрии (поза привязки у обоих одна)
 function hideUnder(root, clothes, body, dist = 0.012, hide = []) {
@@ -306,70 +229,131 @@ function hideUnder(root, clothes, body, dist = 0.012, hide = []) {
     m.geometry = g.clone(); m.geometry.setIndex(keep);
   }
 }
-// посадить модель без костей: сгибаем сами вершины ног. Таз на 0.48 роста, колено на 0.26;
-// бедро поворачиваем вперёд вокруг таза, голень переносим за коленом, у таза и колена плавный переход.
-// Руки не трогаем: берём только вершины ближе 0.15 роста к середине. Возвращает точку таза или null
-function sitMesh(root) {
+// ---------- поза: двигаем сами вершины (у половины моделей костей нет, у других ноги и руки
+// держатся на лишних костях-скрутках), поэтому одна и та же поза одинаково ложится на все модели ----------
+// Обходит вершины всех видимых мешей в мировых координатах позы покоя. Для SkinnedMesh учитывает скиннинг:
+// A = matrixWorld * bindMatrixInverse * сумма(w * bone.matrixWorld * boneInverse) * bindMatrix.
+// f(W) возвращает null (не трогать) или [новая точка, кватернион поворота нормали]
+function walk(root, f, write = true) {
   root.updateMatrixWorld(true);
-  const meshes = []; root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) meshes.push(o); });
-  if (!meshes.length) return null;
-  const box = new THREE.Box3().setFromObject(root), H = box.max.y - box.min.y || 1, cx = (box.min.x + box.max.x) / 2;
-  const hipY = box.min.y + 0.48 * H, kneeY = box.min.y + 0.26 * H, L = hipY - kneeY, band = 0.035 * H, wide = 0.15 * H;
-  const v = new THREE.Vector3(), n = new THREE.Vector3();
-  let zs = 0, zn = 0; // середина ног по глубине
-  for (const m of meshes) { const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i += 3) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.y < hipY && v.y > kneeY && Math.abs(v.x - cx) < wide) { zs += v.z; zn++; } } }
-  if (zn < 20) return null;
-  const zc = zs / zn, smooth = (t) => t * t * (3 - 2 * t);
-  const thigh = (p) => [hipY + (p.z - zc), zc - (p.y - hipY)]; // [y, z]
-  for (const m of meshes) {
-    m.geometry = m.geometry.clone();
-    const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal;
-    const mw = m.matrixWorld, inv = mw.clone().invert(), nm = new THREE.Matrix3().getNormalMatrix(mw), ninv = nm.clone().invert();
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(mw);
-      if (v.y > hipY + band || Math.abs(v.x - cx) > wide) continue;
-      let y, z, t; // t: насколько повёрнута нормаль (0 - как было, 1 - на 90°)
-      if (v.y > kneeY + band) { // бедро
-        const [ty, tz] = thigh(v); const k = smooth(Math.min(1, (hipY + band - v.y) / (2 * band)));
-        y = v.y + (ty - v.y) * k; z = v.z + (tz - v.z) * k; t = k;
-      } else { // голень (у колена смешиваем с бедром)
-        const sy = v.y + L, sz = v.z + L; const k = smooth(Math.max(0, Math.min(1, (kneeY + band - v.y) / (2 * band))));
-        const [ty, tz] = thigh(v); y = ty + (sy - ty) * k; z = tz + (sz - tz) * k; t = 1 - k;
-      }
-      v.y = y; v.z = z; v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z);
-      if (nor && t > 0) {
-        n.fromBufferAttribute(nor, i).applyMatrix3(nm);
-        const a = -t * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), ny = n.y * c - n.z * s, nz = n.y * s + n.z * c; n.y = ny; n.z = nz;
-        n.applyMatrix3(ninv).normalize(); nor.setXYZ(i, n.x, n.y, n.z);
-      }
+  const W = new THREE.Vector3(), A = new THREE.Matrix4(), Ai = new THREE.Matrix4(), n = new THREE.Vector3(), N = new THREE.Matrix3();
+  root.traverse((m) => {
+    if (!m.isMesh || !m.visible) return;
+    let C = null;
+    if (m.isSkinnedMesh) {
+      const pre = m.matrixWorld.clone().multiply(m.bindMatrixInverse);
+      C = m.skeleton.bones.map((b, j) => (b ? pre.clone().multiply(b.matrixWorld).multiply(m.skeleton.boneInverses[j]).multiply(m.bindMatrix) : null));
     }
-    pos.needsUpdate = true; if (nor) nor.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere();
+    if (write) m.geometry = m.geometry.clone();
+    const g = m.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    let moved = false;
+    for (let i = 0; i < pos.count; i++) {
+      if (C && si && sw) {
+        A.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); const e = A.elements; let ws = 0;
+        for (let j = 0; j < 4; j++) { const w = sw.getComponent(i, j), c = C[si.getComponent(i, j)]; if (!w || !c) continue; ws += w; for (let t = 0; t < 16; t++) e[t] += w * c.elements[t]; }
+        if (ws < 1e-4) A.copy(m.matrixWorld); else if (Math.abs(ws - 1) > 1e-3) for (let t = 0; t < 16; t++) e[t] /= ws;
+      } else A.copy(m.matrixWorld);
+      W.fromBufferAttribute(pos, i).applyMatrix4(A);
+      const r = f(W); if (!r || !write) continue;
+      Ai.copy(A).invert(); const p = r[0].clone().applyMatrix4(Ai); pos.setXYZ(i, p.x, p.y, p.z); moved = true;
+      if (nor && r[1]) { N.setFromMatrix4(A); n.fromBufferAttribute(nor, i).applyMatrix3(N.clone().invert().transpose()).normalize().applyQuaternion(r[1]); n.applyMatrix3(N.transpose()).normalize(); nor.setXYZ(i, n.x, n.y, n.z); }
+    }
+    if (moved) { pos.needsUpdate = true; if (nor) nor.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); if (m.isSkinnedMesh) { m.boundingBox = null; m.boundingSphere = null; } }
+  });
+}
+function restBox(root) { const b = new THREE.Box3(); walk(root, (W) => { b.expandByPoint(W); return null; }, false); return b; }
+// середина тела по ступням: рамку модели сбивают рукава, хвосты и волосы
+function midX(root, b) { let s = 0, n = 0; const H = b.max.y - b.min.y; walk(root, (W) => { if (W.y < b.min.y + 0.1 * H) { s += W.x; n++; } return null; }, false); return n > 20 ? s / n : (b.min.x + b.max.x) / 2; }
+const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const qAxis = (ax, a) => new THREE.Quaternion().setFromAxisAngle(ax, a);
+// руки из Т/А-позы вниз: ось руки строим по самим вершинам (крайняя точка кисти и середина руки),
+// плечо - на этой оси у края тела. Руки, которые и так висят, не трогаем
+function armsDown(root) {
+  const b = restBox(root), H = b.max.y - b.min.y || 1, cx = midX(root, b);
+  for (const side of [-1, 1]) {
+    let E = null, M = new THREE.Vector3(), mn = 0;
+    walk(root, (W) => {
+      const rel = (W.y - b.min.y) / H, o = side * (W.x - cx); if (rel < 0.35 || rel > 0.95) return null;
+      if (!E || o > side * (E.x - cx)) E = W.clone();
+      if (o > 0.17 * H && o < 0.25 * H) { M.add(W); mn++; }
+      return null;
+    }, false);
+    if (!E || side * (E.x - cx) < 0.27 * H || mn < 10) continue; // рука уже внизу
+    M.divideScalar(mn);
+    const d = E.clone().sub(M).normalize(); if (side * d.x < 0.5) continue;
+    const S = M.clone().addScaledVector(d, (0.08 * H - side * (M.x - cx)) / (side * d.x)); // плечо: 0.08 роста от середины
+    const want = new THREE.Vector3(side * 0.12, -1, 0.04).normalize(), q = new THREE.Quaternion().setFromUnitVectors(d, want), I = new THREE.Quaternion();
+    const r = 0.12 * H, ramp = 0.06 * H, v = new THREE.Vector3();
+    walk(root, (W) => {
+      v.copy(W).sub(S); const t = v.dot(d); if (t <= 0) return null;
+      if (v.clone().addScaledVector(d, -t).length() > r + t * 0.3) return null; // дальше от оси - не рука (волосы, юбка)
+      const k = smooth(t / ramp), qk = I.clone().slerp(q, k);
+      return [v.applyQuaternion(qk).add(S), qk];
+    });
   }
+}
+// посадить: бедро поворачиваем вперёд вокруг таза, голень переносим за коленом, у таза и колена плавный переход.
+// Таз - где расходятся ноги (0.40..0.52 роста), колено - чуть ниже середины ноги. Возвращает точку таза или null
+function sitMesh(root) {
+  const b = restBox(root), H = b.max.y - b.min.y || 1, cx = midX(root, b), wide = 0.17 * H;
+  const rows = new Array(40).fill(0); // сколько вершин у самой середины по высоте: где ноги сходятся - таз
+  walk(root, (W) => { const rel = (W.y - b.min.y) / H; if (rel > 0.3 && rel < 0.6 && Math.abs(W.x - cx) < 0.012 * H) rows[Math.floor(rel * 40)]++; return null; }, false);
+  let crotch = 0.48; for (let i = 13; i < 24; i++) if (rows[i] > 3) { crotch = i / 40; break; }
+  crotch = Math.max(0.4, Math.min(0.52, crotch + 0.02));
+  const hipY = b.min.y + crotch * H, kneeY = b.min.y + crotch * 0.54 * H, L = hipY - kneeY, band = 0.035 * H;
+  let zs = 0, zn = 0;
+  walk(root, (W) => { if (W.y < hipY && W.y > kneeY && Math.abs(W.x - cx) < 0.12 * H) { zs += W.z; zn++; } return null; }, false);
+  if (zn < 20) return null;
+  const zc = zs / zn, X = new THREE.Vector3(1, 0, 0);
+  const thigh = (p) => [hipY + (p.z - zc), zc - (p.y - hipY)]; // [y, z]: поворот на 90° вперёд вокруг таза
+  walk(root, (W) => {
+    if (W.y > hipY + band || Math.abs(W.x - cx) > wide) return null;
+    let y, z, t;
+    if (W.y > kneeY + band) { const [ty, tz] = thigh(W), k = smooth((hipY + band - W.y) / (2 * band)); y = W.y + (ty - W.y) * k; z = W.z + (tz - W.z) * k; t = k; }
+    else { const sy = W.y + L, sz = W.z + L, k = smooth((kneeY + band - W.y) / (2 * band)), [ty, tz] = thigh(W); y = ty + (sy - ty) * k; z = tz + (sz - tz) * k; t = 1 - k; }
+    return [new THREE.Vector3(W.x, y, z), t > 0 ? qAxis(X, -t * Math.PI / 2) : null];
+  });
   return new THREE.Vector3(cx, hipY, zc);
 }
-// модель ростом H (стоя), лицом в +z. sit: сидит, таз в точке (0, 0.6, 0.02); иначе стоит ногами в 0
-export async function modelFor(id, H = 1.62, sit = false) {
+// своя модель без головы: убираем треугольники выше шеи
+function cutHead(root, y) {
+  root.traverse((m) => {
+    if (!m.isMesh || !m.visible) return;
+    const hi = new Set(); let i = 0;
+    walk(m, (W) => { if (W.y > y) hi.add(i); i++; return null; }, false);
+    if (!hi.size) return;
+    const g = m.geometry.clone(), idx = g.index; m.geometry = g;
+    if (!idx) { m.visible = hi.size < g.attributes.position.count / 2; return; }
+    const keep = []; for (let k = 0; k < idx.count; k += 3) { const a = idx.getX(k), b2 = idx.getX(k + 1), c = idx.getX(k + 2); if (!hi.has(a) && !hi.has(b2) && !hi.has(c)) keep.push(a, b2, c); }
+    g.setIndex(keep);
+  });
+}
+function headBone(root) { let h = null; root.traverse((b) => { if (!h && b.isBone && /head|頭|kopf/i.test(b.name) && !/(end|top|nub|hair|collider|sphere)/i.test(b.name)) h = b; }); return h; }
+// модель ростом H (стоя), лицом в +z. sit: сидит, таз в точке (0, 0.6, 0.02); иначе стоит ногами в 0.
+// self: своя модель без головы. Возвращает obj, кость головы, сел ли, точку глаз (в координатах obj)
+export async function modelFor(id, H = 1.62, sit = false, self = false) {
   const g = await loadModel(id); if (!g) return null;
-  const inner = g.scene; inner.rotation.y = MODELS[id].yaw;
+  const MD = MODELS[id], asIs = MD.asIs;
+  const inner = g.scene; inner.rotation.y = MD.yaw;
   const w = new THREE.Group(); w.add(inner);
-  const b = new THREE.Box3().setFromObject(w), sz = b.getSize(new THREE.Vector3());
-  const k = H / (sz.y || 1); w.scale.setScalar(k);
-  const asIs = MODELS[id].asIs;
-  const MD = MODELS[id]; if (MD.body) hideUnder(inner, MD.clothes, MD.body, MD.dist, MD.hide);
-  if (!asIs) lowerArms(inner); // CC-BY-ND: позу не меняем
-  const b2 = new THREE.Box3().setFromObject(w), c = b2.getCenter(new THREE.Vector3());
+  const b = restBox(w), k = H / (b.max.y - b.min.y || 1); w.scale.setScalar(k);
+  if (MD.body) hideUnder(inner, MD.clothes, MD.body, MD.dist, MD.hide);
+  if (!asIs) armsDown(w); // CC-BY-ND: позу не меняем
+  const b2 = restBox(w), c = b2.getCenter(new THREE.Vector3());
   inner.position.set(-c.x / k, -b2.min.y / k, -c.z / k);
   let hp = null;
-  if (sit && !asIs && !MODELS[id].stand) {
-    const hips = sitPose(inner);
-    if (hips) { w.updateMatrixWorld(true); hp = hips[0].getWorldPosition(new THREE.Vector3()).add(hips[1].getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5); }
-    else if (!skinBones(inner).size) hp = sitMesh(w);
-  }
+  if (sit && !asIs && !MD.stand) hp = sitMesh(w);
+  else if (sit && MD.stand) { const bb = restBox(w); hp = new THREE.Vector3(midX(w, bb), bb.min.y + MD.stand * (bb.max.y - bb.min.y), (bb.min.z + bb.max.z) / 2); } // уже сидит: только опустить на стул
   if (hp) w.position.set(-hp.x, 0.6 - hp.y, 0.02 - hp.z);
-  const hips = hp;
   const o = new THREE.Group(); o.add(w);
   o.traverse((m) => { if (m.isMesh) m.frustumCulled = false; });
-  return { obj: o, bone: asIs ? null : headBone(inner), sat: !!hips };
+  const bone = asIs ? null : headBone(inner);
+  o.updateMatrixWorld(true);
+  const top = restBox(o).max.y, hb = bone && bone.getWorldPosition(new THREE.Vector3());
+  const hy = hb && hb.y < top && hb.y > top - 0.45 ? hb.y : top - 0.2; // низ головы (у кости головы обычно шея)
+  const eye = new THREE.Vector3(0, hy + 0.1, 0.12);
+  if (self) cutHead(o, hy - 0.02);
+  return { obj: o, bone: self ? null : bone, sat: !!hp, eye };
 }
 
 // ---------- сцена ----------
@@ -418,11 +402,12 @@ export async function create(host) {
       const isMe = p.id === meId;
       const skin = skin0, [h, cloth0] = isModel ? [null, MODELS[skin].color] : head(skin), cloth = cloth0;
       const rec = { g, head: null, bone: null, lbl: null, skin, a, name: p.name, color: p.color, out: false, bot: !!p.virtual };
-      if (isModel && !isMe) {
+      if (isModel) { // своя модель без головы: смотришь её глазами, видно своё тело и руки
         const ver = buildNo;
-        modelFor(skin, 1.62, true).then((mm) => {
+        modelFor(skin, 1.62, true, isMe).then((mm) => {
           if (!mm || ver !== buildNo || disposed) return;
-          if (!mm.sat) mm.obj.position.z = -0.48; // не садится (без костей ног или ND) - стоит за стулом
+          if (!mm.sat) mm.obj.position.z = -0.48; // не садится (ND или поза на корточках) - стоит за стулом
+          if (isMe) { g.add(mm.obj); g.updateMatrixWorld(true); cam.position.copy(mm.obj.localToWorld(mm.eye.clone())); return; }
           g.add(mm.obj); rec.bone = mm.bone; rec.model = mm.obj;
           if (mm.bone) rec.base = mm.bone.quaternion.clone();
           g.updateMatrixWorld(true);
@@ -435,8 +420,6 @@ export async function create(host) {
         const body = cyl(0.2, 0.26, 0.55, cloth, 0, 0.82, 0.02, 12); g.add(body);
         for (const s of [-1, 1]) { const arm = cyl(0.06, 0.06, 0.42, cloth, s * 0.24, 0.9, 0.22, 8); arm.rotation.x = 1.25; g.add(arm); g.add(ball(0.065, '#e0b48c', s * 0.2, 0.85, 0.42, 8)); }
         h.position.set(0, 1.3, 0.02); g.add(h);
-      } else { // смотришь глазами своего скина: видны свои руки на столе
-        for (const sd of [-1, 1]) { const arm = cyl(0.06, 0.06, 0.5, cloth, sd * 0.2, 0.9, 0.3, 8); arm.rotation.x = 1.35; g.add(arm); g.add(ball(0.07, '#e0b48c', sd * 0.17, 0.86, 0.55, 8)); }
       }
       const lbl = label(p.name, '#f2efe6'); lbl.position.set(0, isMe ? 0 : isModel ? 1.5 : 1.78, 0); lbl.visible = !isMe; g.add(lbl);
       scene.add(g);
