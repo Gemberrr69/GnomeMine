@@ -123,3 +123,24 @@ details summary { cursor: pointer; font-family: 'PT Sans Narrow'; font-size: 19p
 .toast { background: var(--ink); color: var(--dark); padding: 9px 14px; border-radius: 4px; max-width: 420px; text-align: center; }
 .toast.err { background: var(--red); color: #fff; }
 .words.last { max-height: 46vh; overflow-y: auto; }
+
+/* ПК: три колонки, список слов всегда открыт справа */
+.game.wide .gbody { flex: 1; min-height: 0; display: grid; grid-template-columns: 270px 1fr 380px; }
+.game.wide .side { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; background: var(--panel); }
+.game.wide .side.left { border-right: 1px solid var(--line); }
+.game.wide .side.right { border-left: 1px solid var(--line); }
+.game.wide .center { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.game.wide .center .main { flex: 1; }
+.game.wide .center .main, .game.wide .center .bottom > * { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
+.game.wide .panel { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.game.wide .ph { font: 700 17px 'PT Sans Narrow', sans-serif; color: var(--ink); }
+.game.wide .side .players { flex-direction: column; overflow: visible; padding: 0; border: 0; }
+.game.wide .side .pchip { width: 100%; }
+.game.wide .wordsp .words { grid-template-columns: 1fr 1fr; }
+.game.wide .chatp .msgs { max-height: 280px; overflow-y: auto; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+@media (min-width: 900px) and (max-width: 1150px) { .game.wide .gbody { grid-template-columns: 220px 1fr 300px; } }
+.game.wide .side .pchip { padding: 6px 10px 6px 6px; font-size: 15px; border-radius: 8px; }
+.game.wide .side.right { overflow: hidden; }
+.game.wide .wordsp { flex: 1; min-height: 0; overflow-y: auto; }
+.game.wide .chatp { flex: none; }
+.game.wide .chatp .msgs { max-height: 200px; }

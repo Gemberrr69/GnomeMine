@@ -153,6 +153,7 @@ function softUpdate() {
   const pl = document.querySelector('.players'); if (pl) { pl.innerHTML = playersHTML(); bindPlayers(); }
   const db = document.getElementById('db'); if (db && S.drawer === 'chat') { db.innerHTML = chatHTML(g.chat); db.scrollTop = db.scrollHeight; }
   const cb = document.getElementById('chatb'); if (cb) cb.textContent = chatLabel();
+  const pm = document.getElementById('pmsgs'); if (pm) { pm.innerHTML = chatHTML(g.chat) || '<span class="muted">Пусто</span>'; pm.scrollTop = pm.scrollHeight; S.seenChat = Date.now() + S.off; }
   const wt = document.getElementById('wait'); if (wt) wt.textContent = waitText();
 }
 setInterval(() => { const l = sleft(); document.querySelectorAll('.tmr').forEach((t) => { if (l != null) t.textContent = l; }); }, 500);
@@ -311,27 +312,46 @@ function bottomHTML() {
   if (g.phase === 'answer') return `<div class="note">${text ? 'Ждём ответ.' : 'Слушаем ответ.'}</div>`;
   return '';
 }
+// ПК (от 900px): игроки слева, по центру ход партии, справа список слов (всегда открыт) и чат
+const isWide = () => matchMedia('(min-width: 900px)').matches;
+let wasWide = null;
+addEventListener('resize', () => { const w = isWide(); if (wasWide !== null && w !== wasWide && S.g && S.g.phase !== 'lobby') renderGame(); wasWide = w; });
+function wordsPanelHTML() {
+  const g = S.g; if (!g.list) return '';
+  const guess = g.spy && ['ask', 'answer', 'call'].includes(g.phase) && !iAmOut();
+  return `<div class="panel wordsp"><div class="ph">${guess ? 'Угадать слово' : 'Слова'} <span class="muted">· ${g.list.length}</span></div>${wordsHTML()}</div>`;
+}
 function renderGame() {
-  const g = S.g, [bn, hot] = bannerHTML();
+  const g = S.g, [bn, hot] = bannerHTML(), wide = isWide(); wasWide = wide;
   const fs = document.getElementById('main'), keep = fs ? fs.scrollHeight - fs.scrollTop - fs.clientHeight < 40 : true;
-  $app.innerHTML = `<div class="game">
-    <div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Шпион</span>${live() ? `<span class="badge">круг ${g.circle}</span>` : ''}<div class="grow"></div>
-      ${amHost() && g.settings.testMode ? '<button class="sm" id="botb">Боты</button>' : ''}<button class="sm ${g.spy && live() && !iAmOut() ? 'pri' : ''}" id="wordsb">${g.spy && live() && !iAmOut() ? 'Угадать' : 'Слова'}</button>${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}<button class="sm" id="rulb">?</button></div>
-    <div class="players">${playersHTML()}</div>
-    <div class="banner ${hot ? 'mine' : ''}">${bn}</div>
+  const spyBtn = g.spy && live() && !iAmOut();
+  const top = `<div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Шпион</span>${live() ? `<span class="badge">круг ${g.circle}</span>` : ''}<div class="grow"></div>
+      ${amHost() && g.settings.testMode ? '<button class="sm" id="botb">Боты</button>' : ''}${wide ? '' : `<button class="sm ${spyBtn ? 'pri' : ''}" id="wordsb">${spyBtn ? 'Угадать' : 'Слова'}</button>${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}`}<button class="sm" id="rulb">${wide ? 'Правила' : '?'}</button></div>`;
+  const center = `<div class="banner ${hot ? 'mine' : ''}">${bn}</div>
     <div class="main" id="main">${secretHTML()}${feedHTML()}</div>
-    <div class="bottom">${bottomHTML()}</div>
-    ${S.drawer ? drawerHTML() : ''}
-  </div>`;
+    <div class="bottom">${bottomHTML()}</div>`;
+  $app.innerHTML = wide
+    ? `<div class="game wide">${top}<div class="gbody">
+      <aside class="side left"><div class="panel"><div class="ph">Игроки <span class="muted">· ${g.players.filter((p) => !isOut(p.id)).length} в игре</span></div><div class="players">${playersHTML()}</div></div></aside>
+      <section class="center">${center}</section>
+      <aside class="side right">${wordsPanelHTML()}
+        ${chatOn() ? `<div class="panel chatp"><div class="ph">Чат</div><div class="msgs" id="pmsgs">${chatHTML(g.chat) || '<span class="muted">Пусто</span>'}</div><div class="row"><input id="ci" maxlength="200" placeholder="Сообщение"><button id="cs">➤</button></div></div>` : ''}</aside>
+      </div>${S.drawer ? drawerHTML() : ''}</div>`
+    : `<div class="game">${top}<div class="players">${playersHTML()}</div>${center}${S.drawer ? drawerHTML() : ''}</div>`;
   const m = document.getElementById('main'); if (keep) m.scrollTop = m.scrollHeight;
   bindGame();
+  if (wide) {
+    if (!S.drawer) bindChat();
+    const pm = document.getElementById('pmsgs'); if (pm) { pm.scrollTop = pm.scrollHeight; S.seenChat = Date.now() + S.off; }
+    document.querySelectorAll('.side [data-g]').forEach((b) => (b.onclick = () => ask(`Это <b>«${esc(b.dataset.g)}»</b>? Если ошибёшься, выбываешь.`, () => send({ type: 'guess', word: b.dataset.g }))));
+  }
 }
 function bindGame() {
   const g = S.g, q = (id) => document.getElementById(id);
   q('lv').onclick = leave;
   if (q('chatb')) q('chatb').onclick = () => { S.drawer = 'chat'; renderGame(); };
   q('rulb').onclick = () => { S.drawer = 'rules'; renderGame(); };
-  q('wordsb').onclick = () => { S.drawer = 'words'; renderGame(); };
+  if (q('wordsb')) q('wordsb').onclick = () => { S.drawer = 'words'; renderGame(); };
   if (q('botb')) q('botb').onclick = () => { S.drawer = 'bots'; renderGame(); };
   if (q('sec')) q('sec').onclick = () => { S.open = !S.open; renderGame(); };
   bindPlayers();
