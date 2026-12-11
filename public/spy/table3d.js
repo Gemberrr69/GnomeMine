@@ -2,7 +2,7 @@
 // Скины - свои, из простых форм (никаких чужих моделей): случайные на партию, у всех разные, у всех игроков одинаковые.
 // three.js грузится только здесь (динамически), 2D-режим его не трогает.
 let THREE = null;
-import { SKIN_IDS as SKINS, SKIN_NAME } from './skins.js';
+import { SKIN_IDS as SKINS, SKIN_NAME, MODELS } from './skins.js';
 export { SKIN_NAME };
 
 // одинаковая у всех раздача скинов: перемешивание от номера партии и кода комнаты
@@ -191,12 +191,63 @@ export async function thumbs(size = 96) {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 10); cam.position.set(0.25, 0.12, 1.25); cam.lookAt(0, 0.03, 0);
   const out = {};
   for (const k of SKINS) {
+    if (MODELS[k]) continue;
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#fff6e0', '#2a3a30', 2.2));
     const dl = new THREE.DirectionalLight('#ffffff', 1.4); dl.position.set(1, 2, 2); sc.add(dl);
     const [h] = head(k); sc.add(h); r.render(sc, cam); out[k] = r.domElement.toDataURL('image/png');
   }
   r.dispose(); r.forceContextLoss?.();
   return out;
+}
+
+// ---------- модели со Sketchfab ----------
+const cache = new Map();
+function loadModel(id) {
+  const m = MODELS[id]; if (!m) return Promise.resolve(null);
+  if (!cache.has(m.file)) cache.set(m.file, new THREE.GLTFLoader().loadAsync(`/spy/models/${m.file}.glb`).catch(() => null));
+  return cache.get(m.file);
+}
+// руки из Т-позы вниз: ищем по геометрии верхнюю кость руки с каждой стороны (имена у ригов разные)
+// и поворачиваем её в мировых координатах, чтобы смотрела вниз
+function lowerArms(root) { for (let i = 0; i < 3; i++) if (!lowerOnce(root)) break; }
+function lowerOnce(root) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root), H = box.max.y - box.min.y || 1, cx = (box.min.x + box.max.x) / 2;
+  const best = { '-1': null, '1': null };
+  root.traverse((bn) => {
+    if (!bn.isBone) return;
+    const kids = bn.children.filter((x) => x.isBone); if (!kids.length) return;
+    const p0 = bn.getWorldPosition(new THREE.Vector3());
+    let c = null, far = 0; for (const k of kids) { const d = k.getWorldPosition(new THREE.Vector3()).distanceTo(p0); if (d > far) { far = d; c = k; } }
+    if (far < 0.1 * H) return;
+    const d = c.getWorldPosition(new THREE.Vector3()).sub(p0).divideScalar(far);
+    const rel = (p0.y - box.min.y) / H, side = Math.sign(d.x), off = (p0.x - cx) * side;
+    if (rel < 0.6 || rel > 0.92 || Math.abs(d.y) > 0.7 || Math.abs(d.x) < 0.6 || off < 0.06 * H || off > 0.3 * H) return;
+    const cur = best[side]; if (!cur || off < cur.off) best[side] = { bn, d, off };
+  });
+  for (const k of ['-1', '1']) {
+    const x = best[k]; if (!x) continue;
+    const want = new THREE.Vector3(Number(k) * 0.2, -1, 0.1).normalize();
+    const dq = new THREE.Quaternion().setFromUnitVectors(x.d, want);
+    const pw = x.bn.parent.getWorldQuaternion(new THREE.Quaternion()), bw = x.bn.getWorldQuaternion(new THREE.Quaternion());
+    x.bn.quaternion.copy(pw.clone().invert().multiply(dq).multiply(bw));
+    x.bn.updateMatrixWorld(true);
+  }
+  return !!(best['-1'] || best['1']);
+}
+function headBone(root) { let h = null; root.traverse((b) => { if (!h && b.isBone && /head|頭|kopf/i.test(b.name) && !/(end|top|nub|hair|_end)/i.test(b.name)) h = b; }); return h; }
+// модель ростом H, ногами в 0, лицом в +z
+async function modelFor(id, H = 1.62) {
+  const g = await loadModel(id); if (!g) return null;
+  const inner = g.scene; inner.rotation.y = MODELS[id].yaw;
+  const w = new THREE.Group(); w.add(inner);
+  if (!MODELS[id].asIs) lowerArms(inner); // CC-BY-ND: позу не меняем
+  const b = new THREE.Box3().setFromObject(w), sz = b.getSize(new THREE.Vector3());
+  const k = H / (sz.y || 1); w.scale.setScalar(k);
+  const b2 = new THREE.Box3().setFromObject(w), c = b2.getCenter(new THREE.Vector3());
+  inner.position.set(-c.x / k, -b2.min.y / k, -c.z / k);
+  w.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; } });
+  return { obj: w, bone: MODELS[id].asIs ? null : headBone(inner) };
 }
 
 // ---------- сцена ----------
@@ -226,29 +277,43 @@ export async function create(host) {
   const target = new THREE.Vector3();
 
   function seatPos(i, n) { const a = (i / n) * Math.PI * 2; return [a, Math.sin(a) * (R + 0.42), Math.cos(a) * (R + 0.42)]; }
+  let buildNo = 0;
+  function dim(s) { s.g.traverse((m) => { if (m.material && m !== s.lbl && !m.isSprite) { const mats = Array.isArray(m.material) ? m.material : [m.material]; m.material = mats.map((x) => { const c = x.clone(); if (c.color) c.color.lerp(new THREE.Color('#3a4440'), 0.6); return c; }); if (!Array.isArray(m.material) || m.material.length === 1) m.material = m.material[0]; } }); }
   function build(players, skins, meId) {
+    buildNo++;
     for (const s of seats.values()) scene.remove(s.g);
     seats.clear(); ids = players.map((p) => p.id); me = meId;
     const n = players.length, mi = Math.max(0, ids.indexOf(meId));
     players.forEach((p, i) => {
       const [a, x, z] = seatPos((i - mi + n) % n, n);
       const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a + Math.PI; // лицом к центру
-      // стул
-      g.add(box(0.5, 0.06, 0.46, '#3b2a1d', 0, 0.5, 0.05));
-      g.add(box(0.5, 0.7, 0.06, '#3b2a1d', 0, 0.85, -0.2));
-      for (const [sx, sz] of [[-0.21, -0.15], [0.21, -0.15], [-0.21, 0.24], [0.21, 0.24]]) g.add(box(0.05, 0.5, 0.05, '#2c1f15', sx, 0.25, sz));
+      const skin0 = p.skin || skins[p.id], isModel = !!MODELS[skin0];
+      // стул (модели стоят у стола, им стул не нужен)
+      if (!isModel || p.id === meId) g.add(box(0.5, 0.06, 0.46, '#3b2a1d', 0, 0.5, 0.05));
+      if (!isModel || p.id === meId) { g.add(box(0.5, 0.7, 0.06, '#3b2a1d', 0, 0.85, -0.2));
+      for (const [sx, sz] of [[-0.21, -0.15], [0.21, -0.15], [-0.21, 0.24], [0.21, 0.24]]) g.add(box(0.05, 0.5, 0.05, '#2c1f15', sx, 0.25, sz)); }
       const isMe = p.id === meId;
-      const skin = p.skin || skins[p.id], [h, cloth] = head(skin);
-      if (!isMe) {
+      const skin = skin0, [h, cloth0] = isModel ? [null, MODELS[skin].color] : head(skin), cloth = cloth0;
+      const rec = { g, head: null, bone: null, lbl: null, skin, a, name: p.name, color: p.color, out: false };
+      if (isModel && !isMe) {
+        const ver = buildNo;
+        modelFor(skin).then((mm) => {
+          if (!mm || ver !== buildNo || disposed) return;
+          mm.obj.position.z = -0.05; g.add(mm.obj); rec.bone = mm.bone; rec.model = mm.obj;
+          if (mm.bone) rec.base = mm.bone.quaternion.clone();
+          if (rec.out) dim(rec);
+        });
+      } else if (!isMe) {
         const body = cyl(0.2, 0.26, 0.55, cloth, 0, 0.82, 0.02, 12); g.add(body);
         for (const s of [-1, 1]) { const arm = cyl(0.06, 0.06, 0.42, cloth, s * 0.24, 0.9, 0.22, 8); arm.rotation.x = 1.25; g.add(arm); g.add(ball(0.065, '#e0b48c', s * 0.2, 0.85, 0.42, 8)); }
         h.position.set(0, 1.3, 0.02); g.add(h);
       } else { // смотришь глазами своего скина: видны свои руки на столе
         for (const sd of [-1, 1]) { const arm = cyl(0.06, 0.06, 0.5, cloth, sd * 0.2, 0.9, 0.3, 8); arm.rotation.x = 1.35; g.add(arm); g.add(ball(0.07, '#e0b48c', sd * 0.17, 0.86, 0.55, 8)); }
       }
-      const lbl = label(p.name, p.color); lbl.position.set(0, isMe ? 0 : 1.78, 0); lbl.visible = !isMe; g.add(lbl);
+      const lbl = label(p.name, p.color); lbl.position.set(0, isMe ? 0 : isModel ? 1.85 : 1.78, 0); lbl.visible = !isMe; g.add(lbl);
       scene.add(g);
-      seats.set(p.id, { g, head: isMe ? null : h, lbl, skin, a, name: p.name, color: p.color, out: false });
+      rec.head = isMe || isModel ? null : h; rec.lbl = lbl;
+      seats.set(p.id, rec);
     });
     const s = seats.get(meId) || [...seats.values()][0];
     if (s) { cam.position.set(s.g.position.x * 1.02, 1.32, s.g.position.z * 1.02); }
@@ -265,7 +330,7 @@ export async function create(host) {
     asker = o.asker; tgt = o.target; focus = o.focus || null;
     for (const [id, s] of seats) {
       const out = !!o.out?.[id];
-      if (out !== s.out) { s.out = out; if (s.head) s.g.traverse((m) => { if (m.material && m !== s.lbl) { m.material = m.material.clone(); m.material.color.lerp(new THREE.Color('#3a4440'), 0.6); } }); }
+      if (out !== s.out) { s.out = out; if (out && (s.head || s.model)) dim(s); }
       const tag = id === asker ? 'спрашивает' : id === tgt ? 'отвечает' : '';
       const key = s.name + '|' + tag + '|' + out;
       if (s.lk !== key) { s.lk = key; const nl = label(out ? `${s.name} · выбыл` : tag ? `${s.name} · ${tag}` : s.name, out ? '#6b736e' : id === asker ? '#f2c230' : id === tgt ? '#5fb87a' : s.color); nl.position.copy(s.lbl.position); nl.visible = s.lbl.visible; s.g.remove(s.lbl); s.lbl = nl; s.g.add(nl); }
@@ -276,6 +341,7 @@ export async function create(host) {
   function heads(dt) {
     const speaker = tgt || asker;
     for (const [id, s] of seats) {
+      if (s.bone) { turnBone(s, id, speaker, dt); continue; }
       if (!s.head) continue;
       let to = id === asker && tgt ? seats.get(tgt) : id === tgt && asker ? seats.get(asker) : speaker && speaker !== id ? seats.get(speaker) : null;
       const wp = new THREE.Vector3(); s.head.getWorldPosition(wp);
@@ -285,6 +351,21 @@ export async function create(host) {
       s.head.rotation.y += (ang - s.head.rotation.y) * Math.min(1, dt * 5);
       const tilt = s.out ? 0.5 : 0; s.head.rotation.x += (tilt - s.head.rotation.x) * Math.min(1, dt * 4);
     }
+  }
+  const qy = new THREE.Quaternion(), qx = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+  function turnBone(s, id, speaker, dt) {
+    let to = id === asker && tgt ? seats.get(tgt) : id === tgt && asker ? seats.get(asker) : speaker && speaker !== id ? seats.get(speaker) : null;
+    if (to) { if (to.head) to.head.getWorldPosition(tmp); else if (to.bone) to.bone.getWorldPosition(tmp); else tmp.copy(cam.position); } else tmp.set(0, 0.9, 0);
+    const lp = s.g.worldToLocal(tmp.clone());
+    let ang = Math.atan2(lp.x, lp.z); ang = Math.max(-1.1, Math.min(1.1, ang));
+    s.ang = (s.ang || 0) + (ang - (s.ang || 0)) * Math.min(1, dt * 5);
+    const tilt = s.out ? 0.45 : 0; s.tilt = (s.tilt || 0) + (tilt - (s.tilt || 0)) * Math.min(1, dt * 4);
+    // поворот вокруг вертикали мира, пересчитанный в локальные оси кости
+    const b = s.bone, pw = b.parent.getWorldQuaternion(new THREE.Quaternion());
+    qy.setFromAxisAngle(Y, s.ang);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(s.g.quaternion); qx.setFromAxisAngle(right, s.tilt);
+    const baseW = pw.clone().multiply(s.base);
+    b.quaternion.copy(pw.clone().invert().multiply(qx).multiply(qy).multiply(baseW));
   }
   // управление: тянуть - оглядываться, тап по игроку - onTap(id)
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
@@ -333,3 +414,19 @@ export async function create(host) {
     destroy() { disposed = true; cancelAnimationFrame(raf); renderer.dispose(); canvas.remove(); },
   };
 }
+
+// для разработки: портрет модели (голова и плечи) для картинки в лобби
+export async function modelPortrait(id, size = 160) {
+  if (!THREE) THREE = await import('/vendor/three.min.js');
+  const mm = await modelFor(id); if (!mm) return null;
+  const r = PR || (PR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }));
+  r.setSize(size, size, false); r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0);
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#fff6e0', '#2a3a30', 2.4));
+  const dl = new THREE.DirectionalLight('#ffffff', 1.6); dl.position.set(1, 2, 3); sc.add(dl); sc.add(mm.obj);
+  const hy = mm.bone ? mm.bone.getWorldPosition(new THREE.Vector3()).y : 1.4;
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 20); cam.position.set(0.15, hy + 0.02, 1.25); cam.lookAt(0, hy - 0.08, 0);
+  r.render(sc, cam);
+  const blob = await new Promise((res) => r.domElement.toBlob(res, 'image/webp', 0.85));
+  return blob;
+}
+let PR = null;

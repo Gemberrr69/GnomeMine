@@ -1,17 +1,30 @@
-// Скины «Шпиона» для 3D-стола: общий список для сервера и клиента. Модели свои, из простых форм (table3d.js).
+// Скины «Шпиона» для 3D-стола: общий список для сервера и клиента.
+// Часть - модели со Sketchfab (public/spy/models/*.glb, авторы и лицензии в models/credits.json),
+// часть - свои из простых форм (table3d.js). NC/ND/Standard-модели убрать, если на сайте появятся деньги.
+export const MODELS = {
+  pomni: { file: 'pomni', yaw: 0, color: '#c8343a' }, foxgirl: { file: 'foxgirl', yaw: 0, color: '#e8873a' },
+  joker: { file: 'joker', yaw: 0, color: '#b02a2a' }, joker2: { file: 'joker2', yaw: 0, color: '#2a2a2e' },
+  reimu: { file: 'reimu', yaw: 0, color: '#c8343a' }, matina: { file: 'matina', yaw: Math.PI, color: '#eeeeee' },
+  mushroom: { file: 'mushroom', yaw: 0, color: '#3aa58a' }, nuirter: { file: 'nuirter', yaw: 0, color: '#26262a' },
+  teto: { file: 'teto', yaw: 0, color: '#3d4a6a' }, reisen: { file: 'reisen', yaw: 0, color: '#2c2c3a' },
+  rick: { file: 'rick', yaw: 0, color: '#e8ecee', asIs: true }, scifigirl: { file: 'scifigirl', yaw: -Math.PI / 2, color: '#333338' },
+  kindred: { file: 'kindred', yaw: Math.PI, color: '#7a5fc0' }, oguri: { file: 'oguri', yaw: 0, color: '#f0f0f0' },
+  pirate: { file: 'pirate', yaw: Math.PI / 2, color: '#6a4a30' },
+};
 export const SKINS = [
-  ['knight', 'Рыцарь'], ['cyborg', 'Киборг'], ['cat', 'Кот'], ['wizard', 'Маг'], ['pirate', 'Пират'],
-  ['astronaut', 'Космонавт'], ['frog', 'Лягух'], ['detective', 'Сыщик'], ['bear', 'Медведь'], ['viking', 'Викинг'],
-  ['ghost', 'Призрак'], ['chef', 'Повар'], ['ninja', 'Ниндзя'], ['alien', 'Пришелец'], ['penguin', 'Пингвин'],
-  ['fox', 'Лис'], ['mummy', 'Мумия'], ['king', 'Король'], ['panda', 'Панда'], ['pumpkin', 'Тыква'],
+  ['pomni', 'Помни'], ['foxgirl', 'Лисичка'], ['joker', 'Джокер'], ['joker2', 'Джокер-2'], ['reimu', 'Рейму'],
+  ['matina', 'Матина'], ['mushroom', 'Грибница'], ['nuirter', 'Нуиртер'], ['teto', 'Тето'], ['reisen', 'Рейсен'],
+  ['rick', 'Рик'], ['scifigirl', 'Сай-фай'], ['kindred', 'Киндред'], ['oguri', 'Огури'], ['pirate', 'Пират'],
+  ['knight', 'Рыцарь'], ['cyborg', 'Киборг'], ['cat', 'Кот'], ['astronaut', 'Космонавт'], ['ghost', 'Призрак'],
 ];
 export const SKIN_IDS = SKINS.map((s) => s[0]);
 export const SKIN_NAME = Object.fromEntries(SKINS);
-// раздать свободные скины тем, у кого его нет (боты, не выбравшие)
+// раздать свободные скины тем, у кого его нет (боты, не выбравшие) или старый, которого уже нет
 export function fillSkins(players, rnd = Math.random) {
+  for (const p of players) if (p.skin && !SKIN_IDS.includes(p.skin)) p.skin = null;
   const used = new Set(players.map((p) => p.skin).filter(Boolean));
   for (const p of players) {
-    if (p.skin && SKIN_IDS.includes(p.skin)) continue;
+    if (p.skin) continue;
     const free = SKIN_IDS.filter((k) => !used.has(k));
     p.skin = free.length ? free[Math.floor(rnd() * free.length)] : SKIN_IDS[Math.floor(rnd() * SKIN_IDS.length)];
     used.add(p.skin);

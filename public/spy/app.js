@@ -3,7 +3,7 @@ import { keepAlive, getJSON } from '../shared/net.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { THEMES, THEME_ORDER } from './words.js';
 import { skinsFor, webglOk, SKIN_NAME } from './table3d.js';
-import { SKINS } from './skins.js';
+import { SKINS, MODELS } from './skins.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -173,10 +173,19 @@ function skinsCardHTML() {
   const owner = Object.fromEntries(g.players.filter((p) => p.skin).map((p) => [p.skin, p]));
   return `<div class="card col"><div class="row"><h2 class="grow" style="margin:0">Твой скин</h2><span class="muted">${mine ? esc(SKIN_NAME[mine]) : 'не выбран'}</span></div>
     <div class="skins">${SKINS.map(([k, nm]) => { const o = owner[k], busy = o && o.id !== g.meId && !o.virtual;
-      return `<button class="sk ${k === mine ? 'on' : ''}" data-skin="${k}" ${busy ? 'disabled' : ''} title="${esc(nm)}">${THUMBS ? `<img src="${THUMBS[k]}" alt="">` : ''}<span>${esc(nm)}</span>${o && o.id !== g.meId ? `<i>${esc(o.name)}</i>` : ''}</button>`; }).join('')}</div>
-    <div class="muted" style="font-size:13px">За столом ты смотришь глазами своего скина. Не выбрал - дадим свободный.</div></div>`;
+      return `<button class="sk ${k === mine ? 'on' : ''}" data-skin="${k}" ${busy ? 'disabled' : ''} title="${esc(nm)}">${MODELS[k] ? `<img src="/spy/models/thumbs/${k}.webp" alt="" loading="lazy">` : THUMBS ? `<img src="${THUMBS[k]}" alt="">` : ''}<span>${esc(nm)}</span>${o && o.id !== g.meId ? `<i>${esc(o.name)}</i>` : ''}</button>`; }).join('')}</div>
+    <div class="muted" style="font-size:13px">За столом ты смотришь глазами своего скина. Не выбрал - дадим свободный.</div>
+    <details class="credits"><summary>Авторы моделей</summary><div id="credits" class="muted">Загрузка…</div></details></div>`;
 }
+let CREDITS = null;
 function bindSkins() {
+  const det = document.querySelector('.credits');
+  if (det) det.ontoggle = async () => {
+    if (!det.open) return;
+    try { CREDITS = CREDITS || await (await fetch('/spy/models/credits.json')).json(); } catch { return; }
+    const box = document.getElementById('credits'); if (!box) return;
+    box.innerHTML = CREDITS.map((c) => `<div>${esc(c.name)}: <a href="${esc(c.source)}" target="_blank" rel="noopener">«${esc(c.title)}»</a>, автор <a href="${esc(c.authorUrl)}" target="_blank" rel="noopener">${esc(c.author)}</a>, <a href="${esc(c.licenseUrl)}" target="_blank" rel="noopener">${esc(c.license)}</a>${c.modified ? ', изменена (упрощена, убрано окружение)' : ''}.</div>`).join('') + '<div>Модели со Sketchfab, сайт бесплатный, без рекламы и оплаты. Остальные скины нарисованы для сайта.</div>';
+  };
   document.querySelectorAll('[data-skin]').forEach((b) => (b.onclick = () => send({ type: 'skin', skin: b.dataset.skin })));
   if (!THUMBS && !thumbsBusy && webglOk()) {
     thumbsBusy = true;
