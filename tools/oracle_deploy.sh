@@ -67,6 +67,9 @@ $DOMAIN {
     root * /srv/ginger/public
     @media path *.webp *.png *.jpg *.gif *.svg *.ogg *.mp3 *.woff2
     header @media Cache-Control \"public, max-age=86400\"
+    # код и страницы - всегда проверять (иначе браузер ПК часами держит старую версию игры после выкладки)
+    @code not path *.webp *.png *.jpg *.gif *.svg *.ogg *.mp3 *.woff2
+    header @code Cache-Control \"no-cache\"
     header -Server
     try_files {path}.html {path} {path}/index.html
     file_server
