@@ -1,5 +1,6 @@
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
 import { keepAlive, getJSON } from '../shared/net.js';
+import { keepTyping } from '../shared/typing.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { SIZE, C, ACTIONS, ACT_NAME, DIRS, DIR_NAME, TILES } from './defs.js';
 import { tileSVG, ACT_ICON } from './tiles.js';
@@ -126,7 +127,7 @@ function onMsg(m) {
     autoPuppet(prev);
     const mine = isMyStep();
     if (mine && !(prev && prev.step && prev.step.pid === m.step.pid && prev.step.slot === m.step.slot)) { try { navigator.vibrate?.(100); } catch {} }
-    render();
+    keepTyping(render);
     if (m.phase === 'end' && (!prev || prev.phase !== 'end')) showResult();
   }
 }

@@ -1,6 +1,7 @@
 // Monochrome: клиент. Главная -> лобби -> партия. Сервер: /api/mono/...
 import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
 import { keepAlive } from '../shared/net.js';
+import { keepTyping, typingNow } from '../shared/typing.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { face, cardName, SKINS } from './skins.js';
 
@@ -146,10 +147,10 @@ function onMsg(m) {
   S.g = m;
   entered('mono', S.code);
   if (m.phase === 'end' && prev && prev.phase !== 'end' && m.players?.some((p) => p.id === m.meId)) played('mono', m.winner === m.meId);
-  if (m.phase === 'lobby') { S.endShown = false; renderLobby(); return; }
+  if (m.phase === 'lobby') { S.endShown = false; keepTyping(renderLobby); return; }
   if (prev?.phase !== m.phase) { S.pend = null; S.seenLog = 0; }
   announce(prev);
-  renderGame();
+  keepTyping(renderGame);
   if (m.phase === 'end' && !S.endShown) { S.endShown = true; setTimeout(showEnd, 900); }
 }
 function goHome() {
@@ -347,7 +348,7 @@ function fitBoard(rows, cols) {
   b.style.gridTemplateRows = `${A}px repeat(${rows}, ${size}px) ${A}px`;
   b.querySelectorAll('.nm').forEach((n) => { n.style.display = size < 40 ? 'none' : ''; });
 }
-window.addEventListener('resize', () => { if (S.view === 'room' && S.g && S.g.phase !== 'lobby') renderGame(); });
+window.addEventListener('resize', () => { if (S.view === 'room' && S.g && S.g.phase !== 'lobby' && !typingNow()) renderGame(); }); // клавиатура телефона - тоже resize
 setInterval(() => { if (S.view === 'room' && S.g?.phase === 'playing' && S.g.turnDeadline && !q('.ov')) { const st = q('.status'); if (st) { const my = S.g.players[S.g.turn]?.id === S.g.meId; const left = Math.max(0, Math.round((S.g.turnDeadline - Date.now()) / 1000)); st.textContent = my ? `Твой ход · ${left} с` : `Ходит ${S.g.players[S.g.turn]?.name} · ${left} с`; } } }, 1000);
 
 function dialog(html) {

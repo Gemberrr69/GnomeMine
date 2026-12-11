@@ -2,6 +2,7 @@ import { PACK_ORDER, PACK_NAMES, CATEGORIES } from './prompts.js';
 import { play, getVolume, setVolume } from './sfx.js';
 import { profile as gProfile, nickFor, mountName, onProfile, avatarUrl, api as gApi, saveProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
 import { keepAlive, getJSON } from '../shared/net.js';
+import { typingNow } from '../shared/typing.js';
 import { accJoin, accAvUrl, playerMenus } from '../shared/players.js';
 import { buildStory, locate, roundStart, replayPos, startingSpeed, SPEEDS, DRAW_SPEED, PROMPT_HOLD, FINAL_HOLD } from './story.js';
 
@@ -1182,7 +1183,7 @@ setInterval(() => {
   if (bar && +bar.dataset.total && S.g.deadline) bar.style.width = Math.max(0, Math.min(100, (S.g.deadline - (Date.now() + S.off)) / +bar.dataset.total * 100)) + '%';
   if (l != null && l <= 5 && l > 0 && ['draw', 'vote', 'turns', 'kill', 'guess'].includes(S.g.phase) && lastTick !== `${S.g.phase}:${S.g.deadline}:${l}`) { lastTick = `${S.g.phase}:${S.g.deadline}:${l}`; play('tick'); }
 }, 250);
-window.addEventListener('resize', () => { if (document.querySelector('.game.table')) return fitTable(); if (S.view === 'room' && S.g && S.g.phase !== 'lobby' && S.g.phase !== 'replay' && !S.pen) render(); });
+window.addEventListener('resize', () => { if (document.querySelector('.game.table')) return fitTable(); if (S.view === 'room' && S.g && S.g.phase !== 'lobby' && S.g.phase !== 'replay' && !S.pen && !typingNow()) render(); }); // клавиатура телефона - тоже resize
 
 const params = new URLSearchParams(location.search);
 const startCode = (params.get('room') || '').toUpperCase();
