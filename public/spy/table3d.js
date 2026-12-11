@@ -338,7 +338,7 @@ export async function modelFor(id, H = 1.62, sit = false, self = false) {
   const w = new THREE.Group(); w.add(inner);
   const b = restBox(w), k = H / (b.max.y - b.min.y || 1); w.scale.setScalar(k);
   if (MD.body) hideUnder(inner, MD.clothes, MD.body, MD.dist, MD.hide);
-  if (!asIs) armsDown(w); // CC-BY-ND: позу не меняем
+  if (!asIs && !MD.stand) armsDown(w); // ND - позу не меняем; stand - поза уже своя
   const b2 = restBox(w), c = b2.getCenter(new THREE.Vector3());
   inner.position.set(-c.x / k, -b2.min.y / k, -c.z / k);
   let hp = null;

@@ -132,18 +132,6 @@
   "nonCommercial": false
  },
  {
-  "id": "rick",
-  "name": "Рик",
-  "title": "Rick Sanchez",
-  "author": "Héctor Flores \"Toro\"",
-  "authorUrl": "https://sketchfab.com/mystiquecape",
-  "license": "CC-BY-NC-ND-4.0",
-  "licenseUrl": "http://creativecommons.org/licenses/by-nc-nd/4.0/",
-  "source": "https://sketchfab.com/3d-models/rick-sanchez-96ca1fef5125435aa4dc08290c4ded13",
-  "modified": false,
-  "nonCommercial": true
- },
- {
   "id": "scifigirl",
   "name": "Сай-фай",
   "title": "Scifi Girl v.01",
@@ -212,6 +200,30 @@
   "license": "CC-BY-4.0",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
   "source": "https://sketchfab.com/3d-models/generic-productfemale-dog-furry-af533b732d3b42408cfdbdb6abcb7c94",
+  "modified": true,
+  "nonCommercial": false
+ },
+ {
+  "id": "rick",
+  "name": "Рик",
+  "title": "Rick",
+  "author": "quentin.cdt",
+  "authorUrl": "https://sketchfab.com/quentin.cdt",
+  "license": "CC-BY-4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/rick-5d2481abd1234fc99ad8042c661d72bc",
+  "modified": true,
+  "nonCommercial": false
+ },
+ {
+  "id": "pickle",
+  "name": "Огурчик Рик",
+  "title": "Pickle Rick Multiversus",
+  "author": "Antouss",
+  "authorUrl": "https://sketchfab.com/antouss",
+  "license": "CC-BY-4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/pickle-rick-multiversus-b9c6adb18b204342874e445239e127f1",
   "modified": true,
   "nonCommercial": false
  }

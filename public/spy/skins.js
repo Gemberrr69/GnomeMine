@@ -8,18 +8,19 @@ export const MODELS = {
   reimu: { file: 'reimu', yaw: 0, color: '#c8343a' }, matina: { file: 'matina', yaw: Math.PI, color: '#eeeeee' },
   mushroom: { file: 'mushroom', yaw: 0, color: '#3aa58a' }, nuirter: { file: 'nuirter', yaw: 0, color: '#26262a' },
   teto: { file: 'teto', yaw: 0, color: '#3d4a6a' }, reisen: { file: 'reisen', yaw: 0, color: '#2c2c3a' },
-  rick: { file: 'rick', yaw: 0, color: '#e8ecee', asIs: true }, scifigirl: { file: 'scifigirl', yaw: -Math.PI / 2, color: '#333338' },
+  rick: { file: 'rick', yaw: 0, color: '#e8ecee' }, scifigirl: { file: 'scifigirl', yaw: -Math.PI / 2, color: '#333338' },
   kindred: { file: 'kindred', yaw: Math.PI, color: '#7a5fc0' }, oguri: { file: 'oguri', yaw: 0, color: '#f0f0f0' },
   pirate: { file: 'pirate', yaw: Math.PI / 2, color: '#6a4a30', stand: 0.3 }, // сидит на корточках, без костей
   miku: { file: 'miku', yaw: 0, color: '#2a9d9a' },
   kobold: { file: 'kobold', yaw: 0, color: '#5a8a4a' },
+  pickle: { file: 'pickle', yaw: 0, color: '#5f9a3a', stand: 0.35 }, // боевая стойка из кадра 7.8 с анимации, только опускаем на стул
   dog: { file: 'dog', yaw: 0, color: '#8a8fb8', clothes: 'Clothes', body: 'Body', hide: ['Object_155'] }, // Object_155 - бельё под топом
 };
 export const SKINS = [
   ['pomni', 'Помни'], ['foxgirl', 'Лисичка'], ['joker', 'Шут'], ['joker2', 'Джокер'], ['reimu', 'Рейму'],
   ['matina', 'Матина'], ['mushroom', 'Грибница'], ['nuirter', 'Нуиртер'], ['teto', 'Тето'], ['reisen', 'Рейсен'],
   ['rick', 'Рик'], ['scifigirl', 'Сай-фай'], ['kindred', 'Киндред'], ['oguri', 'Огури'], ['pirate', 'Пират'],
-  ['miku', 'Мику'], ['kobold', 'Кобольд'], ['dog', 'Собачка'],
+  ['miku', 'Мику'], ['kobold', 'Кобольд'], ['dog', 'Собачка'], ['pickle', 'Огурчик Рик'],
 ];
 export const SKIN_IDS = SKINS.map((s) => s[0]);
 export const SKIN_NAME = Object.fromEntries(SKINS);
