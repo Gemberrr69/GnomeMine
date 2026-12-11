@@ -364,7 +364,9 @@ function botsHTML() {
 function showResult() {
   const g = S.g, r = g.result; if (!r) return;
   const head = r.win.length > 1 ? 'Ничья: ' + r.win.map((id) => esc(pname(id))).join(', ') : `Победил ${esc(pname(r.win[0]))}`;
-  const body = `<table class="tbl">${g.players.slice().sort((a, b) => (r.chest[b.id] || 0) - (r.chest[a.id] || 0)).map((p) => `<tr class="${r.win.includes(p.id) ? 'win' : ''}"><td>${tok(p.id, 18, false)} ${esc(p.name)}</td><td class="r">${r.arts[p.id] ? '◆'.repeat(r.arts[p.id]) : ''}</td><td class="r">${r.chest[p.id] || 0}</td></tr>`).join('')}</table>`;
+  const order = g.players.slice().sort((a, b) => (r.chest[b.id] || 0) - (r.chest[a.id] || 0) || (r.arts[b.id] || 0) - (r.arts[a.id] || 0));
+  const top = r.chest[r.win[0]] || 0, tie = g.players.filter((p) => (r.chest[p.id] || 0) === top).length > r.win.length;
+  const body = `<table class="tbl"><tr class="th"><td></td><td class="r">артефакты</td><td class="r">монеты</td></tr>${order.map((p) => `<tr class="${r.win.includes(p.id) ? 'win' : ''}"><td>${tok(p.id, 18, false)} ${esc(p.name)}</td><td class="r">${r.arts[p.id] ? '◆'.repeat(r.arts[p.id]) : '-'}</td><td class="r">${r.chest[p.id] || 0}</td></tr>`).join('')}</table>${tie ? '<div class="muted small">Монет поровну, победил тот, у кого больше артефактов.</div>' : ''}`;
   modal(`<div class="bd col"><div class="verdict">${head}</div>${body}
     ${amHost() ? '<div class="btnrow"><button id="tl2">В лобби</button><button class="pri" id="rs2">Ещё партию</button></div>' : '<div class="muted">Создатель может начать новую партию.</div>'}
     <button class="ghost" id="cl">Закрыть</button></div>`, (rr, close) => {
