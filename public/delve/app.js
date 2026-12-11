@@ -155,6 +155,7 @@ function softUpdate() {
   const pl = document.getElementById('party'); if (pl) pl.innerHTML = partyHTML();
   const db = document.getElementById('db'); if (db && S.drawer === 'chat') { db.innerHTML = chatHTML(g.chat); db.scrollTop = db.scrollHeight; }
   const cb = document.getElementById('chatb'); if (cb) cb.textContent = chatLabel();
+  const sc = document.getElementById('sidechat'); if (sc) { sc.innerHTML = chatHTML(g.chat); sc.scrollTop = sc.scrollHeight; }
 }
 setInterval(() => { const l = sleft(); document.querySelectorAll('.tmr').forEach((t) => { if (l != null) t.textContent = l; }); }, 500);
 
@@ -296,18 +297,31 @@ function bottomHTML() {
 function renderGame() {
   const g = S.g;
   const scroll = document.getElementById('path')?.scrollLeft;
-  $app.innerHTML = `<div class="game">
+  const ci = document.getElementById('ci'), draft = ci?.value || '', focus = ci && document.activeElement === ci;
+  const W = wide();
+  $app.innerHTML = `<div class="game ${W ? 'wide' : ''}">
     <div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Подземелья</span>${live() ? divesHTML() : ''}<div class="grow"></div>
       ${live() ? `<span class="chest" title="Твой сундук">${CHEST}<b>${g.myChest}</b></span>` : ''}
-      ${amHost() && g.settings.testMode ? '<button class="sm" id="botb">Боты</button>' : ''}${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}<button class="sm" id="rulb">?</button></div>
-    ${g.phase === 'end' ? endHTML() : `<div class="shaft">${pathHTML()}${bustHTML()}</div>${dangerHTML()}<div class="banner ${g.phase === 'decide' && amInside() && !g.myChoice ? 'hot' : ''} ${g.phase === 'dive' && g.bust ? 'bad' : ''}">${bannerHTML()}</div><div class="party" id="party">${partyHTML()}</div>`}
+      ${amHost() && g.settings.testMode ? '<button class="sm" id="botb">Боты</button>' : ''}${chatOn() && !W ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}<button class="sm" id="rulb">?</button></div>
+    ${g.phase === 'end' ? `<div class="mid">${endHTML()}</div>` : `<div class="mid"><div class="shaft">${pathHTML()}${bustHTML()}</div>${dangerHTML()}<div class="banner ${g.phase === 'decide' && amInside() && !g.myChoice ? 'hot' : ''} ${g.phase === 'dive' && g.bust ? 'bad' : ''}">${bannerHTML()}</div></div><div class="party" id="party">${partyHTML()}</div>`}
     <div class="bottom">${bottomHTML()}</div>
+    ${W ? sideHTML() : ''}
     ${S.drawer ? drawerHTML() : ''}
   </div>`;
   const p = document.getElementById('path');
   if (p) { if (scroll != null && !S.fresh) p.scrollLeft = scroll; else p.scrollLeft = p.scrollWidth; }
   S.fresh = null;
   bindGame();
+  const ci2 = document.getElementById('ci'); if (ci2) { ci2.value = draft; if (focus) ci2.focus(); }
+  const sc = document.getElementById('sidechat'); if (sc) sc.scrollTop = sc.scrollHeight;
+}
+// широкий экран (ПК): три колонки, справа спуски и чат всегда открыты
+const WIDE = matchMedia('(min-width: 900px)');
+const wide = () => WIDE.matches;
+WIDE.addEventListener?.('change', () => { if (S.g && S.g.phase !== 'lobby' && S.view === 'room') { if (wide() && S.drawer === 'chat') S.drawer = null; renderGame(); } });
+function sideHTML() {
+  return `<div class="side"><div class="sbox"><h3>Спуски</h3><div class="sbody" id="sidehist">${histHTML()}</div></div>
+    ${chatOn() ? `<div class="sbox chatbox"><h3>Чат</h3><div class="sbody" id="sidechat">${chatHTML(S.g.chat) || '<span class="muted">Пока тихо.</span>'}</div><div class="foot"><input id="ci" maxlength="200" placeholder="Сообщение"><button id="cs">➤</button></div></div>` : ''}</div>`;
 }
 function endHTML() {
   const g = S.g, r = g.result; if (!r) return '';
@@ -317,6 +331,7 @@ function endHTML() {
 function bindGame() {
   const g = S.g, q = (id) => document.getElementById(id);
   q('lv').onclick = leave;
+  if (wide() && S.drawer !== 'chat') bindChat();
   if (q('chatb')) q('chatb').onclick = () => { S.drawer = 'chat'; renderGame(); };
   q('rulb').onclick = () => { S.drawer = 'rules'; renderGame(); };
   if (q('botb')) q('botb').onclick = () => { S.drawer = 'bots'; renderGame(); };
@@ -337,7 +352,7 @@ function histHTML() {
 }
 function drawerHTML() {
   const g = S.g, d = S.drawer;
-  const tabs = [['hist', 'Спуски'], ...(chatOn() ? [['chat', 'Чат']] : []), ['rules', 'Правила'], ...(amHost() && g.settings.testMode ? [['bots', 'Боты']] : [])];
+  const tabs = [['hist', 'Спуски'], ...(chatOn() && !wide() ? [['chat', 'Чат']] : []), ['rules', 'Правила'], ...(amHost() && g.settings.testMode ? [['bots', 'Боты']] : [])];
   const body = d === 'rules' ? RULES : d === 'hist' ? histHTML() : d === 'bots' ? botsHTML() : chatHTML(g.chat) || '<span class="muted">Пусто</span>';
   return `<div class="drawer" id="dr"><div class="in"><div class="tabs">${tabs.map(([k, n]) => `<button class="sm ${d === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}<div class="grow"></div><button class="sm" id="dc">✕</button></div>
     <div class="body" id="db">${body}</div>

@@ -189,3 +189,43 @@ button.big { width: 100%; height: 54px; font-size: 17px; }
 .toast.err { background: var(--red); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .tile.new, .st.flip, .bustfx .bi, .bustfx { animation: none !important; } }
 @media (max-width: 420px) { .top .t { display: none; } }
+.mid { display: contents; }
+.side { display: none; }
+
+/* ПК: слева отряд, в центре шахта во всю высоту, справа спуски и чат */
+@media (min-width: 900px) {
+  .game.wide { max-width: 1440px; display: grid; grid-template-columns: minmax(250px, 300px) 1fr minmax(270px, 330px); grid-template-rows: auto 1fr auto;
+    grid-template-areas: "top top top" "party mid side" "party bottom side"; background: var(--bg); }
+  .wide .top { grid-area: top; padding: 10px 16px; }
+  .wide .top .t { font-size: 22px; margin-right: 8px; }
+  .wide .dvs i { width: 16px; height: 24px; } .wide .dvs i.cur { width: 20px; height: 32px; }
+  .wide .mid { grid-area: mid; display: flex; flex-direction: column; min-height: 0; border-left: 3px solid var(--deep); border-right: 3px solid var(--deep); }
+  .wide .shaft { flex: 1; min-height: 0; display: flex; }
+  .wide .path { flex: 1; height: auto; padding: 34px 30px 0; gap: 18px; }
+  .wide .tile { width: 110px; height: 146px; transform: translateY(calc(var(--i) * 22px)); }
+  .wide .tile .face svg { height: 108px; }
+  .wide .tile::after { height: 1400px; }
+  .wide .tile .nm { font-size: 13px; }
+  .wide .tile .left { font-size: 14px; }
+  .wide .tile .left svg { width: 14px; height: 14px; }
+  .wide .tile.new { animation-name: dropw; }
+  @keyframes dropw { from { opacity: 0; transform: translateY(calc(var(--i) * 22px - 50px)); } }
+  .wide .bustfx .bi { width: 150px; height: 150px; } .wide .bustfx .bi svg { width: 100px; height: 100px; } .wide .bustfx b { font-size: 40px; }
+  .wide .danger { padding: 10px 20px; gap: 10px; }
+  .wide .hz { font-size: 14px; } .wide .hz svg { width: 28px; height: 28px; }
+  .wide .banner { font-size: 22px; padding: 14px 20px; text-align: center; border: 0; }
+  .wide .party { grid-area: party; padding: 4px 12px 12px; background: var(--bg); }
+  .wide .bottom { grid-area: bottom; padding: 14px 20px 18px; border-left: 3px solid var(--deep); border-right: 3px solid var(--deep); }
+  .wide .choice { max-width: 640px; margin: 0 auto; gap: 14px; }
+  .wide .choice button { height: 80px; font-size: 24px; }
+  .wide .bottom .note, .wide .bottom .btnrow, .wide .bottom .big { max-width: 640px; margin: 0 auto; }
+  .wide .final { max-width: 640px; width: 100%; margin: 0 auto; }
+  .wide .side { grid-area: side; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; min-height: 0; }
+  .sbox { background: var(--stone); border-radius: 6px; display: flex; flex-direction: column; min-height: 0; border-top: 3px solid var(--stone2); }
+  .sbox h3 { font-size: 16px; padding: 10px 12px 4px; }
+  .sbody { overflow-y: auto; padding: 0 12px 10px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+  .sbox:first-child { flex: 0 1 auto; max-height: 40%; }
+  .chatbox { flex: 1; }
+  .chatbox .sbody { flex: 1; }
+  .sbox .foot { display: flex; gap: 6px; padding: 8px; background: var(--deep); border-radius: 0 0 6px 6px; }
+}
