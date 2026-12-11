@@ -1,0 +1,259 @@
+// «Шпион»: 3D-стол. Все сидят за круглым столом, камера со своего места, крутить мышью или пальцем.
+// Скины - свои, из простых форм (никаких чужих моделей): случайные на партию, у всех разные, у всех игроков одинаковые.
+// three.js грузится только здесь (динамически), 2D-режим его не трогает.
+let THREE = null;
+const SKINS = ['knight', 'cyborg', 'cat', 'wizard', 'pirate', 'astronaut', 'frog', 'detective', 'bear', 'viking', 'ghost'];
+export const SKIN_NAME = { knight: 'Рыцарь', cyborg: 'Киборг', cat: 'Кот', wizard: 'Маг', pirate: 'Пират', astronaut: 'Космонавт', frog: 'Лягух', detective: 'Сыщик', bear: 'Медведь', viking: 'Викинг', ghost: 'Призрак' };
+
+// одинаковая у всех раздача скинов: перемешивание от номера партии и кода комнаты
+export function skinsFor(ids, seedStr) {
+  let h = 2166136261; for (const c of seedStr) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
+  const s = SKINS.slice(); for (let i = s.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [s[i], s[j]] = [s[j], s[i]]; }
+  return Object.fromEntries(ids.map((id, i) => [id, s[i % s.length]]));
+}
+export function webglOk() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } }
+
+// ---------- детали ----------
+const M = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+function mesh(geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; }
+const box = (w, h, d, c, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), M(c), x, y, z);
+const ball = (r, c, x, y, z, seg = 10) => mesh(new THREE.SphereGeometry(r, seg, Math.max(6, seg - 3)), M(c), x, y, z);
+const cyl = (rt, rb, h, c, x, y, z, seg = 12) => mesh(new THREE.CylinderGeometry(rt, rb, h, seg), M(c), x, y, z);
+const cone = (r, h, c, x, y, z, seg = 12) => mesh(new THREE.ConeGeometry(r, h, seg), M(c), x, y, z);
+const eyes = (g, c, y, z, dx = 0.07, r = 0.028) => { g.add(ball(r, c, -dx, y, z, 8)); g.add(ball(r, c, dx, y, z, 8)); };
+
+// голова (центр в 0,0,0, смотрит в +z) и цвет одежды
+function head(kind) {
+  const g = new THREE.Group();
+  switch (kind) {
+    case 'knight': {
+      g.add(cyl(0.17, 0.17, 0.32, '#9aa3ad', 0, 0, 0));
+      g.add(ball(0.17, '#9aa3ad', 0, 0.16, 0));
+      g.add(box(0.26, 0.035, 0.05, '#2a2d33', 0, 0.03, 0.16));
+      g.add(box(0.03, 0.2, 0.05, '#7e8792', 0, -0.03, 0.17));
+      const pl = cone(0.06, 0.28, '#c8402f', 0, 0.42, -0.04, 8); pl.rotation.x = -0.4; g.add(pl);
+      return [g, '#5d6670'];
+    }
+    case 'cyborg': {
+      g.add(box(0.3, 0.32, 0.3, '#b8bec6', 0, 0, 0));
+      g.add(box(0.31, 0.12, 0.16, '#3b4048', 0.0, 0.03, 0.08));
+      g.add(box(0.08, 0.05, 0.02, '#e23b2e', 0.07, 0.04, 0.17));
+      g.add(ball(0.03, '#2a2d33', -0.08, 0.04, 0.165, 8));
+      g.add(cyl(0.01, 0.01, 0.18, '#3b4048', 0.1, 0.24, 0)); g.add(ball(0.025, '#e23b2e', 0.1, 0.34, 0, 8));
+      g.add(box(0.31, 0.06, 0.31, '#7d848e', 0, -0.13, 0));
+      return [g, '#4a525c'];
+    }
+    case 'cat': {
+      g.add(ball(0.19, '#e8913a', 0, 0, 0, 12));
+      for (const s of [-1, 1]) { const e = cone(0.07, 0.14, '#e8913a', s * 0.11, 0.19, 0, 4); e.rotation.z = -s * 0.3; g.add(e); g.add(cone(0.035, 0.08, '#f5c9a3', s * 0.11, 0.18, 0.025, 4)); }
+      g.add(ball(0.08, '#f8e7d2', 0, -0.06, 0.13, 10));
+      g.add(ball(0.022, '#d45b6e', 0, -0.03, 0.2, 6));
+      eyes(g, '#1d1d1d', 0.04, 0.16, 0.075, 0.03);
+      for (const s of [-1, 1]) for (const k of [0, 1]) { const w = box(0.14, 0.006, 0.006, '#fff', s * 0.13, -0.05 - k * 0.025, 0.15); w.rotation.z = s * (0.1 - k * 0.2); g.add(w); }
+      return [g, '#d9822f'];
+    }
+    case 'wizard': {
+      g.add(ball(0.16, '#f0c9a0', 0, 0, 0, 12)); eyes(g, '#26302f', 0.03, 0.15);
+      g.add(cone(0.13, 0.3, '#eeeeee', 0, -0.2, 0.06, 8));
+      g.add(cyl(0.27, 0.27, 0.02, '#3f3a8c', 0, 0.12, 0, 16));
+      const hat = cone(0.16, 0.42, '#3f3a8c', 0, 0.34, -0.02, 12); hat.rotation.x = -0.15; g.add(hat);
+      g.add(ball(0.03, '#e8c25a', 0.06, 0.3, 0.12, 6));
+      return [g, '#3f3a8c'];
+    }
+    case 'pirate': {
+      g.add(ball(0.16, '#d9a77d', 0, 0, 0, 12)); g.add(ball(0.025, '#26302f', -0.06, 0.03, 0.15, 8));
+      g.add(cyl(0.05, 0.05, 0.015, '#111', 0.06, 0.03, 0.15)); g.children.at(-1).rotation.x = Math.PI / 2;
+      g.add(box(0.3, 0.012, 0.012, '#111', 0, 0.07, 0.13));
+      g.add(box(0.14, 0.05, 0.04, '#5b3a1e', 0, -0.1, 0.14));
+      g.add(cyl(0.2, 0.22, 0.1, '#1f1f24', 0, 0.16, 0, 14)); g.add(box(0.48, 0.04, 0.26, '#1f1f24', 0, 0.12, 0));
+      g.add(box(0.08, 0.05, 0.01, '#f2efe6', 0, 0.18, 0.2));
+      return [g, '#8c2f2a'];
+    }
+    case 'astronaut': {
+      g.add(ball(0.21, '#f2f2f2', 0, 0, 0, 14));
+      const v = ball(0.15, '#2b3d5c', 0, 0.01, 0.09, 12); v.scale.set(1.1, 0.8, 0.8); g.add(v);
+      g.add(ball(0.03, '#8fb3e0', -0.05, 0.05, 0.2, 6));
+      g.add(cyl(0.2, 0.2, 0.05, '#c9ccd2', 0, -0.18, 0, 14));
+      return [g, '#e9e9e9'];
+    }
+    case 'frog': {
+      const h = ball(0.2, '#5fae4a', 0, 0, 0, 12); h.scale.set(1.15, 0.8, 1); g.add(h);
+      for (const s of [-1, 1]) { g.add(ball(0.07, '#5fae4a', s * 0.1, 0.14, 0.06, 10)); g.add(ball(0.04, '#f6f3ea', s * 0.1, 0.16, 0.11, 8)); g.add(ball(0.022, '#111', s * 0.1, 0.165, 0.145, 6)); }
+      g.add(box(0.22, 0.015, 0.02, '#2f5d27', 0, -0.05, 0.19));
+      return [g, '#3f7a33'];
+    }
+    case 'detective': {
+      g.add(ball(0.16, '#e7b893', 0, 0, 0, 12)); eyes(g, '#26302f', 0.02, 0.15);
+      g.add(box(0.12, 0.02, 0.02, '#3a2a1e', 0, -0.06, 0.15));
+      g.add(cyl(0.3, 0.3, 0.02, '#4b3f33', 0, 0.12, 0, 16)); g.add(cyl(0.15, 0.17, 0.13, '#4b3f33', 0, 0.19, 0, 14)); g.add(cyl(0.172, 0.172, 0.03, '#1f1f24', 0, 0.15, 0, 14));
+      const pipe = cyl(0.015, 0.015, 0.12, '#3a2a1e', 0.06, -0.08, 0.2); pipe.rotation.x = Math.PI / 2; g.add(pipe); g.add(cyl(0.03, 0.025, 0.05, '#3a2a1e', 0.06, -0.06, 0.26));
+      return [g, '#6b5a43'];
+    }
+    case 'bear': {
+      g.add(ball(0.19, '#7a5232', 0, 0, 0, 12));
+      for (const s of [-1, 1]) g.add(ball(0.065, '#7a5232', s * 0.14, 0.15, 0, 8));
+      g.add(ball(0.08, '#c49a6c', 0, -0.05, 0.14, 10)); g.add(ball(0.03, '#1d1d1d', 0, -0.02, 0.21, 6));
+      eyes(g, '#1d1d1d', 0.05, 0.16);
+      return [g, '#5f4026'];
+    }
+    case 'viking': {
+      g.add(ball(0.16, '#e9c09c', 0, 0, 0, 12)); eyes(g, '#26302f', 0.03, 0.15);
+      g.add(cone(0.16, 0.3, '#c46a2a', 0, -0.17, 0.07, 8)); g.children.at(-1).rotation.x = Math.PI;
+      g.add(ball(0.17, '#8d95a2', 0, 0.06, -0.01, 12)); g.children.at(-1).scale.set(1, 0.75, 1);
+      for (const s of [-1, 1]) { const hn = cone(0.04, 0.2, '#efe6d2', s * 0.2, 0.15, 0, 8); hn.rotation.z = -s * 0.9; g.add(hn); }
+      return [g, '#7a4a2a'];
+    }
+    default: { // ghost
+      const h = ball(0.2, '#eef1f4', 0, 0, 0, 12); h.scale.set(1, 1.1, 1); g.add(h);
+      eyes(g, '#26302f', 0.04, 0.17, 0.07, 0.035); g.add(ball(0.035, '#26302f', 0, -0.06, 0.18, 8));
+      return [g, '#dfe4ea'];
+    }
+  }
+}
+
+function label(text, color) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+  const x = c.getContext('2d');
+  x.font = '700 44px "PT Sans Narrow", "Arial Narrow", sans-serif';
+  const w = Math.min(500, x.measureText(text).width + 56);
+  x.fillStyle = 'rgba(16,26,21,.85)'; x.beginPath(); x.roundRect((512 - w) / 2, 14, w, 68, 34); x.fill();
+  x.fillStyle = color; x.beginPath(); x.arc((512 - w) / 2 + 30, 48, 11, 0, 7); x.fill();
+  x.fillStyle = '#f2efe6'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText(text, (512 - w) / 2 + 50, 50, w - 62);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.scale.set(1.15, 0.22, 1); s.renderOrder = 10; return s;
+}
+
+// ---------- сцена ----------
+export async function create(host) {
+  if (!THREE) THREE = await import('/vendor/three.min.js');
+  const renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio < 2, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const canvas = renderer.domElement; canvas.className = 't3d';
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#14201a'); scene.fog = new THREE.Fog('#14201a', 6, 13);
+  const cam = new THREE.PerspectiveCamera(62, 1, 0.05, 40);
+  scene.add(new THREE.HemisphereLight('#f4e8cf', '#1b2a22', 1.4));
+  const lamp = new THREE.PointLight('#ffe2a8', 22, 9, 1.6); lamp.position.set(0, 2.6, 0); scene.add(lamp);
+  // стол, пол, лампа
+  const R = 1.25;
+  scene.add(cyl(R, R, 0.08, '#2f5a43', 0, 0.78, 0, 48));
+  scene.add(cyl(R + 0.06, R + 0.06, 0.06, '#4a3424', 0, 0.74, 0, 48));
+  scene.add(cyl(0.16, 0.3, 0.74, '#3b2a1d', 0, 0.37, 0, 16));
+  scene.add(mesh(new THREE.CircleGeometry(9, 40).rotateX(-Math.PI / 2), M('#1e2b23'), 0, 0, 0));
+  scene.add(cone(0.42, 0.28, '#d9a521', 0, 2.25, 0, 20)); scene.add(cyl(0.008, 0.008, 1.2, '#222', 0, 2.95, 0, 4));
+  // папка с делом посередине
+  const folder = box(0.5, 0.02, 0.36, '#c9b27a', 0, 0.83, 0); folder.rotation.y = 0.4; scene.add(folder);
+  const stamp = box(0.18, 0.022, 0.06, '#b8322a', 0.05, 0.835, 0.03); stamp.rotation.y = 0.4; scene.add(stamp);
+
+  const seats = new Map(); // id -> {g, head, lbl, skin, ang}
+  let me = null, yaw = 0, pitch = -0.12, ids = [], disposed = false, raf = 0, onTap = null;
+  const target = new THREE.Vector3();
+
+  function seatPos(i, n) { const a = (i / n) * Math.PI * 2; return [a, Math.sin(a) * (R + 0.42), Math.cos(a) * (R + 0.42)]; }
+  function build(players, skins, meId) {
+    for (const s of seats.values()) scene.remove(s.g);
+    seats.clear(); ids = players.map((p) => p.id); me = meId;
+    const n = players.length, mi = Math.max(0, ids.indexOf(meId));
+    players.forEach((p, i) => {
+      const [a, x, z] = seatPos((i - mi + n) % n, n);
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = a + Math.PI; // лицом к центру
+      // стул
+      g.add(box(0.5, 0.06, 0.46, '#3b2a1d', 0, 0.5, 0.05));
+      g.add(box(0.5, 0.7, 0.06, '#3b2a1d', 0, 0.85, -0.2));
+      for (const [sx, sz] of [[-0.21, -0.15], [0.21, -0.15], [-0.21, 0.24], [0.21, 0.24]]) g.add(box(0.05, 0.5, 0.05, '#2c1f15', sx, 0.25, sz));
+      const isMe = p.id === meId;
+      const skin = skins[p.id], [h, cloth] = head(skin);
+      if (!isMe) {
+        const body = cyl(0.2, 0.26, 0.55, cloth, 0, 0.82, 0.02, 12); g.add(body);
+        for (const s of [-1, 1]) { const arm = cyl(0.06, 0.06, 0.42, cloth, s * 0.24, 0.9, 0.22, 8); arm.rotation.x = 1.25; g.add(arm); g.add(ball(0.065, '#e0b48c', s * 0.2, 0.85, 0.42, 8)); }
+        h.position.set(0, 1.3, 0.02); g.add(h);
+      }
+      const lbl = label(p.name, p.color); lbl.position.set(0, isMe ? 0 : 1.78, 0); lbl.visible = !isMe; g.add(lbl);
+      scene.add(g);
+      seats.set(p.id, { g, head: isMe ? null : h, lbl, skin, a, name: p.name, color: p.color, out: false });
+    });
+    const s = seats.get(meId) || [...seats.values()][0];
+    if (s) { cam.position.set(s.g.position.x * 1.02, 1.32, s.g.position.z * 1.02); }
+    yaw = 0; pitch = -0.12;
+  }
+  function look() {
+    const s = seats.get(me); const base = s ? s.a + Math.PI : 0;
+    const y = base + yaw;
+    target.set(cam.position.x + Math.sin(y) * Math.cos(pitch), cam.position.y + Math.sin(pitch), cam.position.z + Math.cos(y) * Math.cos(pitch));
+    cam.lookAt(target);
+  }
+  let focus = null, asker = null, tgt = null;
+  function state(o) {
+    asker = o.asker; tgt = o.target; focus = o.focus || null;
+    for (const [id, s] of seats) {
+      const out = !!o.out?.[id];
+      if (out !== s.out) { s.out = out; if (s.head) s.g.traverse((m) => { if (m.material && m !== s.lbl) { m.material = m.material.clone(); m.material.color.lerp(new THREE.Color('#3a4440'), 0.6); } }); }
+      const tag = id === asker ? 'спрашивает' : id === tgt ? 'отвечает' : '';
+      const key = s.name + '|' + tag + '|' + out;
+      if (s.lk !== key) { s.lk = key; const nl = label(out ? `${s.name} · выбыл` : tag ? `${s.name} · ${tag}` : s.name, out ? '#6b736e' : id === asker ? '#f2c230' : id === tgt ? '#5fb87a' : s.color); nl.position.copy(s.lbl.position); nl.visible = s.lbl.visible; s.g.remove(s.lbl); s.lbl = nl; s.g.add(nl); }
+    }
+  }
+  // головы поворачиваются к тому, кто говорит
+  const tmp = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
+  function heads(dt) {
+    const speaker = tgt || asker;
+    for (const [id, s] of seats) {
+      if (!s.head) continue;
+      let to = id === asker && tgt ? seats.get(tgt) : id === tgt && asker ? seats.get(asker) : speaker && speaker !== id ? seats.get(speaker) : null;
+      const wp = new THREE.Vector3(); s.head.getWorldPosition(wp);
+      if (to) { if (to.head) to.head.getWorldPosition(tmp); else tmp.copy(cam.position); } else tmp.set(0, 0.9, 0);
+      const lp = s.g.worldToLocal(tmp.clone()), hp = s.head.position;
+      let ang = Math.atan2(lp.x - hp.x, lp.z - hp.z); ang = Math.max(-1.3, Math.min(1.3, ang));
+      s.head.rotation.y += (ang - s.head.rotation.y) * Math.min(1, dt * 5);
+      const tilt = s.out ? 0.5 : 0; s.head.rotation.x += (tilt - s.head.rotation.x) * Math.min(1, dt * 4);
+    }
+  }
+  // управление: тянуть - оглядываться, тап по игроку - onTap(id)
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+  let drag = null;
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw, pitch, moved: false }; try { canvas.setPointerCapture(e.pointerId); } catch {} });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 6) drag.moved = true;
+    const k = 2.6 / Math.max(300, canvas.clientWidth);
+    yaw = Math.max(-1.9, Math.min(1.9, drag.yaw + dx * k)); pitch = Math.max(-0.75, Math.min(0.35, drag.pitch + dy * k));
+  });
+  const up = (e) => {
+    if (drag && !drag.moved && onTap) {
+      const r = canvas.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(v2, cam);
+      const hit = ray.intersectObjects([...seats.values()].map((s) => s.g), true)[0];
+      if (hit) for (const [id, s] of seats) { let o = hit.object; while (o && o !== s.g) o = o.parent; if (o === s.g && id !== me) { onTap(id); break; } }
+    }
+    drag = null;
+  };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', () => (drag = null));
+  canvas.addEventListener('dblclick', () => { yaw = 0; pitch = -0.12; });
+  // повернуть взгляд к игроку (когда он спрашивает тебя и т.п.)
+  function turnTo(id) {
+    const s = seats.get(id), mys = seats.get(me); if (!s || !mys) return;
+    const d = s.g.position.clone().sub(cam.position); const want = Math.atan2(d.x, d.z) - (mys.a + Math.PI);
+    yaw = Math.max(-1.9, Math.min(1.9, Math.atan2(Math.sin(want), Math.cos(want)))); pitch = -0.1;
+  }
+  let w0 = 0, h0 = 0, last = performance.now();
+  function frame(t) {
+    if (disposed) return;
+    raf = requestAnimationFrame(frame);
+    if (!canvas.isConnected || document.hidden) return;
+    const w = canvas.parentElement?.clientWidth || 0, h = canvas.parentElement?.clientHeight || 0;
+    if (!w || !h) return;
+    if (w !== w0 || h !== h0) { w0 = w; h0 = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 78 : 62; cam.updateProjectionMatrix(); }
+    const dt = Math.min(0.1, (t - last) / 1000); last = t;
+    heads(dt); look(); renderer.render(scene, cam);
+  }
+  raf = requestAnimationFrame(frame);
+  return {
+    canvas, build, state, turnTo,
+    set onTap(f) { onTap = f; },
+    key: '',
+    destroy() { disposed = true; cancelAnimationFrame(raf); renderer.dispose(); canvas.remove(); },
+  };
+}

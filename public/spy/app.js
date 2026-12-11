@@ -2,6 +2,7 @@ import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFrie
 import { keepAlive, getJSON } from '../shared/net.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { THEMES, THEME_ORDER } from './words.js';
+import { skinsFor, webglOk, SKIN_NAME } from './table3d.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -321,13 +322,47 @@ function wordsPanelHTML() {
   const guess = g.spy && ['ask', 'answer', 'call'].includes(g.phase) && !iAmOut();
   return `<div class="panel wordsp"><div class="ph">${guess ? 'Угадать слово' : 'Слова'} <span class="muted">· ${g.list.length}</span></div>${wordsHTML()}</div>`;
 }
+// 3D-стол: включён по умолчанию, если есть WebGL; «2D» - лёгкий режим для слабых телефонов
+const want3d = () => ls.get('spy_3d', '1') === '1' && webglOk();
+let T3 = null, T3busy = false;
+function t3sync() {
+  const g = S.g, host = document.getElementById('t3'); if (!host || !want3d()) return;
+  if (!T3) {
+    if (T3busy) return; T3busy = true;
+    import('./table3d.js').then((m) => m.create()).then((t) => { T3 = t; T3busy = false; t3sync(); })
+      .catch(() => { T3busy = false; ls.set('spy_3d', '0'); toast('3D не запустился, включён простой вид', true); renderGame(); });
+    return;
+  }
+  if (T3.canvas.parentElement !== host) host.prepend(T3.canvas);
+  const key = g.gameNo + '|' + g.players.map((p) => p.id + p.name).join(',') + '|' + g.meId;
+  if (T3.key !== key) { T3.key = key; T3.build(g.players.map((p) => ({ id: p.id, name: p.name, color: pcolor(p.id) })), skinsFor(g.players.map((p) => p.id), S.code + ':' + g.gameNo), g.meId); }
+  T3.state({ asker: live() ? g.asker : null, target: g.phase === 'answer' ? g.target : null, out: g.out });
+  T3.onTap = t3tap;
+  const turn = g.phase === 'answer' && g.target === g.meId ? g.asker : g.phase === 'last' ? g.lastSpy : null;
+  const tk = [g.phase, g.circle, g.asker, g.target].join('|');
+  if (turn && T3.turned !== tk) { T3.turned = tk; T3.turnTo(turn); }
+}
+function t3tap(id) {
+  const g = S.g; if (isOut(id) || iAmOut()) return;
+  if (g.phase === 'ask' && g.asker === g.meId) {
+    const b = document.querySelector(`.bottom [data-t="${id}"]`); if (b) b.click(); else toast('Его сейчас нельзя', true);
+  } else if (g.phase === 'vote' && g.myVote === undefined) {
+    const b = document.querySelector(`.bottom [data-v="${id}"]`); if (b) b.click();
+  }
+}
+const q3 = (id) => document.getElementById(id);
+function t3HTML() {
+  const g = S.g, sk = skinsFor(g.players.map((p) => p.id), S.code + ':' + g.gameNo)[g.meId];
+  const hint = g.phase === 'ask' && g.asker === g.meId ? 'нажми на игрока, чтобы спросить' : g.phase === 'vote' && g.myVote === undefined && !iAmOut() ? 'нажми на игрока, чтобы голосовать' : 'тяни, чтобы оглядеться';
+  return `<div class="t3" id="t3"><div class="t3i">Ты: ${SKIN_NAME[sk] || ''} · ${hint}</div></div>`;
+}
 function renderGame() {
-  const g = S.g, [bn, hot] = bannerHTML(), wide = isWide(); wasWide = wide;
+  const g = S.g, [bn, hot] = bannerHTML(), wide = isWide(), d3 = want3d(); wasWide = wide;
   const fs = document.getElementById('main'), keep = fs ? fs.scrollHeight - fs.scrollTop - fs.clientHeight < 40 : true;
   const spyBtn = g.spy && live() && !iAmOut();
   const top = `<div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Шпион</span>${live() ? `<span class="badge">круг ${g.circle}</span>` : ''}<div class="grow"></div>
-      ${amHost() && g.settings.testMode ? '<button class="sm" id="botb">Боты</button>' : ''}${wide ? '' : `<button class="sm ${spyBtn ? 'pri' : ''}" id="wordsb">${spyBtn ? 'Угадать' : 'Слова'}</button>${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}`}<button class="sm" id="rulb">${wide ? 'Правила' : '?'}</button></div>`;
-  const center = `<div class="banner ${hot ? 'mine' : ''}">${bn}</div>
+      ${webglOk() ? `<button class="sm" id="v3b" title="3D-стол или простой вид">${d3 ? '2D' : '3D'}</button>` : ''}${amHost() && g.settings.testMode ? '<button class="sm" id="botb">Боты</button>' : ''}${wide ? '' : `<button class="sm ${spyBtn ? 'pri' : ''}" id="wordsb">${spyBtn ? 'Угадать' : 'Слова'}</button>${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}`}<button class="sm" id="rulb">${wide ? 'Правила' : '?'}</button></div>`;
+  const center = `<div class="banner ${hot ? 'mine' : ''}">${bn}</div>${d3 && g.phase !== 'end' ? t3HTML() : ''}
     <div class="main" id="main">${secretHTML()}${feedHTML()}</div>
     <div class="bottom">${bottomHTML()}</div>`;
   $app.innerHTML = wide
@@ -337,9 +372,11 @@ function renderGame() {
       <aside class="side right">${wordsPanelHTML()}
         ${chatOn() ? `<div class="panel chatp"><div class="ph">Чат</div><div class="msgs" id="pmsgs">${chatHTML(g.chat) || '<span class="muted">Пусто</span>'}</div><div class="row"><input id="ci" maxlength="200" placeholder="Сообщение"><button id="cs">➤</button></div></div>` : ''}</aside>
       </div>${S.drawer ? drawerHTML() : ''}</div>`
-    : `<div class="game">${top}<div class="players">${playersHTML()}</div>${center}${S.drawer ? drawerHTML() : ''}</div>`;
+    : `<div class="game ${d3 ? 'd3' : ''}">${top}<div class="players">${playersHTML()}</div>${center}${S.drawer ? drawerHTML() : ''}</div>`;
   const m = document.getElementById('main'); if (keep) m.scrollTop = m.scrollHeight;
   bindGame();
+  if (d3) t3sync();
+  if (q3('v3b')) q3('v3b').onclick = () => { ls.set('spy_3d', d3 ? '0' : '1'); renderGame(); };
   if (wide) {
     if (!S.drawer) bindChat();
     const pm = document.getElementById('pmsgs'); if (pm) { pm.scrollTop = pm.scrollHeight; S.seenChat = Date.now() + S.off; }
