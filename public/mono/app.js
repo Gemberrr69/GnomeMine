@@ -147,10 +147,12 @@ function onMsg(m) {
   S.g = m;
   entered('mono', S.code);
   if (m.phase === 'end' && prev && prev.phase !== 'end' && m.players?.some((p) => p.id === m.meId)) played('mono', m.winner === m.meId);
-  if (m.phase === 'lobby') { S.endShown = false; keepTyping(renderLobby); return; }
+  if (m.phase === 'lobby') { S.endShown = false; q('#chatdlg')?.closest('.ov')?.remove(); keepTyping(renderLobby); return; }
+  if (!prev || prev.phase === 'lobby') S.seenChat = lastChatTs();
   if (prev?.phase !== m.phase) { S.pend = null; S.seenLog = 0; }
   announce(prev);
   keepTyping(renderGame);
+  updChat();
   if (m.phase === 'end' && !S.endShown) { S.endShown = true; setTimeout(showEnd, 900); }
 }
 function goHome() {
@@ -309,7 +311,7 @@ function renderGame() {
   } else acts = `<div class="me-card">${portraitSvg(my.identity)}<div>Ты: <b>${esc(sname(my.identity))}</b><small>Выбери подозреваемого или стрелку сдвига</small></div></div>`;
 
   $app.innerHTML = `<div class="game">
-    <div class="top"><button class="ib" id="exit" aria-label="Выйти">←</button><span class="nm">${esc(g.room.name)}</span><button class="ib" id="log" aria-label="Журнал">≡</button><button class="ib" id="help" aria-label="Правила">?</button></div>
+    <div class="top"><button class="ib" id="exit" aria-label="Выйти">←</button><span class="nm">${esc(g.room.name)}</span><button class="ib wide" id="chatb" aria-label="Чат">${chatLabel()}</button><button class="ib" id="log" aria-label="Журнал">≡</button><button class="ib" id="help" aria-label="Правила">?</button></div>
     <div class="ppl">${g.players.map((p, i) => `<div class="pc ${i === g.turn && g.phase === 'playing' ? 'turn' : ''} ${p.online ? '' : 'off'}">${pAv(p.name, g.acc?.[p.id], 20, { pid: p.id, cls: 'mr' })}${esc(p.name)}${p.id === g.meId ? ' (ты)' : ''}<div class="k">${'●'.repeat(p.kills)}${'○'.repeat(Math.max(0, g.killsToWin - p.kills))}</div></div>`).join('')}</div>
     <div class="status ${myTurn ? 'mine' : ''}">${status}</div>
     <div class="field" id="field"><div class="board" id="board">${cells.join('')}</div></div>
@@ -320,6 +322,7 @@ function renderGame() {
   q('#exit').onclick = () => { if (g.phase !== 'playing' || confirm('Выйти из партии? Вернуться можно по той же ссылке.')) { send({ type: 'leave' }); goHome(); } };
   q('#help').onclick = () => dialog(`<h2>Правила</h2>${RULES}<button class="btn solid" data-close>Понятно</button>`);
   q('#log').onclick = showLog;
+  q('#chatb').onclick = showChat;
   if (q('#res')) q('#res').onclick = showEnd;
   if (myTurn) {
     document.querySelectorAll('.arr').forEach((b) => b.onclick = () => {
@@ -359,6 +362,22 @@ function dialog(html) {
   ov.onclick = (e) => { if (e.target === ov || e.target.hasAttribute('data-close')) ov.remove(); };
   document.body.appendChild(ov);
   return ov;
+}
+// чат во время партии: окно поверх поля, непрочитанные на кнопке
+const lastChatTs = () => Math.max(0, ...(S.g?.chat || []).map((c) => c.ts || 0));
+function chatLabel() { const n = (S.g?.chat || []).filter((c) => !c.sys && c.ts > (S.seenChat || 0) && c.pid !== S.g.meId).length; return n > 0 && !q('#chatdlg') ? `Чат ${n}` : 'Чат'; }
+function showChat() {
+  dialog(`<h2>Чат</h2><div class="chat big" id="chat">${chatHtml()}</div>
+    <div class="row" id="chatdlg"><input class="in" id="ci" maxlength="200" placeholder="Сообщение"><button class="btn solid" id="cs" style="flex:0 0 auto">→</button></div>
+    <button class="btn solid" data-close>Закрыть</button>`);
+  S.seenChat = lastChatTs();
+  const b = q('#chatb'); if (b) b.textContent = 'Чат';
+  bindChat();
+}
+function updChat() {
+  const ch = q('#chatdlg') && q('#chat');
+  if (ch) { const end = ch.scrollTop + ch.clientHeight >= ch.scrollHeight - 30; ch.innerHTML = chatHtml(); if (end) ch.scrollTop = ch.scrollHeight; S.seenChat = lastChatTs(); }
+  const b = q('#chatb'); if (b) b.textContent = chatLabel();
 }
 function showLog() {
   const items = (S.g.log || []).filter((e) => ['shift', 'ask', 'kill', 'pass'].includes(e.type)).slice(-40).reverse();

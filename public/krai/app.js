@@ -556,7 +556,7 @@ function bindSheet() {
 // ---------- боковая панель ----------
 function drawerHTML() {
   const g = S.g, d = S.drawer;
-  const tabs = [(chatOn() ? [['chat', 'Чат']] : []), ['rules', 'Правила']];
+  const tabs = [...(chatOn() ? [['chat', 'Чат']] : []), ['rules', 'Правила']];
   const body = d === 'rules' ? RULES + `<div class="hint" style="margin-top:8px">Банк: ${RES.map((r) => `${RES_NAME[r].toLowerCase()} ${g.bank[r]}`).join(', ')}. Карт развития в колоде: ${g.deckLeft}.</div>`
     : chatHTML(g.chat) || '<span class="muted">Пусто</span>';
   return `<div class="drawer" id="dr"><div class="in"><div class="tabs">${tabs.map(([k, n]) => `<button class="sm ${d === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}<div class="grow"></div><button class="sm" id="dc">✕</button></div>
