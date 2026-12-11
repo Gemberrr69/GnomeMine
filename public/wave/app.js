@@ -263,7 +263,7 @@ function renderLobby() {
   }
   bindChat(); const ms = q('msgs'); if (ms) ms.scrollTop = ms.scrollHeight;
 }
-function bindChat() { const ci = document.getElementById('ci'); if (!ci) return; const go = () => { const t = ci.value.trim(); if (t) { send({ type: 'chat', text: t }); ci.value = ''; } }; const cs = document.getElementById('cs'); cs.onclick = go; cs.onpointerdown = (e) => e.preventDefault(); ci.enterKeyHint = 'send'; ci.onkeydown = (e) => e.key === 'Enter' && go(); }
+function bindChat() { const ci = document.getElementById('ci'); if (!ci) return; const go = () => { const t = ci.value.trim(); if (t) { send({ type: 'chat', text: t }); ci.value = ''; } }; const cs = document.getElementById('cs'); cs.onclick = go; cs.onpointerdown = (e) => e.preventDefault(); ci.enterKeyHint = 'send'; ci.onkeydown = (e) => { if (e.key === 'Enter') go(); }; }
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Скопировано'); } catch { modal(`<div class="bd col"><input value="${esc(t)}" readonly><button class="pri" id="ok">OK</button></div>`, (r, c) => (r.querySelector('#ok').onclick = c)); } }
 function leave() {
   const go = () => { send({ type: 'leave' }); S.fatal = true; S.view = 'home'; try { S.ws.close(); } catch {} history.replaceState(null, '', '/wave'); renderHome(); };
@@ -369,7 +369,7 @@ function bindGame() {
   if (q('botb')) q('botb').onclick = () => { S.drawer = 'bots'; renderGame(); };
   document.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => send({ type: 'pick', idx: +b.dataset.pick })));
   if (q('cgo')) q('cgo').onclick = () => { const l = q('cl').value.trim(), r = q('cr').value.trim(); if (!l || !r) return toast('Впиши оба края', true); send({ type: 'pick', left: l, right: r }); };
-  if (q('clin')) { q('clin').oninput = () => (S.draft = q('clin').value); q('clin').onkeydown = (e) => e.key === 'Enter' && q('clgo').click(); }
+  if (q('clin')) { q('clin').oninput = () => (S.draft = q('clin').value); q('clin').onkeydown = (e) => { if (e.key === 'Enter') q('clgo').click(); }; }
   if (q('clgo')) q('clgo').onclick = () => send({ type: 'clue', text: q('clin').value.trim() });
   if (g.phase === 'guess' && !amLeader() && !isOut(g.meId)) bindDial((v) => sendMove(v, false), (v) => { sendMove(v, true); render(); });
   if (q('rdy')) q('rdy').onclick = () => send({ type: 'ready' });

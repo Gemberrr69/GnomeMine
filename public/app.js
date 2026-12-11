@@ -402,7 +402,7 @@ function askPassword(code, then) {
     <div class="btn-row"><button id="mc" class="btn ghost">Назад</button><button class="btn lamp" id="mok">Войти</button></div>`, (root, close) => {
     const i = root.querySelector('#mp'); i.focus();
     const ok = () => { close(); then(i.value); };
-    root.querySelector('#mok').onclick = ok; i.onkeydown = (e) => e.key === 'Enter' && ok();
+    root.querySelector('#mok').onclick = ok; i.onkeydown = (e) => { if (e.key === 'Enter') ok(); };
     root.querySelector('#mc').onclick = () => { close(); if (S.view !== 'home') { history.replaceState(null, '', '/mine'); renderHome(); } };
   }, 'narrow sticky');
 }
@@ -685,7 +685,7 @@ function renderLobby() {
   if (addb) {
     const bn = document.getElementById('bn');
     const add = () => { send({ type: 'addBot', name: bn.value.trim() || undefined }); bn.value = ''; };
-    addb.onclick = add; bn.onkeydown = (e) => e.key === 'Enter' && add();
+    addb.onclick = add; bn.onkeydown = (e) => { if (e.key === 'Enter') add(); };
   }
   const ab = document.getElementById('allbot'); if (ab) ab.onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'bot' });
   const am = document.getElementById('allme'); if (am) am.onclick = () => send({ type: 'botCtrl', id: 'all', ctrl: 'host' });
@@ -709,7 +709,7 @@ function bindChatInput() {
   if (!ci) return;
   const go = () => { const t = ci.value.trim(); if (!t) return; send({ type: 'chat', text: t }); ci.value = ''; };
   { const cs = document.getElementById('cs'); cs.onclick = go; cs.onpointerdown = (e) => e.preventDefault(); ci.enterKeyHint = 'send'; }
-  ci.onkeydown = (e) => e.key === 'Enter' && go();
+  ci.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 
 async function copy(text) {
@@ -738,7 +738,7 @@ function renameBot(id) {
     const i = root.querySelector('#rn2');
     const ok = () => { const v = i.value.trim(); if (v) send({ type: 'botName', id, name: v }); close(); };
     root.querySelector('#ay').onclick = ok; root.querySelector('#an').onclick = close;
-    i.onkeydown = (e) => e.key === 'Enter' && ok();
+    i.onkeydown = (e) => { if (e.key === 'Enter') ok(); };
   }, 'narrow');
 }
 function showDeepInfo() {

@@ -125,7 +125,7 @@ function inspect(strokes, caption, pid = null) {
   modal(`<div class="bd col"><div class="row"><b class="grow">${esc(caption || '')}</b><button class="sm ghost" id="x">✕</button></div><div class="paper"><canvas width="${W}" height="${H}" id="big"></canvas></div><button id="sv">Сохранить картинку</button></div>`, (r, c) => {
     renderInto(r.querySelector('#big'), strokes);
     const close = () => { S.zoomId = null; c(); };
-    r.querySelector('#x').onclick = close; r.querySelector('.ov').onclick = (e) => e.target.classList.contains('ov') && close();
+    r.querySelector('#x').onclick = close; r.querySelector('.ov').onclick = (e) => { if (e.target.classList.contains('ov')) close(); };
     r.querySelector('#sv').onclick = () => pngOf(pid && S.g?.drawings?.[pid] || strokes, caption);
   }, 'wide');
 }
@@ -547,7 +547,7 @@ function kickDialog(id) {
 function bindChat() {
   const ci = document.getElementById('ci'); if (!ci) return;
   const go = () => { const t = ci.value.trim(); if (t) { send({ type: 'chat', text: t }); ci.value = ''; } };
-  { const cs = document.getElementById('cs'); cs.onclick = go; cs.onpointerdown = (e) => e.preventDefault(); ci.enterKeyHint = 'send'; } ci.onkeydown = (e) => e.key === 'Enter' && go();
+  { const cs = document.getElementById('cs'); cs.onclick = go; cs.onpointerdown = (e) => e.preventDefault(); ci.enterKeyHint = 'send'; } ci.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Скопировано'); } catch { modal(`<div class="bd col"><input value="${esc(t)}" readonly><button class="pri" id="ok">OK</button></div>`, (r, c) => (r.querySelector('#ok').onclick = c)); } }
 function leave() {
@@ -966,7 +966,7 @@ function bindGame() {
   document.querySelectorAll('[data-sus]').forEach((b) => (b.onclick = () => send({ type: 'suspect', target: g.suspect === b.dataset.sus ? null : b.dataset.sus })));
   document.querySelectorAll('[data-kp]').forEach((b) => (b.onclick = () => { S.killSel = b.dataset.kp; send({ type: 'killPick', target: b.dataset.kp }); renderGame(); }));
   if (q('killgo')) q('killgo').onclick = () => { const t = S.killSel ?? g.picks?.[g.meId]; if (t) ask(`${g.settings.mode === 'infect' ? 'Заразить' : 'Выбить'} ${pname(t)}?`, () => send({ type: 'kill', target: t })); };
-  if (q('gsend')) { const go = () => send({ type: 'guess', text: q('gs').value }); q('gsend').onclick = go; q('gs').onkeydown = (e) => e.key === 'Enter' && go(); }
+  if (q('gsend')) { const go = () => send({ type: 'guess', text: q('gs').value }); q('gsend').onclick = go; q('gs').onkeydown = (e) => { if (e.key === 'Enter') go(); }; }
   if (ending(g.phase)) bindEnding();
   if (S.drawer) bindDrawer();
 }
