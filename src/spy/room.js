@@ -37,7 +37,7 @@ export class SpyRoom extends DurableObject {
       if (this.st) return new Response('exists', { status: 409 });
       const b = await req.json();
       this.st = {
-        code: b.code, name: clean(b.name, 30) || 'Шпион', isPublic: !!b.isPublic,
+        code: b.code, name: clean(b.name, 30) || 'Шпион', isPublic: !!b.isPublic, d3: !!b.d3,
         pwHash: b.password ? await hashPw(b.code, b.password) : null, inviteKey: rid() + rid(),
         maxPlayers: Math.min(MAXP, Math.max(3, b.maxPlayers | 0 || MAXP)), hostId: null, phase: 'lobby', players: [],
         log: [], chat: [], emptySince: Date.now(), settings: defaultSettings(), banned: [],
@@ -237,6 +237,7 @@ export class SpyRoom extends DurableObject {
         break;
       }
       case 'skin': { // выбор скина для 3D-стола, только в лобби, у всех разные
+        if (!s.d3) break;
         if (s.phase !== 'lobby') { err = 'Скин выбирают в лобби'; break; }
         const k = String(msg.skin || '');
         if (!SKIN_IDS.includes(k)) { err = 'Нет такого скина'; break; }

@@ -51,7 +51,7 @@ export async function saveMedia(slot, blob) {
 export const mediaUrl = (p, slot, v) => `/api/media/${p.id}/${slot}?v=${v}`;
 export async function refresh() {
   if (!token()) return null;
-  try { const p = await api('/api/me'); const old = profile(); if (!old || old.nick !== p.nick || old.av !== p.av) store(p); else ls.set(PK, JSON.stringify(p)); return p; }
+  try { const p = await api('/api/me'); const old = profile(); if (!old || old.nick !== p.nick || old.av !== p.av || !!old.admin !== !!p.admin) store(p); else ls.set(PK, JSON.stringify(p)); return p; }
   catch { return profile(); }
 }
 

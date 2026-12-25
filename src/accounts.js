@@ -78,6 +78,8 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a TEXT, b TEXT, ok INTEGER, at INTEGER, PRIMARY KEY (a, b))`);
     // комнаты «только для друзей»: друзья видят их в списке вместе с ключом приглашения
     this.sql.exec(`CREATE TABLE IF NOT EXISTS frooms (uid TEXT, game TEXT, code TEXT, invite TEXT, name TEXT, at INTEGER, PRIMARY KEY (uid, game, code))`);
+    // права администратора (выдаёт tools/set_admin.mjs, с сайта получить нельзя)
+    if (!this.sql.exec(`PRAGMA table_info(users)`).toArray().some((c) => c.name === 'admin')) this.sql.exec(`ALTER TABLE users ADD COLUMN admin INTEGER DEFAULT 0`);
     this.fails = new Map(); // логин -> {n, until}
     this.regs = [];
   }
@@ -86,7 +88,7 @@ export class Accounts extends DurableObject {
     const media = this.sql.exec('SELECT slot, v FROM media WHERE uid = ?', u.id).toArray();
     const bg = media.find((m) => m.slot === 'bg'), banner = media.find((m) => m.slot === 'banner');
     const show = media.filter((m) => m.slot[0] === 's').sort((a, b) => a.slot.localeCompare(b.slot)).map((m) => [m.slot, m.v]);
-    return { id: u.id, login: u.login, nick: u.nick, av: u.av || 0, since: u.created || 0, bg: bg ? bg.v : 0, banner: banner ? banner.v : 0, show };
+    return { id: u.id, login: u.login, nick: u.nick, av: u.av || 0, since: u.created || 0, bg: bg ? bg.v : 0, banner: banner ? banner.v : 0, show, ...(u.admin ? { admin: true } : {}) };
   }
   stats(uid) {
     // за последние 400 дней: [день, игра, комнат, партий, побед, минут]
@@ -139,7 +141,15 @@ export class Accounts extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url), p = url.pathname, method = req.method;
-    if (p === '/admin-sql') return adminSql(this.sql, req); // ключ проверяет worker
+    if (p === '/admin-sql') { // ключ проверяет worker
+      if (url.searchParams.get('op') !== 'admin') return adminSql(this.sql, req);
+      if (method !== 'POST') return fail('method', 405);
+      // ?op=admin&login=...&on=1|0 - выдать или забрать права администратора
+      const key = String(url.searchParams.get('login') || '').toLowerCase();
+      if (!this.sql.exec('SELECT id FROM users WHERE login = ?', key).toArray().length) return fail('Нет такого логина', 404);
+      this.sql.exec('UPDATE users SET admin = ? WHERE login = ?', url.searchParams.get('on') === '0' ? 0 : 1, key);
+      return json({ ok: true, admins: this.sql.exec('SELECT login FROM users WHERE admin = 1').toArray().map((r) => r.login) });
+    }
     // картинка фона или витрины: тело - сами байты, ?slot=bg|s0..s5, ?del=1 - убрать
     if (p === '/media' && method === 'POST') {
       const s = await this.session(req);
@@ -165,7 +175,7 @@ export class Accounts extends DurableObject {
     if (p.startsWith('/user/') && method === 'GET') {
       const u = this.user(p.slice(6));
       if (!u) return fail('Такого игрока нет', 404);
-      const { login, ...pubInfo } = this.pub(u);
+      const { login, admin, ...pubInfo } = this.pub(u);
       const me = await this.session(req);
       // ?mini=1 - для меню игрока в играх: только ник, аватарка и отношение
       if (url.searchParams.get('mini') === '1') return json({ profile: this.mini(u), rel: me ? this.relation(me.u.id, u.id) : null });

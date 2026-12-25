@@ -1,4 +1,4 @@
-import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
+import { profile, nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from '../shared/profile.js';
 import { keepAlive, getJSON } from '../shared/net.js';
 import { accJoin, pAv, playerMenus } from '../shared/players.js';
 import { THEMES, THEME_ORDER } from './words.js';
@@ -30,7 +30,8 @@ const RULES = `<ul class="rules">
 </ul>`;
 
 // ---------- главная ----------
-let roomsTimer = null;
+let roomsTimer = null, D3DRAW = null;
+onProfile(() => { if (S.view === 'home') D3DRAW?.(); });
 async function loadRooms() {
   try { S.rooms = await (await fetch('/api/spy/rooms')).json(); } catch { S.rooms = []; }
   const el = document.getElementById('rooms'); if (!el) return;
@@ -60,9 +61,13 @@ function renderHome() {
   mountName(document.getElementById('nm'));
   document.querySelectorAll('#vis button').forEach((b) => (b.onclick = () => { pub = b.dataset.v === '1'; document.querySelectorAll('#vis button').forEach((x) => x.classList.toggle('on', x === b)); }));
   friendsToggle(document.getElementById('create'));
+  // 3D-стол: только у администратора, остальные про него не знают (сервер тоже проверяет)
+  const d3box = document.createElement('div'); document.getElementById('create').before(d3box);
+  const drawD3 = () => { const had = document.getElementById('d3'), on = had?.checked; d3box.innerHTML = profile()?.admin ? `<label class="ck"><input type="checkbox" id="d3" ${on ? 'checked' : ''}> 3D-стол (комнаты нет в списке, зови по ссылке)</label>` : ''; };
+  drawD3(); D3DRAW = drawD3;
   document.getElementById('create').onclick = async () => {
     if (!S.name) return toast('Сначала введи имя', true);
-    const body = { name: document.getElementById('rn').value.trim() || `Дело ${S.name}`, isPublic: pub, password: document.getElementById('rp').value, maxPlayers: +document.getElementById('rm').value };
+    const body = { name: document.getElementById('rn').value.trim() || `Дело ${S.name}`, isPublic: pub, password: document.getElementById('rp').value, maxPlayers: +document.getElementById('rm').value, ...(document.getElementById('d3')?.checked ? { d3: true, isPublic: false } : {}) };
     try { const j = await (await fetch('/api/spy/rooms', { method: 'POST', headers: authHeaders(), body: JSON.stringify(withFriends(body)) })).json(); ls.set('spy_key_' + j.code, j.invite); enterRoom(j.code, { key: j.invite }); } catch { toast('Не удалось создать', true); }
   };
   document.getElementById('join').onclick = () => joinFlow(document.getElementById('jc').value.trim().toUpperCase());
@@ -193,7 +198,7 @@ function bindSkins() {
     import('./table3d.js').then((m) => m.thumbs()).then((t) => { THUMBS = t; const c = document.querySelector('.skins'); if (c && S.g?.phase === 'lobby') { c.closest('.card').outerHTML = skinsCardHTML(); bindSkins(); } }).catch(() => {});
   }
 }
-function renderLobby() { renderLobby0(); const pc = [...document.querySelectorAll('.page .card')].find((c) => c.querySelector('.pl')); if (pc) { pc.insertAdjacentHTML('afterend', skinsCardHTML()); bindSkins(); } }
+function renderLobby() { renderLobby0(); const pc = [...document.querySelectorAll('.page .card')].find((c) => c.querySelector('.pl')); if (pc && S.g.room.d3) { pc.insertAdjacentHTML('afterend', skinsCardHTML()); bindSkins(); } }
 function renderLobby0() {
   const g = S.g, host = amHost(), st = g.settings, dis = host ? '' : 'disabled', n = g.players.length;
   $app.innerHTML = `<div class="page">
@@ -352,7 +357,7 @@ function wordsPanelHTML() {
   return `<div class="panel wordsp"><div class="ph">${guess ? 'Угадать слово' : 'Слова'} <span class="muted">· ${g.list.length}</span></div>${wordsHTML()}</div>`;
 }
 // 3D-стол: включён по умолчанию, если есть WebGL; «2D» - лёгкий режим для слабых телефонов
-const want3d = () => ls.get('spy_3d', '1') === '1' && webglOk();
+const want3d = () => !!S.g?.room.d3 && ls.get('spy_3d', '1') === '1' && webglOk();
 let T3 = null, T3busy = false;
 function t3sync() {
   const g = S.g, host = document.getElementById('t3'); if (!host || !want3d()) return;
@@ -391,7 +396,7 @@ function renderGame() {
   const fs = document.getElementById('main'), keep = fs ? fs.scrollHeight - fs.scrollTop - fs.clientHeight < 40 : true;
   const spyBtn = g.spy && live() && !iAmOut();
   const top = `<div class="top"><button class="sm ghost" id="lv">←</button><span class="t">Шпион</span>${live() ? `<span class="badge">круг ${g.circle}</span>` : ''}<div class="grow"></div>
-      ${webglOk() ? `<button class="sm" id="v3b" title="3D-стол или простой вид">${d3 ? '2D' : '3D'}</button>` : ''}${amHost() && g.settings.testMode ? '<button class="sm" id="botb">Боты</button>' : ''}${wide ? '' : `<button class="sm ${spyBtn ? 'pri' : ''}" id="wordsb">${spyBtn ? 'Угадать' : 'Слова'}</button>${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}`}<button class="sm" id="rulb">${wide ? 'Правила' : '?'}</button></div>`;
+      ${g.room.d3 && webglOk() ? `<button class="sm" id="v3b" title="3D-стол или простой вид">${d3 ? '2D' : '3D'}</button>` : ''}${amHost() && g.settings.testMode ? '<button class="sm" id="botb">Боты</button>' : ''}${wide ? '' : `<button class="sm ${spyBtn ? 'pri' : ''}" id="wordsb">${spyBtn ? 'Угадать' : 'Слова'}</button>${chatOn() ? `<button class="sm" id="chatb">${chatLabel()}</button>` : ''}`}<button class="sm" id="rulb">${wide ? 'Правила' : '?'}</button></div>`;
   const center = `<div class="banner ${hot ? 'mine' : ''}">${bn}</div>${d3 && g.phase !== 'end' ? t3HTML() : ''}
     <div class="main" id="main">${secretHTML()}${feedHTML()}</div>
     <div class="bottom">${bottomHTML()}</div>`;

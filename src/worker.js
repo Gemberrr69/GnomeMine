@@ -91,12 +91,18 @@ export default {
     if (rp === '/api/rooms' && req.method === 'POST') {
       let b;
       try { b = await req.json(); } catch { return new Response('bad json', { status: 400 }); }
+      // Шпион за 3D-столом: создаёт только администратор, комната всегда приватная (в списке её нет)
+      const d3 = sub === 'spy' && !!b.d3;
+      if (d3) {
+        const me = env.ACCOUNTS ? await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main')).fetch('https://acc/me', { headers: { Authorization: req.headers.get('Authorization') || '' } }) : null;
+        if (!me?.ok || !(await me.json()).admin) return Response.json({ error: 'Нет прав' }, { status: 403 });
+      }
       for (let i = 0; i < 8; i++) {
         const code = genCode();
         const stub = ns.get(ns.idFromName(code));
         const res = await stub.fetch('https://room/init', {
           method: 'POST',
-          body: JSON.stringify({ code, name: b.name, isPublic: !!b.isPublic && !b.friends, password: String(b.password || '').slice(0, 64), maxPlayers: b.maxPlayers }),
+          body: JSON.stringify({ code, name: b.name, isPublic: !!b.isPublic && !b.friends && !d3, ...(d3 ? { d3 } : {}), password: String(b.password || '').slice(0, 64), maxPlayers: b.maxPlayers }),
         });
         if (res.status === 409) continue;
         if (!b.friends || !env.ACCOUNTS || !res.ok) return res;

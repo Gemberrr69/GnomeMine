@@ -221,7 +221,7 @@ export function viewFor(st, token, connected) {
   const host = me && me.id === st.hostId;
   return {
     type: 'state', now: now(),
-    room: { code: st.code, name: st.name, isPublic: st.isPublic, locked: !!st.pwHash, max: st.maxPlayers, invite: me ? st.inviteKey : null },
+    room: { code: st.code, name: st.name, isPublic: st.isPublic, d3: st.d3 ? true : undefined, locked: !!st.pwHash, max: st.maxPlayers, invite: me ? st.inviteKey : null },
     settings: { ...st.settings, themes: [...(st.settings.themes || [])] }, phase: ph, hostId: st.hostId, meId: me ? me.id : null, deadline: st.deadline || null,
     gameNo: st.gameNo || 0,
     spy: amSpy,
@@ -241,7 +241,7 @@ export function viewFor(st, token, connected) {
     myVote: me && ph === 'vote' ? st.votes[me.id] : undefined,
     lastVote: st.lastVote || null, lastMiss: st.lastMiss || null,
     result: st.result || null,
-    players: st.players.map((p) => ({ id: p.id, name: p.name, skin: p.skin || null, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.virtual ? p.ctrl || 'host' : undefined, done: done(p) })),
+    players: st.players.map((p) => ({ id: p.id, name: p.name, skin: st.d3 ? p.skin || null : undefined, online: connected.has(p.token), virtual: !!p.virtual, ctrl: p.virtual ? p.ctrl || 'host' : undefined, done: done(p) })),
     chat: st.settings.chat === false ? [] : (st.chat || []).slice(-40),
     // тестировщик: тайны ботов (только создателю)
     puppets: st.settings.testMode && host && inGame
