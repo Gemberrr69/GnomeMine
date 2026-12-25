@@ -1,4 +1,5 @@
-// Страница статистики реальных матчей
+// Страница статистики реальных матчей (только администратору, остальных отправляет в игру)
+import { authHeaders } from './shared/profile.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '-');
 const F = { mode: 'all', days: 0, test: false };
@@ -27,8 +28,13 @@ function filters() {
 async function load() {
   const out = document.getElementById('out');
   let d;
-  try { d = await (await fetch(`/api/stats?mode=${F.mode}&days=${F.days}&test=${F.test ? 1 : 0}`)).json(); }
-  catch { out.innerHTML = '<div class="st-sheet">Не удалось загрузить статистику</div>'; return; }
+  try {
+    const r = await fetch(`/api/stats?mode=${F.mode}&days=${F.days}&test=${F.test ? 1 : 0}`, { headers: authHeaders() });
+    if (r.status === 403) return location.replace('/mine');
+    d = await r.json();
+    document.querySelector('.st-wrap').hidden = false;
+  }
+  catch { document.querySelector('.st-wrap').hidden = false; out.innerHTML = '<div class="st-sheet">Не удалось загрузить статистику</div>'; return; }
   if (!d.rounds) { out.innerHTML = '<div class="st-sheet">Пока нет сыгранных раундов. Статистика начнёт собираться с первой же партии.</div>'; return; }
 
   const byN = Object.entries(d.byPlayers).sort((a, b) => a[0] - b[0]).map(([n, b]) => `

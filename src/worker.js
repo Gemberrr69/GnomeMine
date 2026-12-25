@@ -36,6 +36,14 @@ async function friendsWithRooms(env, stub, req) {
   return Response.json(d);
 }
 
+// вошёл ли администратор (права - колонка users.admin, см. src/accounts.js)
+async function isAdmin(req, env) {
+  const auth = req.headers.get('Authorization');
+  if (!auth || !env.ACCOUNTS) return false;
+  const r = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main')).fetch('https://acc/me', { headers: { Authorization: auth } });
+  return r.ok && !!(await r.json()).admin;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -82,6 +90,8 @@ export default {
     if (p === '/api/rooms' && req.method === 'GET') {
       return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
     }
+    // статистика матчей - только администратору
+    if ((p === '/api/mono/stats' || p === '/api/stats') && !(await isAdmin(req, env))) return Response.json({ error: 'Нет прав' }, { status: 403 });
     if (p === '/api/mono/stats') {
       return env.STATS.get(env.STATS.idFromName('mono')).fetch('https://stats/mono/summary' + url.search);
     }
@@ -93,10 +103,7 @@ export default {
       try { b = await req.json(); } catch { return new Response('bad json', { status: 400 }); }
       // Шпион за 3D-столом: создаёт только администратор, комната всегда приватная (в списке её нет)
       const d3 = sub === 'spy' && !!b.d3;
-      if (d3) {
-        const me = env.ACCOUNTS ? await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main')).fetch('https://acc/me', { headers: { Authorization: req.headers.get('Authorization') || '' } }) : null;
-        if (!me?.ok || !(await me.json()).admin) return Response.json({ error: 'Нет прав' }, { status: 403 });
-      }
+      if (d3 && !(await isAdmin(req, env))) return Response.json({ error: 'Нет прав' }, { status: 403 });
       for (let i = 0; i < 8; i++) {
         const code = genCode();
         const stub = ns.get(ns.idFromName(code));

@@ -9,8 +9,11 @@ const must = (c, t) => { if (!c) { console.error('ОШИБКА: ' + t); process.
 must((await J('/api/spy/rooms', { name: 'x', d3: true }))[0] === 403, 'гость создал 3D');
 must((await J('/api/spy/rooms', { name: 'x', d3: true }, H))[0] === 403, 'обычный игрок создал 3D');
 must((await fetch(BASE + '/api/admin/sql?obj=acc&op=admin&login=' + login, { method: 'POST' })).status === 404, 'права без ключа');
+const stat = (h = {}) => Promise.all(['/api/stats', '/api/mono/stats'].map(async (u) => (await fetch(BASE + u, { headers: h })).status)).then(String);
+must(await stat() === '403,403' && await stat(H) === '403,403', 'статистика видна без прав');
 await J('/api/me', { admin: 1, nick: 'Хитрый' }, H); must((await J('/api/spy/rooms', { name: 'x', d3: true }, H))[0] === 403, 'права через профиль');
 must((await J('/api/admin/sql?obj=acc&op=admin&login=' + login, {}, { 'X-Admin-Key': process.env.ADMIN_KEY || 'test' }))[0] === 200, 'права не выдались');
+must(await stat(H) === '200,200', 'админ не видит статистику');
 must(!('admin' in (await (await fetch(BASE + '/api/user/' + reg.profile.id)).json()).profile), 'права видны в чужом профиле');
 const r = await (await fetch(BASE + '/api/spy/rooms', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Взгляд', isPublic: true, d3: true, maxPlayers: 10 }) })).json();
 const conn = async (token, name) => {

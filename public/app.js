@@ -1,4 +1,4 @@
-import { nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from './shared/profile.js';
+import { profile, nickFor, mountName, onProfile, entered, played, friendsToggle, withFriends, authHeaders } from './shared/profile.js';
 import { keepAlive, getJSON } from './shared/net.js';
 import { accJoin, pAv, playerMenus, profileItemsHTML, wireProfileItems } from './shared/players.js';
 import { CARDS, TOOLS, TOOL_NAME, validPlacements, parseKey, key, GOAL_POS, goalPos, portalMask as portalMaskAt, CONN_OF, openOf } from './shared/rules.js';
@@ -247,7 +247,7 @@ function renderHome() {
       <a href="/" class="back-link">← все игры</a>
       <h1>Гномья шахта</h1>
       <p>Копаем к золоту. Среди нас вредитель.</p>
-      <a href="/stats.html" class="stats-link">статистика</a>
+      ${profile()?.admin ? '<a href="/stats.html" class="stats-link">статистика</a>' : ''}
     </header>
 
     <section class="paper sheet">

@@ -1,5 +1,6 @@
 // Страница статистики Monochrome: /mono/stats.html (?test=1 - вместе с тестовыми партиями, ?days=N)
 import { face } from './skins.js';
+import { authHeaders } from '../shared/profile.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,7 +16,8 @@ async function load() {
   if (days) q.set('days', days);
   if (test) q.set('test', '1');
   try {
-    const r = await fetch('/api/mono/stats?' + q);
+    const r = await fetch('/api/mono/stats?' + q, { headers: authHeaders() });
+    if (r.status === 403) return location.replace('/mono'); // только администратору
     render(await r.json());
   } catch {
     $app.innerHTML = '<a class="back" href="/mono">← к игре</a><p class="note">Не получилось загрузить статистику.</p>';
